@@ -16,7 +16,8 @@ export const CHECKS = {
   "private-data": "Notes have no emails, private hosts or addresses, tokens or long IDs",
   "drawn-disclosure": "Drawn mock-ups say they are drawn, and generated images keep their prompt in the notes",
   "fixed-colour": "Inline styles outside drawn mock-ups use palette slots, not fixed colours",
-  "layout-variety": "Two main slides in a row don't share a data-layout"
+  "layout-variety": "Two main slides in a row don't share a data-layout",
+  "step-refs": "data-step-hide and data-chrome-off name a step that exists on their slide"
 };
 
 // Runs in the browser on a parsed copy of the deck: DOMParser loads nothing and runs no scripts.
@@ -100,6 +101,24 @@ function check([html, catalog]) {
       for (const m of (el.getAttribute("style") || "").match(COLOUR) || []) found.add(m);
     }
     if (found.size) warn(s, "fixed-colour", `fixed colours in inline styles: ${[...found].join(" ")}; use var(--a1) … var(--a6)`);
+  }
+
+  // A data-step-hide or data-chrome-off that names no step on its slide never fires, so a typo would fail silently.
+  // Steps count like the engine's groups: each unnamed data-step is one step, each name is one step.
+  for (const s of slides) {
+    const names = new Set();
+    let steps = 0;
+    for (const el of s.querySelectorAll("[data-step]")) {
+      const key = el.getAttribute("data-step");
+      if (key && names.has(key)) continue;
+      if (key) names.add(key);
+      steps++;
+    }
+    const ok = ref => { const v = (ref || "").trim(); return /^\d+$/.test(v) ? +v >= 1 && +v <= steps : names.has(v); };
+    for (const el of s.querySelectorAll("[data-step-hide]")) {
+      if (!ok(el.getAttribute("data-step-hide"))) warn(s, "step-refs", `data-step-hide="${el.getAttribute("data-step-hide")}" names no step on this slide`);
+    }
+    if (s.hasAttribute("data-chrome-off") && !ok(s.getAttribute("data-chrome-off"))) warn(s, "step-refs", `data-chrome-off="${s.getAttribute("data-chrome-off")}" names no step on this slide`);
   }
 
   let last = null;

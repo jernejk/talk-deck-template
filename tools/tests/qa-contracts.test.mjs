@@ -9,6 +9,7 @@ import { selectSlides, slideSections, outsideSlides, insertFragment } from "../q
 import { acquireOutputLock, acquireResourceLock } from "../qa-lock.mjs";
 import { nativeWebkitControlDiagnostic } from "../qa-features.mjs";
 import { assertDeckInput, assertOutputBoundary, snapshot } from "../qa-receipt.mjs";
+import { lint } from "../lint.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const tools = ["qa.mjs", "lint.mjs", "qa-scope.mjs", "qa-receipt.mjs", "qa-features.mjs", "qa-lock.mjs", "accept.mjs", "qr.swift"];
@@ -313,6 +314,17 @@ test("new selected lint warnings fail only the explicit baseline/fragment contra
   assert(r.json.problems.some(p => p.includes("New lint warning")));
 });
 
+
+test("step-refs warns when data-step-hide or data-chrome-off names no step on its slide", { timeout: 60000 }, async () => {
+  const notes = clock => `<aside class="notes"><p><b>${clock}.</b> Line.</p></aside>`;
+  const deck = `<!doctype html><title>Step refs</title>` +
+    `<section class="slide" id="good" data-chrome-off="last"><p data-step-hide="results">Setup</p><p data-step-hide="2">By number</p><ul data-step="results"><li>One</li></ul><p data-step="last">Last</p>${notes("0:00–0:30")}</section>` +
+    `<section class="slide" id="bad" data-chrome-off="3"><p data-step-hide="result">Typo</p><p data-step-hide="0">Zero</p><p data-step>One</p><p data-step>Two</p>${notes("0:30–1:00")}</section>`;
+  const found = (await lint(deck)).filter(w => w.check === "step-refs");
+  assert.deepEqual(found.map(w => w.slide), ["bad", "bad", "bad"]);
+  assert(found.some(w => w.message.includes('data-step-hide="result"')));
+  assert(found.some(w => w.message.includes('data-chrome-off="3"')));
+});
 
 test("full keyboard QA traverses a stepped nested embed and rejects its broken revealed child", { timeout: 90000 }, async t => {
   const root = await fixture(t);

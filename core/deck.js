@@ -214,11 +214,47 @@
     return groups;
   }
 
+  // A step reference: a data-step name, or a number counting this slide's steps from 1. Returns the step's index, or -1.
+  function stepIndex(groups, ref) {
+    const v = String(ref ?? "").trim();
+    if (!v) return -1;
+    if (/^\d+$/.test(v)) return Number(v) - 1;
+    return groups.findIndex(g => g[0].dataset.step === v);
+  }
+
+  /* data-step-hide="name|n": the element leaves the layout once that step has been shown, so what follows moves up, and
+     comes back on the way back. data-chrome-off="name|n" on a slide: its footer steps aside from that step on. A reference
+     that names no step on the slide never fires (npm run lint warns: step-refs). */
+  function syncStepHides(slide, groups, shown) {
+    slide.querySelectorAll("[data-step-hide]").forEach(el => {
+      const at = stepIndex(groups, el.dataset.stepHide);
+      const hidden = at >= 0 && shown > at;
+      if (hidden === el.classList.contains("is-step-hidden")) return;
+      el.classList.toggle("is-step-hidden", hidden);
+      if (hidden) {
+        el._stepHideWas = { inert: el.inert, aria: el.getAttribute("aria-hidden") };
+        el.inert = true;
+        el.setAttribute("aria-hidden", "true");
+        return;
+      }
+      const was = el._stepHideWas || { inert: false, aria: null };
+      delete el._stepHideWas;
+      if (el.hasAttribute("data-step")) return setStepVisible(el, el.classList.contains("is-shown"));
+      el.inert = was.inert;
+      if (was.aria == null) el.removeAttribute("aria-hidden"); else el.setAttribute("aria-hidden", was.aria);
+    });
+    if (slide.hasAttribute("data-chrome-off")) {
+      const at = stepIndex(groups, slide.dataset.chromeOff);
+      slide.classList.toggle("is-chrome-off", at >= 0 && shown > at);
+    }
+  }
+
   function setSteps(slide, mode) {
     const groups = stepGroups(slide);
     const shown = mode === "end" ? groups.length : 0;
     slide.dataset.shown = shown;
     groups.forEach((g, i) => g.forEach(el => setStepVisible(el, i < shown)));
+    syncStepHides(slide, groups, shown);
   }
 
   function show(n, { updateHash = true, stepMode = "start" } = {}) {
@@ -279,6 +315,7 @@
     if (shown < groups.length) {
       groups[shown].forEach(el => setStepVisible(el, true));
       slide.dataset.shown = shown + 1;
+      syncStepHides(slide, groups, shown + 1);
       syncArrows();
       emit("step", groups[shown], slide);
       return;
@@ -293,6 +330,7 @@
     if (shown > 0) {
       groups[shown - 1].forEach(el => setStepVisible(el, false));
       slide.dataset.shown = shown - 1;
+      syncStepHides(slide, groups, shown - 1);
       syncArrows();
       emit("unstep", groups[shown - 1], slide);
       return;

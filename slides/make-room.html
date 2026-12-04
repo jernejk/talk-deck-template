@@ -1,0 +1,21 @@
+<section class="slide" id="make-room" data-layout="list" data-section="How it works" data-title="Make room for the answer" data-chrome-off="last">
+  <div class="eyebrow">How it works · make room</div>
+  <h2 class="title title--wide">Set it up. <em>Then make room for the answer.</em></h2>
+  <figure class="code" data-step-hide="results">
+    <figcaption>The setup · leaves when the results arrive</figcaption>
+    <ol>
+      <li><span class="k">const</span> checks = [<span class="s">"stock"</span>, <span class="s">"locks"</span>, <span class="s">"contrast"</span>]</li>
+      <li><span class="k">for</span> (<span class="k">const</span> check <span class="k">of</span> checks) <span class="f">run</span>(check)</li>
+    </ol>
+  </figure>
+  <ul class="findings" data-step="results">
+    <li class="is-high"><strong><span class="sev">High</span>Stock can go negative</strong><span>This list moves up into the code card’s place: the card’s <code>data-step-hide</code> names this step.</span></li>
+    <li class="is-med"><strong><span class="sev">Med</span>Two orders can claim the last item</strong><span>Step back and the card returns.</span></li>
+    <li class="is-ok"><strong><span class="sev">OK</span>Contrast passes</strong><span>Nothing to do here.</span></li>
+  </ul>
+  <p class="sub" data-step="last"><code>data-chrome-off</code> on the slide moves the footer out of the way of a last line like this one.</p>
+  <aside class="notes">
+    <p><b>9:00–9:40.</b> Space ×2: the results take the setup card’s place, then the last line arrives and the footer steps aside.</p>
+    <p class="src">Put <code>data-step-hide="results"</code> (a step name, or a number counting the slide’s steps from 1) on anything that should leave once that step has been shown. It fades out of the layout, so what follows moves up, and comes back when you step back. <code>data-chrome-off="last"</code> on the slide fades the footer from that step on. Print shows the slide’s end state.</p>
+  </aside>
+</section>

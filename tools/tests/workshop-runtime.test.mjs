@@ -20,6 +20,13 @@ let browser, safari, server, base, lease;
 const sockets = new Set();
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".mp4": "video/mp4", ".woff2": "font/woff2" };
 let many, youtube, lifecycle;
+const stepHide = html(slide("room",
+  '<p id="setup" data-step-hide="results">Setup that leaves</p>' +
+  '<span id="deco" aria-hidden="true" data-step-hide="results">✦</span>' +
+  '<ul id="results" data-step="results"><li>Result</li></ul>' +
+  '<p id="by-number" data-step-hide="2">Leaves after the second step</p>' +
+  '<p id="late" data-step="last">Last line</p>' +
+  '<p id="typo" data-step-hide="nope">Never leaves</p>', 'data-chrome-off="last"') + slide("close", ""));
 
 test.before(async () => {
   lease = await acquireResourceLock({ kind: process.env.WORKSHOP_TEST_EXCLUSIVE ? "perf" : "qa", slots: 2 });
@@ -38,6 +45,7 @@ test.before(async () => {
   server = createServer(async (req, res) => {
     const path = decodeURIComponent(new URL(req.url, "http://fixture.test").pathname);
     if (path === "/lifecycle.html") { res.setHeader("Content-Type", "text/html"); res.end(lifecycle); return; }
+    if (path === "/step-hide.html") { res.setHeader("Content-Type", "text/html"); res.end(stepHide); return; }
     if (path === "/fixture.html" || path === "/many.html" || path === "/youtube.html" || path === "/child.html") { res.setHeader("Content-Type", "text/html"); res.end(path === "/fixture.html" ? fixture : path === "/many.html" ? many : path === "/youtube.html" ? youtube : '<!doctype html><title>Child</title><p>Ready.</p>'); return; }
     const file = resolve(ROOT, "." + path);
     if (!file.startsWith(ROOT + sep)) { res.writeHead(403).end(); return; }
@@ -218,6 +226,56 @@ test("phone overlays, expanded demos and expired countdowns stay usable through 
   }
 });
 
+
+test("data-step-hide leaves the layout on its step and data-chrome-off clears the footer; both return on the way back", async t => {
+  for (const engine of [browser, safari]) {
+    const p = await pageFor(t, engine);
+    await p.goto(`${base}/step-hide.html?res=auto#room`);
+    const state = () => p.evaluate(() => {
+      const $ = id => document.getElementById(id);
+      const gone = el => getComputedStyle(el).display === "none";
+      const foot = document.querySelector("#room .slide-foot");
+      return {
+        setup: gone($("setup")), setupAria: $("setup").getAttribute("aria-hidden"), setupInert: $("setup").inert,
+        deco: gone($("deco")), decoAria: $("deco").getAttribute("aria-hidden"),
+        byNumber: gone($("by-number")), typo: gone($("typo")),
+        footOff: getComputedStyle(foot).visibility === "hidden", resultsTop: $("results").offsetTop
+      };
+    });
+    const start = await state();
+    assert.deepEqual([start.setup, start.deco, start.byNumber, start.typo, start.footOff], [false, false, false, false, false], engine.browserType().name());
+    assert.equal(start.setupAria, null);
+    assert.equal(start.decoAria, "true");
+
+    await p.evaluate(() => Deck.next());
+    const results = await state();
+    assert.deepEqual([results.setup, results.deco, results.byNumber, results.footOff], [true, true, false, false], engine.browserType().name());
+    assert.equal(results.setupAria, "true");
+    assert.equal(results.setupInert, true);
+    assert.ok(results.resultsTop < start.resultsTop, "the results move up into the hidden element's place");
+
+    await p.evaluate(() => Deck.next());
+    const last = await state();
+    assert.deepEqual([last.setup, last.byNumber, last.typo, last.footOff], [true, true, false, true], engine.browserType().name());
+
+    await p.evaluate(() => Deck.prev());
+    const back = await state();
+    assert.deepEqual([back.setup, back.byNumber, back.footOff], [true, false, false], engine.browserType().name());
+
+    await p.evaluate(() => Deck.prev());
+    const again = await state();
+    assert.deepEqual([again.setup, again.deco, again.footOff], [false, false, false], engine.browserType().name());
+    assert.equal(again.setupAria, null);
+    assert.equal(again.setupInert, false);
+    assert.equal(again.decoAria, "true", "an authored aria-hidden survives the round trip");
+    assert.equal(again.resultsTop, start.resultsTop);
+
+    await go(p, "close");
+    await go(p, "room", true);
+    const end = await state();
+    assert.deepEqual([end.setup, end.byNumber, end.footOff, end.typo], [true, true, true, false], `entering at the end: ${engine.browserType().name()}`);
+  }
+});
 
 test("typed reveals and counters stop on reverse and start only when revealed", async t => {
   const p = await pageFor(t, browser, { reducedMotion: "no-preference" });

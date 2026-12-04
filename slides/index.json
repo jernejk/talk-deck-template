@@ -275,6 +275,11 @@
     "summary": "Long output folded away, opened on Space"
   },
   {
+    "name": "make-room",
+    "layout": "list",
+    "summary": "Results take the setup card’s place on Space, then the footer steps aside for a last line"
+  },
+  {
     "name": "long-page",
     "layout": "media",
     "summary": "A tall capture that scrolls itself, with its source inset"
