@@ -44,6 +44,8 @@ In the template repo, `core/`, `components/`, `slides/` and `templates/` are the
 | `data-chrome="off"` | No footer (cover, speaker, close) |
 | `data-ghost="off"` | No faint background shape |
 | `data-step`, `data-step="name"` | Reveal on Space; elements sharing a name reveal together |
+| `data-step-hide="name"` | Leaves the layout once that step has been shown (or the n-th step: `"2"`), so what follows moves up; back on the way back |
+| `data-chrome-off="name"` on a slide | The footer steps aside from that step on, for late content near the bottom |
 | `data-count="83"` | Counts up from zero when the slide opens |
 | `data-type="…"` | Types the text when shown (`data-delay` ms, `data-ph` placeholder) |
 | `data-pose` on `.pet` | Which pet pose the template shows: `wave`, `coding`, `thinking`, `facepalm` |

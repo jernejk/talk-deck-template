@@ -239,6 +239,7 @@ npm run lint -- <deck> --slides cover --baseline /tmp/deck-lint-before.json --ch
 | `drawn-disclosure` | A slide has a `.mock`, `.composer`, `.memo`, `.cli` or `.threads`, but no caption or note on it says “drawn” or “illustration”. Or a caption says **Generated**, but the notes have no prompt |
 | `fixed-colour` | An inline `style` on a slide has a hex, `rgb()`, `hsl()` or similar colour outside a drawn mock-up. Named colours are not checked |
 | `layout-variety` | Two main slides in a row have the same `data-layout`. Slides without one are skipped |
+| `step-refs` | A `data-step-hide` or a slide's `data-chrome-off` names a step that isn't on its slide, or a step number past the slide's last step, so it would never fire |
 
 The catalog lists patterns, not a talk, so it skips `clock-order` and `layout-variety`.
 

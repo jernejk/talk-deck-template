@@ -20,6 +20,15 @@ A slide pattern is one file in `slides/`: a single `<section class="slide">` wit
 
 The cover, speaker and close slides carry `data-fill` markers (`title`, `event`, `speaker`, `date`) and the close slide's QR link, which `npm run new` fills in.
 
+## Making room on a step
+
+`data-step` reveals content on Space. Two attributes take things away again, for slides whose later steps need the space:
+
+- `data-step-hide="results"` on any element: once the step named `results` has been shown, the element fades and leaves the layout, so what follows moves up. A number counts the slide's steps from 1 (`data-step-hide="2"`). Stepping back brings it back.
+- `data-chrome-off="last"` on the slide: the footer fades from that step on, for a last line near the bottom. Stepping back brings it back.
+
+A name that matches no step on the slide never fires, and `npm run lint` warns about it (`step-refs`). Print shows each slide at its end state, so step-hidden elements and stepped-off footers are left out. The `make-room` pattern shows both.
+
 ## Layouts
 
 Every pattern names its shape, so you can see at a glance which slides look alike. Vary the layout between neighbouring slides: a `media` slide after a `media` slide reads as one long slide. The layout is a label for people and tools. It doesn't change how the slide renders, and it isn't a class: a `media` slide often uses `.split` too.
@@ -130,6 +139,7 @@ It warns, but still writes, when two neighbouring slides share a layout, when th
 | `code` | split | A code card with the line that matters highlighted | callout, code |
 | `diff` | split | A small code diff with added lines on Space and folded context | diff |
 | `fold` | split | Long output folded away: the plan, the test log and the diff summary | fold |
+| `make-room` | list | Results take the setup card’s place on Space, then the footer steps aside for a last line | code, findings |
 | `long-page` | media | A tall capture that scrolls itself, with its source inset | scrollshot, shot |
 | `photo-strip` | gallery | Four photos with captions and a metric row | strip |
 | `iterations` | gallery | Rounds of an attempt as images with counts | strip |

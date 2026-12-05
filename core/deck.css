@@ -2,6 +2,8 @@
 :root{--accent:var(--a1);--ease:cubic-bezier(.2,.7,.2,1)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:clip;-webkit-font-smoothing:antialiased}
+/* iOS Safari's text autosizing inflates some text in a deck framed at 1920x1080 and scaled down, so code and numbers overflow. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 
@@ -66,6 +68,11 @@ a{color:inherit}
 @keyframes bob{0%,100%{transform:translateY(0) rotate(var(--r,0deg))}50%{transform:translateY(-1.4vh) rotate(calc(var(--r,0deg) + 4deg))}}
 [data-step]{transition:opacity .45s var(--ease),transform .45s var(--ease)}
 .slide [data-step]:not(.is-shown){opacity:0;transform:translateY(10px)}
+/* data-step-hide: gone once its step has been shown, out of the layout so what follows moves up; back on the way back.
+   It fades, then leaves the layout (display transitions as a discrete property where the browser supports it). */
+.slide [data-step-hide]{transition:opacity .35s var(--ease),display .35s allow-discrete}
+.slide [data-step][data-step-hide]{transition:opacity .45s var(--ease),transform .45s var(--ease),display .45s allow-discrete}
+.slide .is-step-hidden{opacity:0;display:none}
 .slide.is-active [data-r]{animation:rise .7s var(--ease) both;animation-delay:calc(var(--i,0) * 80ms + 100ms)}
 
 /* Ambient background */
@@ -101,6 +108,9 @@ a{color:inherit}
 .foot-live:not(:empty)::before{content:"● "}
 .slide-foot .foot-count{font-variant-numeric:tabular-nums}
 .slide[data-chrome="off"] .slide-foot{display:none}
+/* data-chrome-off="step" on a slide: the footer steps aside from that step on, for late content near the bottom. */
+.slide[data-chrome-off] .slide-foot{transition:opacity .35s var(--ease),visibility 0s}
+.slide.is-chrome-off .slide-foot{opacity:0;visibility:hidden;transition:opacity .35s var(--ease),visibility 0s .35s}
 
 .progress{position:fixed;left:0;bottom:0;height:3px;background:var(--accent);z-index:5;transition:width .26s ease}
 .badge{position:fixed;left:calc(1.6vw + env(safe-area-inset-left,0px));top:calc(1.8vh + env(safe-area-inset-top,0px));z-index:21;padding:.5em .8em;border:1px solid var(--signal);border-radius:999px;font:600 .7rem/1 var(--sans);color:var(--signal);background:color-mix(in srgb,var(--bg) 85%,transparent)}
@@ -190,7 +200,7 @@ dialog.overlay::backdrop{background:rgba(0,0,0,.7);backdrop-filter:blur(3px)}
 
 :root.is-still *,:root.is-still *::before,:root.is-still *::after{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important}
 @media (prefers-reduced-motion:reduce){
-  .slide,.progress,.notes-panel,.deck-nav,[data-step]{transition:none!important}
+  .slide,.progress,.notes-panel,.deck-nav,[data-step],[data-step-hide],.slide-foot{transition:none!important}
   .slide{transform:none}
   .slide.is-active [data-r],.slide.is-active::before,.slide-glow::before,.slide-glow::after,.flow-arrow{animation:none!important}
   .slide [data-step]:not(.is-shown){transform:none}
@@ -216,6 +226,8 @@ dialog.overlay::backdrop{background:rgba(0,0,0,.7);backdrop-filter:blur(3px)}
   .slide{position:relative;opacity:1;visibility:visible;transform:none;break-after:page;height:100vh}
   .deck-nav,.deck-options,.progress,.notes-panel,.badge{display:none}
   [data-r],[data-step]{animation:none!important;opacity:1!important;transform:none!important}
+  /* Print shows each slide at its end state: every step revealed, so step-hidden elements and stepped-off footers are gone. */
+  .slide [data-step-hide],.slide[data-chrome-off] .slide-foot{display:none!important}
 }
 
 @media screen and (max-width:520px){

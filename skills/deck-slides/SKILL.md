@@ -28,7 +28,7 @@ To see a pattern, open `docs/showcase/README.md` or `examples/catalog/index.html
    - curly quotes and apostrophes in slide text;
    - colours from `var(--a1)` to `var(--a6)` only. Fixed colours go only in drawn mock-ups.
 5. Make a slide that needs a third title line into two slides.
-6. Use `data-step` for reveals. Give elements that reveal together the same name.
+6. Use `data-step` for reveals. Give elements that reveal together the same name. When a later step needs the room, `data-step-hide="<step>"` takes an element out of the layout from that step, and `data-chrome-off="<step>"` on the slide moves the footer aside (see “Making room on a step” in `docs/slides.md`).
 7. Set the clock in the notes. Use `deck-notes` for the notes, and `deck-media` for screenshots and live demos.
 8. Check the slides you changed: `npm run qa -- <deck> --slides <ids> --fast` finds layout problems and errors, but writes no screenshots. To see the slides, run `npm run qa -- <deck> --slides <ids> --out <new folder>` and read the screenshots in that folder.
 
