@@ -13,6 +13,7 @@ import { acquireResourceLock } from "../qa-lock.mjs";
 import { checkScenes } from "../qa-scenes.mjs";
 import { readySlide, trackNetwork } from "../qa-features.mjs";
 import { assetTree } from "../lib.mjs";
+import { lint } from "../lint.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const SCENE = "examples/catalog/assets/scenes/round-trips.html";
@@ -24,7 +25,8 @@ const pages = {
   "/hop.html": deckPage(slide("intro", "") + slide("hop", scene(3, "/hop/round-trips.html")) + slide("close", "")),
   "/mismatch.html": deckPage(slide("intro", "") + slide("wrong", scene(2)) + slide("close", "")),
   "/idle.html": deckPage(slide("intro", "") + slide("still", scene(3)) + slide("close", ""), ',"idle":1'),
-  "/plain.html": deckPage(slide("intro", "") + slide("still", scene(3)) + slide("close", ""))
+  "/plain.html": deckPage(slide("intro", "") + slide("still", scene(3)) + slide("close", "")),
+  "/print.html": deckPage(slide("intro", "") + slide("still", scene(3).replace("</figure>", `<img class="scene-poster" src="/examples/catalog/assets/scenes/round-trips.png" alt="The last step"></figure>`)) + slide("close", ""))
 };
 // Records every step message a scene frame receives, in window.__sceneSteps of that frame.
 const recordSteps = () => { if (window !== top) addEventListener("message", e => { if (e.source === parent && e.data?.deckScene === "step") (window.__sceneSteps ||= []).push({ step: e.data.step, instant: e.data.instant }); }); };
@@ -55,7 +57,7 @@ test.after(async () => {
 
 test("a slide that uses a scene brings the scene page, its runtime and its data", async () => {
   const refs = await assetTree(await readFile(join(ROOT, "slides/scene.html"), "utf8"));
-  assert.deepEqual(refs.sort(), ["assets/data/round-trips.js", "assets/scenes/round-trips.html", "assets/scenes/scene-frame.js"]);
+  assert.deepEqual(refs.sort(), ["assets/data/round-trips.js", "assets/scenes/round-trips.html", "assets/scenes/round-trips.png", "assets/scenes/scene-frame.js"]);
 });
 
 test("scene QA passes on the catalog: every step both ways, leave mid-motion, reduced motion, an early key", async () => {
@@ -164,11 +166,14 @@ test("a scene that never loads fails visibly in time, Space moves on, and Retry 
   const page = await context.newPage();
   const errors = [];
   page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
-  await page.goto(`${base}plain.html#still`);
+  await page.goto(`${base}print.html#still`);
   const fig = await page.waitForSelector("#still .scene");
   const failed = await page.waitForFunction(f => f.dataset.state === "failed", fig, { timeout: 5000 }).then(() => true, () => false);
   assert(failed, `the scene is still "${await fig.evaluate(f => f.dataset.state)}" 5 s after a 404`);
-  assert(await page.isVisible("#still .scene-fail .scene-retry"), "a failed scene shows a Retry button");
+  assert(await page.isVisible("#still .scene-poster"), "a failed scene shows its poster");
+  // Retry sits on top of the poster: the element at its centre is the button itself.
+  const onTop = await page.$eval("#still .scene-retry", b => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b; });
+  assert(onTop, "Retry is hidden under the poster");
   assert(errors.some(e => /did not load/.test(e)), JSON.stringify(errors));
   await page.keyboard.press(" ");
   assert.equal(await page.evaluate(() => Deck.current().id), "close", "Space stepped through a scene that never loaded");
@@ -196,6 +201,37 @@ test("a scene that redirects to another origin is refused: no handshake, no mess
   const frame = await (await fig.$("iframe.scene-frame")).contentFrame();
   assert.match(frame.url(), /^http:\/\/localhost:/);
   assert.deepEqual(await frame.evaluate(() => window.__sceneSteps ?? []), [], "the deck sent steps to a page on another origin");
+});
+
+test("printing shows a scene's poster in place of its frame, even for a scene that never loaded; the screen shows the frame", async t => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "reduce" });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  await page.goto(`${base}print.html#close`);
+  await page.waitForFunction(() => Deck.current()?.id === "close");
+  const look = () => page.evaluate(() => {
+    const fig = document.querySelector("#still .scene"), img = fig.querySelector(".scene-poster"), frame = fig.querySelector("iframe.scene-frame");
+    const r = img.getBoundingClientRect(), f = frame.getBoundingClientRect();
+    return {
+      state: fig.dataset.state ?? null,
+      poster: getComputedStyle(img).display !== "none" && img.complete && img.naturalWidth > 0,
+      frame: getComputedStyle(frame).visibility,
+      inPlace: Math.abs(r.top - f.top) < 2 && Math.abs(r.left - f.left) < 2 && Math.abs(r.width - f.width) < 2
+    };
+  });
+  await page.emulateMedia({ media: "print" });
+  assert.deepEqual(await look(), { state: null, poster: true, frame: "hidden", inPlace: true });
+  await page.emulateMedia({ media: "screen" });
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForFunction(() => document.querySelector("#still .scene").dataset.state === "ready");
+  const screen = await look();
+  assert.deepEqual([screen.poster, screen.frame], [false, "visible"]);
+});
+
+test("lint warns about a scene without a poster (scene-poster)", async () => {
+  const found = async html => (await lint(html, { browser })).filter(w => w.check === "scene-poster").map(w => w.slide);
+  assert.deepEqual(await found(pages["/plain.html"]), ["still"]);
+  assert.deepEqual(await found(pages["/print.html"]), []);
 });
 
 test("a single-file deck from npm run inline plays its scene: the embed marker survives a data: URL", async t => {

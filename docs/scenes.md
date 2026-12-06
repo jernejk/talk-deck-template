@@ -11,6 +11,7 @@ The `scene` slide pattern (`slides/scene.html`) shows one: a page load that make
 ```html
 <figure class="scene" data-steps="3" style="--ratio:2;--h:58vh">
   <iframe class="scene-frame" data-src="assets/scenes/round-trips.html" title="What the scene shows, for screen readers" tabindex="-1"></iframe>
+  <img class="scene-poster" src="assets/scenes/round-trips.png" alt="What the last step shows">
   <figcaption><b>Drawn</b>a sample scene with sample numbers</figcaption>
 </figure>
 ```
@@ -19,6 +20,7 @@ The `scene` slide pattern (`slides/scene.html`) shows one: a page load that make
 - `--ratio` is the frame's width over height; match it to the scene's stage. `--h` caps the height and `--w` the width.
 - `.scene--full` makes the frame fill the slide. Keep a title on the slide (it can be visually hidden) for the overview and screen readers.
 - Other `data-step` elements on the slide still work. The scene's step is the number of its own markers shown. To reveal a caption together with a scene step, write the markers yourself, `<i class="scene-step" data-step="name"></i>`, one per step, and give the caption the same `data-step` name.
+- `img.scene-poster` is a still of the scene's last step, drawn in the frame's place. Give every scene one: a printed or PDF deck shows each slide at its end state, and a frame that was never opened prints blank, so print shows the poster instead. It also stands behind Retry when the frame fails. It is an ordinary image, so it works before the frame loads, offline and in a single-file deck. Shoot it from the scene on its own (`?still&step=3` at the stage's size, so it carries the page's own light colours, which read well on paper), or copy the last still from `npm run stills`, and shoot it again when the scene changes.
 - The frame loads when its slide or the slide before it opens. Off its slide, the scene stops all motion and holds its frame. A Space pressed while it loads plays once it is ready; arriving from the slide after, it opens on its last step, settled.
 - A frame that doesn't say it is ready within 10 seconds, or 1.5 seconds after its page has loaded (a missing file, a page without `scene-frame.js`), fails: the figure shows "This scene didn’t load" with a Retry button, the console logs an error (so QA fails), and the scene's steps not yet shown leave the slide, so Space moves on. `data-timeout="20000"` on the figure gives a slow page longer.
 - The deck listens only to its own frame, and only from the origin it loaded: a scene that redirects to another origin fails the same way. A `file://` deck and a single-file deck have opaque origins, which is the only origin accepted there.

@@ -31,7 +31,7 @@ npm run lint -- <deck>
 1. Run QA on the full deck: `npm run qa -- <deck>`. In a standalone deck, run `npm run qa` in the deck folder. In this repo, `npm run qa` with no deck checks every example, the catalog in every template and the build.
 2. Add `--theme <name>` to check the deck in a different template. Add `--sizes 1280x720,430x932` for other sizes. Add `--jobs 1` if the machine is slow.
 3. Fix each item under `problems` in the JSON output. QA fails on overflow, broken media, failed requests and console errors.
-4. Read each item under `warnings`. Fix it, or know why it stays. The check ids are `clock-order`, `live-cap`, `one-em`, `curly-quotes`, `private-data`, `drawn-disclosure`, `fixed-colour`, `layout-variety` and `step-refs`.
+4. Read each item under `warnings`. Fix it, or know why it stays. The check ids are `clock-order`, `live-cap`, `one-em`, `curly-quotes`, `private-data`, `drawn-disclosure`, `fixed-colour`, `layout-variety`, `step-refs` and `scene-poster`.
 5. Read only the current receipt’s `artifactRoot` and listed artifact paths for each slide you changed, in every shipped template. Each invocation has a fresh `qa/runs/<run-id>/` directory; its contact sheets sit beside its template folders. Do not glob historical `qa/` images. `npm run qa -- <deck> --status --out <same root>` checks current full evidence without launching browsers.
 6. QA finds layout bugs, not ugly slides. In each screenshot, look for:
    - text that is too small for the back row, or a title on three lines;
