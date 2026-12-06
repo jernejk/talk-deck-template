@@ -282,6 +282,46 @@ test("a failed scene's steps stay off while a Retry loads, and after a Retry tha
   assert.deepEqual(await around(page), { at: "still", before: true, scene: 0, after: true, state: "failed" });
 });
 
+test("Retry keeps every reveal the presenter made and brings back only the scene's steps still to come", async t => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "no-preference" });
+  t.after(() => context.close());
+  await firstSceneRequest(context, 3000, "404");
+  const page = await context.newPage();
+  await failOnFirstStep(page);
+  // Retry before going further: the scene's next two steps come back, in front of the caption after it.
+  await page.click("#still .scene-retry");
+  await page.waitForFunction(() => document.querySelector("#still .scene").dataset.state === "ready");
+  assert.deepEqual(await around(page), { at: "still", before: true, scene: 1, after: false, state: "ready" });
+  const frame = await (await page.$("#still iframe.scene-frame")).contentFrame();
+  await frame.waitForFunction(() => Scene.step === 1);
+  await page.keyboard.press(" ");
+  await frame.waitForFunction(() => Scene.step === 2);
+  await page.keyboard.press(" ");
+  await page.keyboard.press(" ");
+  assert.deepEqual(await around(page), { at: "still", before: true, scene: 3, after: true, state: "ready" });
+});
+
+test("a scene that becomes ready late, or after Retry, never hides a caption revealed meanwhile", async t => {
+  for (const how of ["late", "retry"]) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "no-preference" });
+    t.after(() => context.close());
+    // Late: the page arrives 2 s in, after the 1 s timeout. Retry: it never does, and the second request works.
+    await firstSceneRequest(context, how === "late" ? 2000 : 3000, how === "late" ? "slow" : "404");
+    const page = await context.newPage();
+    await failOnFirstStep(page);
+    await page.keyboard.press(" ");
+    assert.deepEqual(await around(page), { at: "still", before: true, scene: 1, after: true, state: "failed" }, how);
+    if (how === "retry") await page.click("#still .scene-retry");
+    await page.waitForFunction(() => document.querySelector("#still .scene").dataset.state === "ready", null, { timeout: 4000 });
+    // The presenter is past the scene, so its steps count as shown: the caption stays, and the scene opens on its end.
+    assert.deepEqual(await around(page), { at: "still", before: true, scene: 3, after: true, state: "ready" }, how);
+    const frame = await (await page.$("#still iframe.scene-frame")).contentFrame();
+    await frame.waitForFunction(() => Scene.step === 3);
+    await page.keyboard.press(" ");
+    assert.equal((await around(page)).at, "close", how);
+  }
+});
+
 test("a scene that redirects to another origin is refused: no handshake, no messages, a visible fallback", async t => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "no-preference" });
   t.after(() => context.close());

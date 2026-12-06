@@ -1164,7 +1164,7 @@ Deck.use({
    A frame that doesn't say it is ready in time (a missing file, a redirect, a page without scene-frame.js) fails: the
    figure shows a fallback with a Retry button, logs an error, and its steps not yet shown leave the slide, so Space
    moves on instead of stepping through a scene nobody can see, in either direction. They come back only once the frame
-   says it is ready (late, or after a Retry). */
+   says it is ready (late, or after a Retry), and then only those after the presenter's last reveal. */
 const TOKENS = ["--bg", "--panel", "--panel-2", "--ink", "--muted", "--rule", "--accent", "--on-accent", "--a0", "--a1", "--a2", "--a3", "--a4", "--a5", "--a6", "--ok", "--signal", "--sans", "--mono", "--display", "--radius", "--ease", "--title-weight"];
 // How long a frame has to say it is ready: in all (data-timeout on the figure, ms), and once its page has loaded.
 const TIMEOUT = 10000, GRACE = 1500;
@@ -1252,14 +1252,20 @@ function fail(fig, why) {
   frameOf(fig).after(box);
 }
 
-// The steps a failure took off the slide come back; on the open slide the first `shown` steps stay the visible ones.
+/* Once the frame is ready, the steps a failure took off the slide come back, and every reveal the presenter has made
+   stays. On the open slide, a step that comes back before the last one shown (the presenter has moved past it, say to a
+   caption after the scene) counts as passed; the ones after it are the scene's steps still to come. */
 function restore(fig) {
   const back = markers(fig).filter(m => m.dataset.stepOff !== undefined);
+  if (!back.length) return;
+  const slide = fig.closest(".slide"), open = slide?.classList.contains("is-active") && window.Deck?.stepGroups;
+  const was = open ? Number(slide.dataset.shown) || 0 : 0;
+  const last = was ? Deck.stepGroups(slide)[was - 1]?.[0] : null;
   back.forEach(m => { m.dataset.step = m.dataset.stepOff; delete m.dataset.stepOff; });
-  const slide = fig.closest(".slide");
-  if (!back.length || !slide?.classList.contains("is-active") || !window.Deck?.stepGroups) return;
-  const n = Number(slide.dataset.shown) || 0;
-  Deck.stepGroups(slide).forEach((g, i) => g.forEach(el => {
+  if (!open) return;
+  const groups = Deck.stepGroups(slide), n = last ? groups.findIndex(g => g.includes(last)) + 1 : 0;
+  slide.dataset.shown = n;
+  groups.forEach((g, i) => g.forEach(el => {
     el.classList.toggle("is-shown", i < n);
     el.inert = i >= n;
     el.setAttribute("aria-hidden", String(i >= n));
