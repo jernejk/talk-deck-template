@@ -124,6 +124,7 @@ It warns, but still writes, when two neighbouring slides share a layout, when th
 | `exercise` | split | A workshop task with three steps, a hint and a countdown timer | facts, timer |
 | `rule` | table | A table whose columns reveal one step at a time | ledger |
 | `at-a-glance` | columns | KPI cards that build up one at a time, with a note | kpis |
+| `measured` | list | Bars and figures read from the deck's number ledger, one batch per chart | numbers |
 | `numbers` | media | Count-up stats next to a phone capture | count, phone, stats |
 | `poll` | columns | Poll results as big percentages, with who answered | count, stats |
 | `quote` | split | A real quote, with the chat that followed | bubbles, quote |

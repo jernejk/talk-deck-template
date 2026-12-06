@@ -1,0 +1,26 @@
+<section class="slide" id="measured" data-layout="list" data-section="How it works" data-title="Three versions, one batch">
+  <div class="eyebrow">Measured numbers</div>
+  <h2 class="title title--wide">Three versions. <em>One batch.</em></h2>
+  <div class="numbers" data-n-group="request-time">
+    <div class="numbers-row">
+      <span>Baseline</span>
+      <span class="numbers-track"><i class="numbers-bar" data-n-width="measured.baseline.ms" data-n-max="1000"></i></span>
+      <b data-n="measured.baseline.ms" data-n-format="ms"></b>
+    </div>
+    <div class="numbers-row" data-step style="--c:var(--a2)">
+      <span>With an index</span>
+      <span class="numbers-track"><i class="numbers-bar" data-n-width="measured.indexed.ms" data-n-max="1000"></i></span>
+      <b data-n="measured.indexed.ms" data-n-format="ms"></b>
+    </div>
+    <div class="numbers-row" data-step style="--c:var(--a3)">
+      <span>With a cache</span>
+      <span class="numbers-track"><i class="numbers-bar" data-n-width="measured.cached.ms" data-n-max="1000"></i></span>
+      <b data-n="measured.cached.ms" data-n-format="ms"></b>
+    </div>
+    <p class="numbers-note" data-step>Median request time over <span data-n="measured.runs" data-n-format="int"></span> runs, all in one batch: <b data-n="measured.baseline.ms" data-n-per="measured.cached.ms" data-n-format="ratio"></b> faster end to end. Sample data.</p>
+  </div>
+  <aside class="notes">
+    <p><b>3:40–4:20.</b> One row per Space. Say what the bar measures first (median request time), then the number, then the ratio. Every figure on this slide comes from <code>data/numbers.json</code>, so rewriting the story never touches a measurement.</p>
+    <p class="src">Elements with <code>data-n="path"</code> show that value, shaped by <code>data-n-format</code> (<code>int</code>, <code>ms</code>, <code>s</code>, <code>percent</code>, <code>ratio</code> …); <code>data-n-width</code> and <code>data-n-max</code> size a bar. <code>data-n-group</code> marks values that must come from one batch: <code>npm run numbers</code> fails if they don’t. An unmeasured value shows as a hatched TBD.</p>
+  </aside>
+</section>

@@ -25,6 +25,7 @@
   }
 }
 </script>
+<script src="data/numbers.js"></script>
 </head>
 <body>
 
@@ -945,6 +946,34 @@
     <p class="src">Pattern <code>at-a-glance</code>: KPI cards that build up one at a time, with a note. Add it with <code>npm run add -- &lt;deck&gt; at-a-glance</code>.</p>
     <p><b>3:00–3:40.</b> One card per Space. Say the number, then the label, then the caveat in the note. Only quote numbers you measured.</p>
     <p class="src">Each <code>.kpi</code> is a boxed card: <code>strong</code> for the big number with a <code>small</code> unit, then a label <code>span</code> and an optional <code>em</code> note. <code>--n</code> sets the column count and <code>--c</code> recolours one card. Put <code>data-step</code> on a card to build the row up.</p>
+  </aside>
+</section>
+
+<section class="slide" id="measured" data-layout="list" data-section="How it works" data-title="Three versions, one batch">
+  <div class="eyebrow">Measured numbers</div>
+  <h2 class="title title--wide">Three versions. <em>One batch.</em></h2>
+  <div class="numbers" data-n-group="request-time">
+    <div class="numbers-row">
+      <span>Baseline</span>
+      <span class="numbers-track"><i class="numbers-bar" data-n-width="measured.baseline.ms" data-n-max="1000"></i></span>
+      <b data-n="measured.baseline.ms" data-n-format="ms"></b>
+    </div>
+    <div class="numbers-row" data-step style="--c:var(--a2)">
+      <span>With an index</span>
+      <span class="numbers-track"><i class="numbers-bar" data-n-width="measured.indexed.ms" data-n-max="1000"></i></span>
+      <b data-n="measured.indexed.ms" data-n-format="ms"></b>
+    </div>
+    <div class="numbers-row" data-step style="--c:var(--a3)">
+      <span>With a cache</span>
+      <span class="numbers-track"><i class="numbers-bar" data-n-width="measured.cached.ms" data-n-max="1000"></i></span>
+      <b data-n="measured.cached.ms" data-n-format="ms"></b>
+    </div>
+    <p class="numbers-note" data-step>Median request time over <span data-n="measured.runs" data-n-format="int"></span> runs, all in one batch: <b data-n="measured.baseline.ms" data-n-per="measured.cached.ms" data-n-format="ratio"></b> faster end to end. Sample data.</p>
+  </div>
+  <aside class="notes">
+    <p class="src">Pattern <code>measured</code>: Bars and figures read from the deck's number ledger, one batch per chart. Add it with <code>npm run add -- &lt;deck&gt; measured</code>.</p>
+    <p><b>3:40–4:20.</b> One row per Space. Say what the bar measures first (median request time), then the number, then the ratio. Every figure on this slide comes from <code>data/numbers.json</code>, so rewriting the story never touches a measurement.</p>
+    <p class="src">Elements with <code>data-n="path"</code> show that value, shaped by <code>data-n-format</code> (<code>int</code>, <code>ms</code>, <code>s</code>, <code>percent</code>, <code>ratio</code> …); <code>data-n-width</code> and <code>data-n-max</code> size a bar. <code>data-n-group</code> marks values that must come from one batch: <code>npm run numbers</code> fails if they don’t. An unmeasured value shows as a hatched TBD.</p>
   </aside>
 </section>
 
