@@ -26,6 +26,7 @@ const { values: opt, positionals } = parseArgs({
     changed: { type: "boolean", default: false },
     since: { type: "string" },
     status: { type: "boolean", default: false },
+    readability: { type: "boolean", default: false },
     "lint-baseline": { type: "string" },
     "lint-checks": { type: "string" }
   }
@@ -189,7 +190,7 @@ let releaseResources, server, browser, webkitBrowser;
 try {
 releaseResources = await acquireResourceLock({ kind: "qa", slots: jobs });
 const run = await createRun(out);
-const config = { sizes: sizeList, motion: opt.motion, titles: opt.titles, jobs, fast: opt.fast, theme: opt.theme ?? null, selectors: picks ?? null, changed, since: opt.since ?? null, targets: positionals.map(p => resolve(p)), lintBaseline: opt["lint-baseline"] ? resolve(opt["lint-baseline"]) : null, lintChecks: opt["lint-checks"]?.split(",") ?? null };
+const config = { sizes: sizeList, motion: opt.motion, titles: opt.titles, readability: opt.readability, jobs, fast: opt.fast, theme: opt.theme ?? null, selectors: picks ?? null, changed, since: opt.since ?? null, targets: positionals.map(p => resolve(p)), lintBaseline: opt["lint-baseline"] ? resolve(opt["lint-baseline"]) : null, lintChecks: opt["lint-checks"]?.split(",") ?? null };
 if (config.lintBaseline) plan.tools.push(config.lintBaseline);
 const before = await fingerprint(plan, config);
 const inputFiles = new Map(before.inputs.files.filter(file => file.sha256).map(file => [file.path, file.target ?? file.path]));
@@ -256,6 +257,30 @@ async function lintDeck(deck) {
   if (!lint) return { problems: [], warnings: [{ where: deck.name, check: "lint-missing", message: "Content lint was not run: tools/lint.mjs is missing. Run npm run upgrade from the engine." }], pending: [`${deck.name}: content lint`], completed: false };
   const found = await lint(await readFile(deck.index, "utf8"), { browser, catalog: basename(dirname(deck.index)) === "catalog" });
   return { problems: [], lintRecord: { index: deck.index, slideIds: deck.allIds, findings: found }, warnings: found.map(({ slide, check, message }) => ({ where: slide ? `${deck.name} #${slide}` : deck.name, check, message })) };
+}
+
+// The number ledger (data/numbers.json) is checked for every deck that has one, and its mirror must be fresh.
+// Decks without a ledger and without data-n bindings are skipped. npm run numbers explains each failure.
+const numbersFile = join(ROOT, "tools/numbers.mjs");
+const numbersModule = await exists(numbersFile) ? await import(pathToFileURL(numbersFile).href) : null;
+async function numbersDeck(deck) {
+  if (!numbersModule) return { problems: [], completed: true };
+  const r = await numbersModule.checkDeck(deck.index, { check: true });
+  return { problems: r.errors.length ? [{ where: `${deck.name} numbers`, errors: r.errors }] : [], warnings: r.notices.map(message => ({ where: deck.name, check: "numbers", message })) };
+}
+
+// --readability adds three advisory checks as warnings: words per slide, text size and contrast (npm run words, textsize, contrast).
+async function readabilityDeck(deck) {
+  if (basename(dirname(deck.index)) === "catalog") return { problems: [], warnings: [] };
+  const found = [];
+  for (const name of ["words", "textsize", "contrast"]) {
+    const file = join(ROOT, `tools/${name}.mjs`);
+    if (!await exists(file)) { found.push({ where: deck.name, check: name, message: `tools/${name}.mjs is missing. Run npm run upgrade from the engine.` }); continue; }
+    const mod = await import(pathToFileURL(file).href);
+    const r = await mod[name](browser, deck.index, { slides: deck.picks?.join(",") });
+    found.push(...r.over.map(o => ({ where: `${deck.name} ${o.where}`, check: o.check, message: o.message })));
+  }
+  return { problems: [], warnings: found };
 }
 
 function watch(page, where, problems, warnings) {
@@ -475,6 +500,8 @@ for (const deck of deckList) {
       : check(deck));
   }
   addTask("lint", deck, () => lintDeck(deck));
+  addTask("numbers", deck, () => numbersDeck(deck));
+  if (opt.readability) addTask("readability", deck, () => readabilityDeck(deck));
   addTask("features-chromium", deck, () => checkFeatures({ browser, browserName: "chromium", deck, base, scope: deck.features }));
   addTask("features-webkit", deck, () => {
     if (!deck.features.relevant) return { problems: [], checks: [{ check: "features", state: "not-applicable", reason: "No feature slides in scope." }] };
