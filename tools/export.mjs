@@ -21,7 +21,7 @@ if (await exists(target) && (await readdir(target)).length) fail(`${target} is n
 const site = join(target, "site");
 await mkdir(site, { recursive: true });
 for (const entry of await readdir(source)) {
-  if (entry === "PRESENTER.md" || entry === ".DS_Store") continue;
+  if (entry === "PRESENTER.md" || entry === ".DS_Store" || entry === "rehearsal") continue;
   await cp(join(source, entry), join(site, entry), { recursive: true });
 }
 const html = await readFile(index, "utf8");

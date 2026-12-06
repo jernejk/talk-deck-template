@@ -8,7 +8,7 @@ npm run rehearse -- examples/keynote-launch --tts none
 npm run rehearse -- examples/keynote-launch --tts system
 ```
 
-Pass your own deck folder or HTML file in place of the example. From a standalone deck created or upgraded with this engine, run `npm run rehearse` in the deck folder. The output goes to `<deck>/rehearsal/<timestamp>/`, alongside `site/` in a standalone deck.
+Pass your own deck folder or HTML file in place of the example. From a standalone deck created or upgraded with this engine, run `npm run rehearse` in the deck folder. The output goes to `<deck>/rehearsal/<timestamp>/`, alongside `site/` in a standalone deck. Exporting an example skips its rehearsal folder.
 
 ## Write the notes
 

@@ -68,7 +68,7 @@ async function main() {
   const deck = resolve(positionals[0] ?? ".");
   const index = await deckIndex(deck);
   const parent = dirname(index);
-  const root = deck === index ? (basename(parent) === "site" ? dirname(parent) : parent) : deck;
+  const root = basename(parent) === "site" ? dirname(parent) : deck === index ? parent : deck;
   const folder = join(root, "rehearsal");
   const source = await readFile(index, "utf8");
   let browserDeck, script, timeline, out, speech, captured;
