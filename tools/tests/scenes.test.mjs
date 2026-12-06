@@ -253,6 +253,38 @@ test("printing shows a scene's poster in place of its frame, even for a scene th
   assert.deepEqual([screen.poster, screen.frame], [false, "visible"]);
 });
 
+// The title's ink: its text's client rects, which take in the descenders that overhang a tight line box.
+const posterClearsTitle = page => page.evaluate(() => {
+  const slide = document.getElementById("scene"), range = document.createRange();
+  range.selectNodeContents(slide.querySelector(".title"));
+  const ink = Math.max(...[...range.getClientRects()].map(r => r.bottom));
+  const img = slide.querySelector(".scene-poster"), r = img.getBoundingClientRect(), fig = slide.querySelector(".scene").getBoundingClientRect();
+  return { shown: getComputedStyle(img).display !== "none", ink: Math.round(ink), poster: Math.round(r.top), inFigure: r.top >= fig.top - 1 && r.bottom <= fig.bottom + 1 };
+});
+
+test("the poster sits inside the figure, below the title's descenders, in print and in the failure fallback, in two templates", async t => {
+  for (const theme of ["community", "paper"]) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "reduce" });
+    t.after(() => context.close());
+    const page = await context.newPage();
+    // Print, with the scene never visited.
+    await page.goto(`${base}examples/catalog/index.html?res=auto&theme=${theme}#close`);
+    await page.waitForFunction(() => Deck.current()?.id === "close");
+    await page.emulateMedia({ media: "print" });
+    const print = await posterClearsTitle(page);
+    assert(print.shown && print.inFigure, `${theme}, print: ${JSON.stringify(print)}`);
+    assert(print.poster >= print.ink, `${theme}, print: the poster (top ${print.poster}) covers the title's descenders (down to ${print.ink})`);
+    // On screen, a scene that failed shows its poster behind Retry.
+    await page.emulateMedia({ media: "screen" });
+    await context.route(url => url.pathname.endsWith("/round-trips.html"), route => route.fulfill({ status: 404, contentType: "text/html", body: "<h1>Not found</h1>" }));
+    await page.goto(`${base}examples/catalog/index.html?res=auto&theme=${theme}#scene`);
+    await page.waitForFunction(() => document.querySelector("#scene .scene").dataset.state === "failed", null, { timeout: 5000 });
+    const failed = await posterClearsTitle(page);
+    assert(failed.shown && failed.inFigure, `${theme}, failed: ${JSON.stringify(failed)}`);
+    assert(failed.poster >= failed.ink, `${theme}, failed: the poster (top ${failed.poster}) covers the title's descenders (down to ${failed.ink})`);
+  }
+});
+
 test("lint warns about a scene without a poster (scene-poster)", async () => {
   const found = async html => (await lint(html, { browser })).filter(w => w.check === "scene-poster").map(w => w.slide);
   assert.deepEqual(await found(pages["/plain.html"]), ["still"]);
