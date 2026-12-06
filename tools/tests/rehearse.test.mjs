@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -158,6 +158,21 @@ test("OpenAI quote gates every cache miss and cached audio needs no key", async 
   assert.equal(calls, 4);
   assert.equal(cached.clips.size, 4);
   assert.ok(logs.every(log => !log.includes("test-key")));
+});
+
+test("OpenAI estimate needs no browser and writes no rehearsal folder", async t => {
+  const deck = await mkdtemp(join(tmpdir(), "deck-estimate-test-"));
+  t.after(() => rm(deck, { recursive: true, force: true }));
+  await mkdir(join(deck, "tools"));
+  for (const file of ["rehearse.mjs", "rehearse-audio.mjs", "rehearse-script.mjs", "rehearse-video.mjs", "lib.mjs", "qa-scope.mjs"]) {
+    await cp(join(REPO, "tools", file), join(deck, "tools", file));
+  }
+  await writeFile(join(deck, "index.html"), sample);
+  const result = spawnSync(process.execPath, ["tools/rehearse.mjs", "--tts", "openai"], { cwd: deck, encoding: "utf8" });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stdout, /characters to send\. Estimated US\$/);
+  assert.match(result.stderr, /Pass --yes/);
+  await assert.rejects(readdir(join(deck, "rehearsal")), { code: "ENOENT" });
 });
 
 test("fallback ffmpeg command uses relative paths and preserves final time", () => {

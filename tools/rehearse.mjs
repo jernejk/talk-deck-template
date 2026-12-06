@@ -71,11 +71,17 @@ async function main() {
   const root = basename(parent) === "site" ? dirname(parent) : deck === index ? parent : deck;
   const folder = join(root, "rehearsal");
   const source = await readFile(index, "utf8");
+  const cache = join(folder, ".cache");
+  if (provider === "openai" && !options.yes) {
+    await prepareSpeech(scriptFromHtml(source), provider, options, cache);
+    return;
+  }
   let browserDeck, script, timeline, out, speech, captured;
   try {
     if (!scriptOnly) browserDeck = await openRehearsalDeck(index);
     script = scriptFromHtml(browserDeck?.html ?? source, browserDeck?.groups);
     timeline = makeTimeline(script, wpm);
+    if (!scriptOnly) speech = await prepareSpeech(script, provider, options, cache);
     out = await makeRun(folder);
     await writeScript(out, script, timeline, options);
     console.log(`Rehearsal files: ${out}`);
@@ -83,7 +89,6 @@ async function main() {
       console.log(`Timed read: ${timeline.end.toFixed(2)} s across ${script.slides.length} slides.`);
       return;
     }
-    speech = await prepareSpeech(script, provider, options, join(folder, ".cache"));
     captured = await captureSteps(browserDeck, timeline.frames, out);
   } finally {
     await browserDeck?.browser.close();

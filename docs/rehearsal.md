@@ -37,7 +37,7 @@ Pass your own deck folder or HTML file in place of the example. From a standalon
 | `--wpm <number>` | Default 150. Sets estimated read speed and system speech rate. PowerShell approximates the rate on its voice's scale. |
 | `--voice <name>` | Selects an installed system voice or an OpenAI voice. OpenAI defaults to `marin`. |
 | `--model <name>` | OpenAI model, either `gpt-realtime-2.1-mini` (default) or `gpt-realtime-2.1`. |
-| `--yes` | Authorizes paid requests for this run. Run without it first to see the estimate. |
+| `--yes` | Renders the OpenAI rehearsal and authorizes paid requests for uncached clips. Run without it first to see the estimate. |
 
 Video mode opens the local deck in Chromium at 1920×1080 with `?res=1920x1080`. The tool advances through the same reveal groups as the presenter and captures a still for each state with reduced motion. Live sites, animations and interactions inside a slide need a presenter run to check their behaviour. The MP4 is accompanied by `rehearsal.srt`, `rehearsal.vtt` and `timing.md`. The report compares each slide's planned clock with the rehearsal, flags slides more than 30% over and shows the total. The actual clock uses WAV durations for narration and words per minute for a silent read. Both include pauses.
 
@@ -52,7 +52,7 @@ npm run rehearse -- examples/keynote-launch --tts openai
 npm run rehearse -- examples/keynote-launch --tts openai --yes
 ```
 
-The first command quotes the cost and stops if any new clips need to be generated. Supply your key through the environment before the second command. Audio is cached by a hash of the spoken text, provider, model and voice under `rehearsal/.cache/`, so an unchanged run can reuse it without a key. The cache and output are git-ignored. Disclose that the voice is AI-generated when sharing an OpenAI rehearsal. [OpenAI text-to-speech guide](https://developers.openai.com/api/docs/guides/text-to-speech)
+The first command estimates from the source HTML without opening a browser or writing files. The second uses the rendered slide notes, including any notes added by JavaScript. Supply your key through the environment to generate uncached clips. Audio is cached by a hash of the spoken text, provider, model and voice under `rehearsal/.cache/`, so an unchanged run with `--yes` can reuse it without a key. The cache and output are git-ignored. Disclose that the voice is AI-generated when sharing an OpenAI rehearsal. [OpenAI text-to-speech guide](https://developers.openai.com/api/docs/guides/text-to-speech)
 
 ## macOS
 
