@@ -30,6 +30,8 @@ function measure([id, min]) {
   const page = parse(getComputedStyle(document.body).backgroundColor) || [255, 255, 255, 1];
   const root = parse(getComputedStyle(document.documentElement).backgroundColor);
   const base = root && root[3] > 0 ? root.slice(0, 3) : page[3] > 0 ? page.slice(0, 3) : [255, 255, 255];
+  // With no background on <html>, the body's colour is the canvas itself, so it isn't painted a second time.
+  const bodyIsCanvas = !(root && root[3] > 0) && page[3] > 0;
   const out = [];
   const walk = document.createTreeWalker(document.getElementById(id), NodeFilter.SHOW_TEXT);
   for (let n; (n = walk.nextNode());) {
@@ -49,21 +51,31 @@ function measure([id, min]) {
     // Outlined type (transparent fill, a text stroke): the stroke is what reads.
     const stroke = parseFloat(cs.webkitTextStrokeWidth) > 0 ? parse(cs.webkitTextStrokeColor) : null;
     if (fg[3] === 0 && stroke) fg = stroke;
-    let alpha = 1, unsure = null;
-    const layers = [];
+    // Every ancestor, innermost first: its opacity, its background colour, and whether a background image or
+    // gradient sits behind the text (an image above the first opaque colour is covered and doesn't count).
+    const chain = [];
+    let unsure = null, covered = false, hidden = false, opacity = 1;
     for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
       const s = getComputedStyle(e);
-      alpha *= Number(s.opacity);
-      if (s.display === "none") { alpha = 0; break; }
-      if (!(e instanceof SVGElement)) {
-        const bg = parse(s.backgroundColor);
+      if (s.display === "none") { hidden = true; break; }
+      const svg = e instanceof SVGElement, bg = svg ? null : parse(s.backgroundColor);
+      if (!svg && !covered) {
         if (s.backgroundImage !== "none" && !unsure) unsure = e.tagName.toLowerCase() + (e.className && typeof e.className === "string" ? "." + e.className.split(" ")[0] : "");
-        if (bg && bg[3] > 0) { layers.push(bg); if (bg[3] >= 1) break; }
+        if (bg && bg[3] >= 1) covered = true;
       }
+      opacity *= Number(s.opacity);
+      chain.push({ opacity: Number(s.opacity), bg: bg && bg[3] > 0 ? bg : null, canvas: e === document.body && bodyIsCanvas });
     }
-    if (alpha < .05) continue;
+    if (hidden || opacity < .05) continue;
+    // Paint down from the page: each layer's background goes over what is behind it, and a group's opacity then
+    // blends everything painted inside it (its own background, its descendants and the text) back over `outer`,
+    // what was behind the group. The text and the background it sits on take the same path, so both fade together.
+    const outer = [];
     let under = base;
-    for (const l of layers.reverse()) under = over(l.slice(0, 3), l[3], under);
+    for (const l of [...chain].reverse()) {
+      outer.push(under);
+      if (l.bg && !l.canvas) under = over(l.bg.slice(0, 3), l.bg[3], under);
+    }
     // SVG text sits on sibling shapes, not ancestors: take the topmost filled shape under its centre.
     if (isSvg) {
       const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
@@ -75,7 +87,12 @@ function measure([id, min]) {
         if (f) under = over(f.slice(0, 3), f[3] * a, under);
       }
     }
-    const shown = over(fg.slice(0, 3), fg[3] * alpha, under);
+    let shown = over(fg.slice(0, 3), fg[3], under);
+    chain.forEach((l, i) => {
+      const behind = outer[chain.length - 1 - i];
+      under = over(under, l.opacity, behind);
+      shown = over(shown, l.opacity, behind);
+    });
     const px = parseFloat(cs.fontSize) || 16, bold = Number(cs.fontWeight) >= 700;
     const large = px >= 24 || (bold && px >= 18.66);
     const own = Number(el.closest("[data-contrast-min]")?.dataset.contrastMin);
@@ -94,7 +111,8 @@ export async function contrast(browser, index, { min = 4.5, extras = false, slid
     for (const s of await slideList(page, { extras, selectors })) {
       await showSlide(page, s.id);
       const runs = await page.evaluate(measure, [s.id, min]);
-      const failing = runs.filter(r => !r.ok && !r.unsure), unsure = runs.filter(r => r.unsure && !r.ok);
+      // A gradient or image behind text can't be composited, so even a fallback colour that passes is only a guess.
+      const failing = runs.filter(r => !r.ok && !r.unsure), unsure = runs.filter(r => r.unsure);
       const worst = runs.filter(r => !r.unsure).reduce((m, r) => (!m || r.ratio / r.need < m.ratio / m.need ? r : m), null);
       rows.push({ id: s.id, hidden: s.hidden, runs: runs.length, failing: failing.length, unsure: unsure.length, worst, details: runs });
     }
@@ -111,7 +129,7 @@ export function printContrast(name, r, { all = false, min = 4.5 } = {}) {
     { title: "lowest", right: true, get: s => s.worst ? `${s.worst.ratio}:1` : "" },
     { title: "", get: s => s.failing ? "FAIL" : "" }
   ], r.rows));
-  for (const s of r.rows) for (const d of s.details) if (all || !d.ok) console.log(`  ${d.ok ? "ok  " : d.unsure ? "??  " : "FAIL"} #${s.id} ${String(d.ratio).padStart(5)}:1 (needs ${d.need}) ${d.fg} on ${d.bg} ${d.px}px${d.bold ? " bold" : ""} ${d.tag}.${d.cls} “${d.text}”${d.unsure ? ` [image behind: ${d.unsure}; check by eye]` : ""}`);
+  for (const s of r.rows) for (const d of s.details) if (all || !d.ok || d.unsure) console.log(`  ${d.unsure ? "??  " : d.ok ? "ok  " : "FAIL"} #${s.id} ${String(d.ratio).padStart(5)}:1 (needs ${d.need}) ${d.fg} on ${d.bg} ${d.px}px${d.bold ? " bold" : ""} ${d.tag}.${d.cls} “${d.text}”${d.unsure ? ` [image behind: ${d.unsure}; check by eye]` : ""}`);
   const runs = r.rows.reduce((n, s) => n + s.runs, 0), unsure = r.rows.reduce((n, s) => n + s.unsure, 0);
   console.log(`\n${runs} text runs on ${r.rows.length} slides · ${r.over.length} below the minimum · ${unsure} over a background image (check by eye)${r.errors.length ? ` · page errors: ${r.errors.join("; ")}` : ""}`);
 }
@@ -127,7 +145,7 @@ if (process.argv[1] && await realpath(process.argv[1]) === await realpath(fileUR
     for (const d of decks) {
       const r = await contrast(browser, d.index, { min, extras: o.extras, slides: o.slides, theme: o.theme });
       fails += r.over.length;
-      all.push({ deck: d.name, ...r, rows: r.rows.map(({ details, ...row }) => ({ ...row, details: o.all ? details : details.filter(x => !x.ok) })) });
+      all.push({ deck: d.name, ...r, rows: r.rows.map(({ details, ...row }) => ({ ...row, details: o.all ? details : details.filter(x => !x.ok || x.unsure) })) });
       if (!o.json) { printContrast(d.name, r, { all: o.all, min }); console.log(""); }
     }
   });

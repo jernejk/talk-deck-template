@@ -16,6 +16,21 @@ export const DEFAULT_MIN = 16;
 // Runs in the page: every visible text run in the slide with its rendered size.
 function sizes([id, min, drawn]) {
   const root = document.getElementById(id);
+  // How tall a pixel of text renders: the vertical scale of every transform from the element up to the page
+  // (transform and the separate scale property, so scaleY(.5) halves it), or the SVG's screen matrix.
+  const verticalScale = el => {
+    if (el instanceof SVGElement) { const m = el.getScreenCTM(); return m ? Math.hypot(m.c, m.d) || 1 : 1; }
+    if (el.closest("svg")) return el.offsetHeight >= 1 ? el.getBoundingClientRect().height / el.offsetHeight : 1;
+    let total = new DOMMatrix();
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      let m = cs.transform && cs.transform !== "none" ? new DOMMatrix(cs.transform) : new DOMMatrix();
+      const s = cs.scale && cs.scale !== "none" ? cs.scale.split(/\s+/).map(Number) : null;
+      if (s) m = new DOMMatrix().scale(s[0], s[1] ?? s[0]).multiply(m);
+      total = m.multiply(total);
+    }
+    return Math.hypot(total.c, total.d) || 1;
+  };
   const out = [];
   // Drawn mock-ups copy a real app's small labels; they are scenery, so they only count with --drawn.
   const SKIP = "aside.notes, script, style, noscript, template, [hidden], .slide-foot" + (drawn ? "" : ", .mock, .composer, .memo, .threads, .phone");
@@ -35,10 +50,7 @@ function sizes([id, min, drawn]) {
     }
     if (!shown || opacity < .15) continue;
     const cs = getComputedStyle(el);
-    let scale = 1;
-    if (el instanceof SVGElement) scale = el.getScreenCTM()?.a || 1;
-    else if (el.offsetWidth >= 1) scale = el.getBoundingClientRect().width / el.offsetWidth;
-    const px = (parseFloat(cs.fontSize) || 0) * scale;
+    const px = (parseFloat(cs.fontSize) || 0) * verticalScale(el);
     const owner = el.closest("[data-min-text]");
     const limit = owner && Number.isFinite(Number(owner.dataset.minText)) ? Number(owner.dataset.minText) : min;
     out.push({ text: text.slice(0, 40), px: Math.round(px * 10) / 10, limit, tag: el.tagName.toLowerCase(), cls: (typeof el.className === "string" ? el.className : el.className?.baseVal || "").split(" ")[0] });

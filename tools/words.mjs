@@ -4,10 +4,11 @@
 // counted separately. Run it after a story rewrite: the slide that grew is the one to cut.
 //
 // What counts
-// - Prose: text a viewer can see at that step (displayed, on screen, effective opacity above 0.15), outside speaker
+// - Prose: text a viewer can see at that step (displayed, on screen, not clipped by an ancestor's overflow, effective
+//   opacity above 0.15; the same holds for each line of code), outside speaker
 //   notes, source lines (.srcline, .src), the footer and code. A word is a token with a letter in it. Figures aren't
 //   words: "17", "4,000", "87 ms", "×57", "?" don't count, so a number never pushes a slide over.
-// - Code: the lines of pre, code, .code, .cli, .diff and .log blocks, counted against their own limit.
+// - Code: the lines on screen of pre, code, .code, .cli, .diff and .log blocks, counted against their own limit.
 // - Presenter extras (data-hidden) are reading material and have no limit; --extras lists them anyway.
 // Limits: statement slides 12, cover/speaker/close slides 30, the rest --max (40). A slide sets its own with
 // data-words="N" (and data-code-lines="N" for code). Exit code is 1 only with --strict, or when a deck won't open.
@@ -34,29 +35,46 @@ function visibleText(id) {
   const root = document.getElementById(id);
   const SKIP = "aside.notes, .srcline, .src, script, style, iframe, template, .slide-foot, [hidden]";
   const CODE = "pre, code, .code, .cli, .diff, .log";
-  const seen = el => {
+  // The part of a text node a viewer can see: on screen, not clipped by any ancestor's overflow, and not faded out
+  // (opacity), hidden (visibility, display) or shrunk to nothing. Returns its visible rectangles.
+  const visibleRects = node => {
+    const el = node.parentElement;
     let o = 1;
+    const clips = [];
     for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
       const cs = getComputedStyle(e);
-      if (cs.display === "none" || cs.visibility === "hidden" || /inset\(50%\)/.test(cs.clipPath)) return false;
+      if (cs.display === "none" || cs.visibility === "hidden" || /inset\(50%\)/.test(cs.clipPath)) return [];
       o *= parseFloat(cs.opacity || "1");
+      if (cs.overflowX !== "visible" || cs.overflowY !== "visible") clips.push(e.getBoundingClientRect());
       if (e === root) break;
     }
-    const r = el.getBoundingClientRect();
-    return o > 0.15 && r.width > 2 && r.height > 2 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
+    if (!(o > 0.15)) return [];
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return [...range.getClientRects()].filter(r => {
+      if (r.width <= 2 || r.height <= 2 || r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) return false;
+      return clips.every(c => Math.min(r.right, c.right) - Math.max(r.left, c.left) > 2 && Math.min(r.bottom, c.bottom) - Math.max(r.top, c.top) > 2);
+    });
   };
   const prose = [];
+  const lines = new Map();
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     const p = n.parentElement;
-    if (!p || !n.textContent.trim() || p.closest(SKIP) || p.closest(CODE)) continue;
-    if (seen(p)) prose.push(n.textContent);
+    if (!p || !n.textContent.trim() || p.closest(SKIP)) continue;
+    const block = p.closest(CODE);
+    const rects = visibleRects(n);
+    if (!rects.length) continue;
+    if (!block) { prose.push(n.textContent); continue; }
+    // Code is counted in lines on screen, per outermost code block: the distinct rows its visible text sits on.
+    let outer = block;
+    for (let up = outer.parentElement?.closest(CODE); up; up = outer.parentElement?.closest(CODE)) outer = up;
+    const rows = lines.get(outer) ?? [];
+    for (const r of rects) if (!rows.some(t => Math.abs(t - r.top) < Math.max(3, r.height * 0.5))) rows.push(r.top);
+    lines.set(outer, rows);
   }
   let code = 0;
-  for (const block of root.querySelectorAll(CODE)) {
-    if (block.parentElement.closest(CODE) || block.closest(SKIP) || !seen(block)) continue;
-    code += (block.innerText || "").split("\n").filter(l => l.trim()).length;
-  }
+  for (const rows of lines.values()) code += rows.length;
   return { prose: prose.join(" ").replace(/\s+/g, " ").trim(), code };
 }
 
