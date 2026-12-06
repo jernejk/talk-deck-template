@@ -32,7 +32,7 @@ Pass your own deck folder or HTML file in place of the example. From a standalon
 |---|---|
 | `--script-only` | Reads the source HTML with Node alone. Writes `script.md`, `script.json` and `timing.md`. Notes filled by deck JavaScript are available in video mode. |
 | `--tts none` | Default video mode. Silent with SRT and VTT subtitle files. Open the subtitle file in your player if it doesn't load automatically. |
-| `--tts system` | Uses macOS `say`, Windows PowerShell `System.Speech`, or `espeak-ng` on Linux or WSL2. |
+| `--tts system` | Uses macOS `say` or `espeak-ng` on Linux or WSL2. Native Windows PowerShell `System.Speech` is experimental and untested. |
 | `--tts openai` | Sends uncached spoken text to OpenAI. Reads an existing `OPENAI_API_KEY` from the environment and requires Node.js 24 or newer. |
 | `--wpm <number>` | Default 150. Sets estimated read speed and system speech rate. PowerShell approximates the rate on its voice's scale. |
 | `--voice <name>` | Selects an installed system voice or an OpenAI voice. OpenAI defaults to `marin`. |
@@ -82,7 +82,7 @@ npx.cmd playwright install --with-deps chromium
 npm.cmd run rehearse -- examples/keynote-launch --tts system
 ```
 
-The `.cmd` launchers work when PowerShell's execution policy blocks `npm.ps1` and `npx.ps1`. Local narration uses the bundled Windows PowerShell (`powershell.exe`). Select a voice installed for desktop speech on your machine. [Playwright system requirements](https://playwright.dev/docs/intro#system-requirements), [FFmpeg Windows builds](https://www.gyan.dev/ffmpeg/builds/)
+The `.cmd` launchers work when PowerShell's execution policy blocks `npm.ps1` and `npx.ps1`. Experimental native narration uses a desktop speech voice from the bundled Windows PowerShell (`powershell.exe`). For Windows, use WSL2 with `espeak-ng` and the tested Ubuntu 24.04 instructions below. [Playwright system requirements](https://playwright.dev/docs/intro#system-requirements), [FFmpeg Windows builds](https://www.gyan.dev/ffmpeg/builds/)
 
 ## WSL2 and Ubuntu Linux
 
@@ -116,4 +116,4 @@ Run the npm commands from the deck or engine folder. In a later shell, source `~
 - Run `npm run rehearse -- examples/keynote-launch --tts none`. The command selects ffmpeg and writes `rehearsal.mp4`, SRT and VTT. Check resolution with `ffprobe -v error -show_entries stream=codec_type,width,height rehearsal.mp4` from the run folder. Expect a 1920×1080 video stream.
 - Run the same command with `--tts system`. Check that the MP4 has an audio stream and that a reveal and its subtitle change at the right time. Play the file in Ubuntu or open the run folder from Windows with `explorer.exe .`.
 
-Native Windows and WSL2 have setup and selection coverage. The MP4 smoke test was run on macOS.
+Script-only, silent MP4 and `espeak-ng` narration runs were verified on Ubuntu 24.04. The MP4 smoke test was also run on macOS.
