@@ -273,12 +273,20 @@ async function numbersDeck(deck) {
 async function readabilityDeck(deck) {
   if (basename(dirname(deck.index)) === "catalog") return { problems: [], warnings: [] };
   const found = [];
+  // Measured in each template QA was asked to check, and advisory all the way down: a check that can't run
+  // (a missing tool, a page that won't open) is one more warning, never a failed QA run.
   for (const name of ["words", "textsize", "contrast"]) {
     const file = join(ROOT, `tools/${name}.mjs`);
     if (!await exists(file)) { found.push({ where: deck.name, check: name, message: `tools/${name}.mjs is missing. Run npm run upgrade from the engine.` }); continue; }
-    const mod = await import(pathToFileURL(file).href);
-    const r = await mod[name](browser, deck.index, { slides: deck.picks?.join(",") });
-    found.push(...r.over.map(o => ({ where: `${deck.name} ${o.where}`, check: o.check, message: o.message })));
+    for (const theme of deck.themes) {
+      try {
+        const mod = await import(pathToFileURL(file).href);
+        const r = await mod[name](browser, deck.index, { slides: deck.picks?.join(","), theme });
+        found.push(...r.over.map(o => ({ where: `${deck.name} ${theme} ${o.where}`, check: o.check, message: o.message })));
+      } catch (e) {
+        found.push({ where: `${deck.name} ${theme}`, check: name, message: `${name} could not run: ${String(e.message ?? e).split("\n")[0]}` });
+      }
+    }
   }
   return { problems: [], warnings: found };
 }
