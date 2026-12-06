@@ -54,6 +54,8 @@ Packets on a curved route, phase-shifted:
 </g>
 ```
 
+For a bigger animation that plays one step per Space, such as requests crossing a network and then the fix, write a scene: its own page in a frame, stepped by the deck. See [scenes.md](scenes.md).
+
 ## Your own motion
 
 For other motion, start a `requestAnimationFrame` loop on `enter` and stop it on `leave`. With reduced motion, draw the end state. Put this in a component's `<name>.js`, or in a `<script>` after `components.js`:

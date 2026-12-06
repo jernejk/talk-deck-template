@@ -94,7 +94,7 @@ npm run new -- ~/talks/my-talk --template community-codex \
   --url https://my-talk.surge.sh
 ```
 
-Outside this repo, `new` makes a self-contained folder: `site/` is the deck you publish, with the engine, components and templates copied into `site/lib/`. It also writes `PRESENTER.md`, `AGENTS.md`, the deck agent skills and its own tooling: `npm run qa`, `perf`, `lint`, `inline` and `route`, which need no deck path there. `npm run upgrade` brings a standalone deck up to date with this repo later. Inside `examples/`, the deck links the shared library instead. In `--title`, `|` starts a new cover line and `*…*` marks the accent. Without `--slides`, the deck gets the template's default slide list.
+Outside this repo, `new` makes a self-contained folder: `site/` is the deck you publish, with the engine, components and templates copied into `site/lib/`. It also writes `PRESENTER.md`, `AGENTS.md`, the deck agent skills and its own tooling: `npm run qa`, `stills`, `perf`, `lint`, `inline` and `route`, which need no deck path there. `npm run upgrade` brings a standalone deck up to date with this repo later. Inside `examples/`, the deck links the shared library instead. In `--title`, `|` starts a new cover line and `*…*` marks the accent. Without `--slides`, the deck gets the template's default slide list.
 
 | Task | Command |
 |---|---|
@@ -108,6 +108,7 @@ Outside this repo, `new` makes a self-contained folder: `site/` is the deck you 
 | Time the notes or make a rehearsal video | `npm run rehearse -- examples/my-talk --script-only` ([rehearsal guide](docs/rehearsal.md)) |
 | Check a deck | `cd ~/talks/my-talk && npm install && npm run qa` |
 | Lint a deck's content | `npm run lint -- ~/talks/my-talk` (no screenshots, about a second) |
+| One PNG per step of every scene, plus a contact sheet | `npm run stills -- ~/talks/my-talk` (see `docs/scenes.md`) |
 | Publish | `npx surge ~/talks/my-talk/site my-talk.surge.sh` |
 
 Single-file export packages static local styles, classic scripts, media and iframe documents. Each iframe resolves its own relative resources. Build modules and runtime-loaded dependencies into the demo before export. The exporter rejects unsupported static markup such as string-form `image-set()`, `srcset`, `srcdoc`, local navigation to another page and recursive iframes.
@@ -197,7 +198,7 @@ npm run textsize -- examples/starter          # the smallest rendered text on ea
 npm run qa -- --readability                   # words, text size and contrast as QA warnings
 ```
 
-QA renders every slide with all steps revealed at 1920×1080 and 1280×720 and screenshots it into a fresh `qa/runs/<run-id>/<deck>/<template>/<size>/`. It fails on overflow past the footer or edges, landscape slides that scroll, broken images or videos, failed requests and console errors. It also opens each deck from `file://`, drives the keyboard controls and, on macOS, decodes each QR code that has a link and checks it matches. Portrait sizes scroll by design, so they're only checked for errors and media. `--motion` waits for animations instead of using reduced motion. It warns when a title wraps past two lines; `--titles` also flags an `<em>` payoff that breaks across lines, for a polish pass.
+QA renders every slide with all steps revealed at 1920×1080 and 1280×720 and screenshots it into a fresh `qa/runs/<run-id>/<deck>/<template>/<size>/`. It fails on overflow past the footer or edges, landscape slides that scroll, broken images or videos, failed requests and console errors. It also opens each deck from `file://`, drives the keyboard controls, plays every scene (`docs/scenes.md`) forward and back with and without motion, leaves it mid-motion and presses Space before its frame has loaded, and, on macOS, decodes each QR code that has a link and checks it matches. Portrait sizes scroll by design, so they're only checked for errors and media. `--motion` waits for animations instead of using reduced motion. It warns when a title wraps past two lines; `--titles` also flags an `<em>` payoff that breaks across lines, for a polish pass.
 
 Each deck × template × size runs as a separate job, up to four at a time; `--jobs 1` runs them one after another. Task-owned QA processes share a four-slot budget with a bounded queue (180 seconds by default); use `--jobs 1` for parallel helpers. Perf reserves the budget exclusively. Every non-fast run also writes a contact sheet beneath its fresh run directory, all the screenshots of that run on one image. `--slides` takes slide ids or numbers (`cover,3-5`) and checks only those slides; normal runs keep full-deck `file://` and keyboard coverage. `--fast` explicitly defers those two gates in its pending record and can never satisfy final acceptance. `--fast` checks only the first size, defers offline/keyboard gates, and skips normal screenshots/contact sheets except QR captures. The JSON output lists failures under `problems` and non-fatal notes under `warnings`.
 
