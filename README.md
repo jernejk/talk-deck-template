@@ -83,6 +83,10 @@ Open `examples/index.html`. It shows every example deck and the slide catalog in
 
 Click a screenshot to enlarge it. Swipe on touch screens. `#slide-id` or `#5` deep-links a slide, and `?theme=paper` previews any deck in another template.
 
+Code cards are dark by default. For a washed-out projector, Options → **Light code** switches every code card to a light set (remembered on that device), `?code=light` or `?code=dark` in the URL does the same for one visit, like `?res=` for the size, and `"codeTheme": "light"` in the config block changes the deck's default. The URL wins over the saved choice, which wins over the config. Both sets keep every text run in a code card at WCAG AA (4.5:1): token colours, line numbers, the +/− markers and captions, on the panel and on highlighted, added and removed lines. `tools/tests/code-contrast.test.mjs` measures it in a browser, in every template and both sets.
+
+Paper's own code colours are already pale, so with Light code on, Paper switches to the shared light palette (a close match), and with it off Paper keeps its own. The `.cli` terminal card ignores the code theme and keeps its template styling: a dark drawn terminal in most templates, but `.cli` is pale in Paper. **Migrating from an earlier version:** Community, Community Codex and Terminal define no token colours of their own, so the `.k` `.s` `.f` `.n` `.t` spans you coloured by hand inside `.code` and `.diff` now use the shared editor colours and follow Light code. To keep a template-specific look, set `--code-k`, `--code-s`, `--code-f`, `--code-n`, `--code-t`, `--code-c`, `--code-add` and `--code-del` on `:root` in the template's `theme.css` (or `--hl-k` … `--hl-c` on one block or slide), and keep each at 4.5:1 on the panel and on the tinted lines.
+
 ## Make a talk
 
 ```sh

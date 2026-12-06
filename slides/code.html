@@ -5,20 +5,20 @@
       <h2 class="title">The one line <em>that matters.</em></h2>
       <div class="callout" data-step><b>The rule</b><p>Planning never changes stock. Eating does, once.</p></div>
     </div>
-    <figure class="code">
+    <figure class="code" data-lang="ts">
       <figcaption>src/pantry.ts</figcaption>
       <ol>
-        <li><span class="k">export function</span> <span class="f">apply</span>(stock, e) {</li>
-        <li class="c">  // planned events never touch stock</li>
-        <li class="hl">  <span class="k">if</span> (e.kind === <span class="s">"planned"</span>) <span class="k">return</span> stock</li>
-        <li>  <span class="k">const</span> qty = stock[e.item] ?? <span class="n">0</span></li>
-        <li>  <span class="k">return</span> { ...stock, [e.item]: qty - e.qty }</li>
+        <li>export function apply(stock, e) {</li>
+        <li>  // planned events never touch stock</li>
+        <li class="hl">  if (e.kind === "planned") return stock</li>
+        <li>  const qty = stock[e.item] ?? 0</li>
+        <li>  return { ...stock, [e.item]: qty - e.qty }</li>
         <li>}</li>
       </ol>
     </figure>
   </div>
   <aside class="notes">
     <p><b>8:20–9:00.</b> Point at the highlighted line, read it, and stop. Nobody reads code on a slide past the first line.</p>
-    <p class="src">Six lines at most. Wrap tokens in <code>.k</code>, <code>.s</code>, <code>.f</code>, <code>.n</code>; mark comment lines <code>.c</code> and the key line <code>.hl</code>.</p>
+    <p class="src">Six lines at most. <code>data-lang</code> (<code>csharp</code>, <code>sql</code>, <code>js</code>/<code>ts</code>, <code>json</code>, <code>sh</code> or <code>auto</code>) colours the code for you; put it on <code>&lt;body&gt;</code> to colour every block, or leave it off and wrap tokens by hand in <code>.k</code>, <code>.s</code>, <code>.f</code>, <code>.n</code>, <code>.t</code>. Mark the key line <code>.hl</code>.</p>
   </aside>
 </section>

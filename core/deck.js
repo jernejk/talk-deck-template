@@ -1,6 +1,7 @@
 (() => {
   const CONFIG = JSON.parse(document.getElementById("deck-config")?.textContent || "{}");
   const DECK_TITLE = CONFIG.title || document.title;
+  window.DeckCodeTheme?.apply(CONFIG.codeTheme); // ?code= and the saved choice win over "codeTheme"; slides stay hidden until start()
   const plugins = [];
   const deck = { all: [], visible: [], index: 0, active: null, showExtras: false, started: false };
   const allIndex = new Map();
@@ -865,7 +866,7 @@
     try { plugin.enter?.(current(), api); } catch (e) { console.error(e); }
   }
 
-  window.Deck = { use, start, goTo, next, prev, show, stepGroups, current, control, previewZoomed, config: CONFIG };
+  window.Deck = { use, start, goTo, next, prev, show, stepGroups, current, control, previewZoomed, isHosting: () => hosting, config: CONFIG };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else queueMicrotask(start);

@@ -70,7 +70,10 @@
   --code-k:#ffd23f;
   --code-s:#8ef0b8;
   --code-f:#5fe0ff;
-  --code-n:#ffa08f;
+  --code-n:#ffb8aa;
+  --code-t:#8af5e0;
+  --code-add:#8af0a8;
+  --code-del:#ffa89e;
 
   --grid-minor:rgba(255,255,255,.08);
   --grid-major:rgba(255,255,255,.17);

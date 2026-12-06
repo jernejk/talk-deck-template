@@ -1,0 +1,15 @@
+/* Syntax colours for blocks the highlight component coloured (.hl-on), taken from the --code-* tokens of the code theme
+   (components/codetheme), so a template's palette and the light/dark switch apply; --hl-k/-s/-f/-n/-t/-c override one
+   token for a block or a slide. Tokens you wrote by hand inside a .hl-on block take these colours too. */
+/* A bare pre (not inside a .code or .diff card) that was coloured gets the code panel's background and ink, so the token
+   colours always sit on the surface they were chosen for, in either code theme and in any template. A pre inside a card or
+   inside another pre has no panel of its own, so the tint of a highlighted, added or removed row shows through it.
+   data-lang="off" and "none" opt out in any case. */
+pre:is(.hl-on,[data-lang]):not([data-lang="off" i],[data-lang="none" i],:is(.code,.diff,pre) pre){background:var(--code-bg);color:var(--code-ink)}
+.hl-on .k{color:var(--hl-k,var(--code-k))}
+.hl-on .f{color:var(--hl-f,var(--code-f))}
+.hl-on .s{color:var(--hl-s,var(--code-s))}
+.hl-on .n{color:var(--hl-n,var(--code-n))}
+.hl-on .t{color:var(--hl-t,var(--code-t))}
+.hl-on .c,.hl-on li.c{color:var(--hl-c,var(--code-c,var(--code-muted)));font-style:italic}
+@media (forced-colors:active){.hl-on .k,.hl-on .f,.hl-on .s,.hl-on .n,.hl-on .t,.hl-on .c{color:CanvasText}}
