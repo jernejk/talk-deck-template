@@ -59,6 +59,16 @@ test("quoted note prose stays intact and removing stage directions is reported",
   assert.ok(script.warnings.every(warning => /quotes:.*dropped.*outside.*quotes/i.test(warning)));
 });
 
+test("a trailing reveal cue can intentionally leave the step silent", () => {
+  const script = scriptFromHtml(`
+    <section class="slide" id="trailing"><div data-step></div><div data-step></div>
+      <aside class="notes"><p>Hello <b>(1)</b></p></aside>
+    </section>`);
+  assert.deepEqual(script.slides[0].steps, [[{ text: "Hello" }], [], []]);
+  assert.deepEqual(script.warnings, ["trailing: no note cue for step(s) 2."]);
+  assert.deepEqual(makeTimeline(script, 150).frames.map(frame => frame.start), [0, 0.4, 0.9]);
+});
+
 test("read timing, measured speech, subtitles and threshold arithmetic", () => {
   const script = scriptFromHtml(sample);
   const timeline = makeTimeline(script, 150);

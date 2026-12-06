@@ -141,6 +141,7 @@ export function scriptFromHtml(html, runtimeSteps) {
     const id = decode(slide.id);
     const count = runtimeSteps && Object.hasOwn(runtimeSteps, id) ? runtimeSteps[id] : groups;
     const steps = Array.from({ length: count + 1 }, () => []);
+    const markedSteps = new Set();
     const lines = noteLines(source, tags);
     let planned = null, step = 0;
     for (const line of lines) {
@@ -159,6 +160,7 @@ export function scriptFromHtml(html, runtimeSteps) {
             throw new Error(`${slide.id}: note cue (${marker}) is out of order or outside steps 0–${count}.`);
           }
           step = marker;
+          markedSteps.add(step);
         }
         if (parts[i].trim()) {
           steps[step].push(...spokenItems(parts[i], line.kind, message => warnings.push(`${slide.id}: step ${step}. ${message}`)));
@@ -166,8 +168,8 @@ export function scriptFromHtml(html, runtimeSteps) {
       }
     }
     if (!steps.some(items => items.some(item => item.text))) warnings.push(`${slide.id}: no spoken notes.`);
-    const unspoken = steps.flatMap((items, i) => items.length ? [] : [i]);
-    if (unspoken.length && count) warnings.push(`${slide.id}: no note cue for step(s) ${unspoken.join(", ")}.`);
+    const uncued = steps.flatMap((items, i) => items.length || markedSteps.has(i) ? [] : [i]);
+    if (uncued.length && count) warnings.push(`${slide.id}: no note cue for step(s) ${uncued.join(", ")}.`);
     return { id, title: decode(attrs.get("data-title") || slide.id), planned, steps };
   });
   if (!slides.length) throw new Error("The deck has no main slides.");

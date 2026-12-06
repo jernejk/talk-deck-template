@@ -24,7 +24,7 @@ Pass your own deck folder or HTML file in place of the example. From a standalon
 - The opening clock sets the planned slot. Step 0 opens the slide. Put a bold `(1)`, `(2)` and so on before the lines for each reveal, in Space order. Elements that share a `data-step` name use a single cue.
 - Plain prose and paragraphs that open with curly-quoted lines both work. Use one paragraph per spoken beat to keep subtitles short. Put silent stage directions in square brackets. A standalone `[Pause]` holds for two seconds. `{pause 4}` or `{hold 4}` inserts four seconds of silence where it appears.
 - An audience paragraph (`p.audience` or a `Room moment:` line) reads the question and leaves six seconds for a response by default. Add an explicit pause to set a different wait. A `p.live` cue holds the fallback slide for the stated cap, or five seconds when it has no cap.
-- Presenter extras, `p.src` and expandable provenance details stay out of the script. A reveal with no notes holds for half a second and is listed in the timing report.
+- Presenter extras, `p.src` and expandable provenance details stay out of the script. A reveal with no spoken notes holds for half a second. Put its bold cue at the end of the preceding line to mark it as intentionally silent. The timing report lists reveals that have no note cue.
 
 ## Options and output
 
