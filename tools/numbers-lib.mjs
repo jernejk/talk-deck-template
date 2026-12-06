@@ -23,9 +23,13 @@ export function numbersScripts(html) {
   for (const token of htmlTags(html, { strict: false })) {
     if (token.name !== "script" || token.closing || token.namespace !== "html" || token.inert) continue;
     const attrs = attributes(token.tag);
-    if (!JS_TYPES.test((attrs.get("type") ?? "").trim())) continue;
+    const type = (attrs.get("type") ?? "").trim();
+    const module = /^module$/i.test(type);
+    if (!module && !JS_TYPES.test(type)) continue;
     const src = attrs.get("src")?.trim().replace(/[?#].*$/, "").replace(/^(?:\.\/)+/, "");
-    scripts.push({ src, start: token.start, inline: src === undefined ? html.slice(token.end, token.contentEnd) : "" });
+    // defer, async and module scripts run after parsing, so after the synchronous components script that reads the data.
+    const late = src !== undefined && (module || attrs.has("defer") || attrs.has("async"));
+    scripts.push({ src, start: token.start, late, inline: src === undefined ? html.slice(token.end, token.contentEnd) : "" });
   }
   const mirror = scripts.findIndex(s => s.src === "data/numbers.js");
   const reader = scripts.findIndex(s => s.src !== undefined
@@ -90,7 +94,9 @@ export async function patternSample(name) {
 
 // Things that must not ship in public data: commit ids, local paths, emails. leaksIn(text) returns what it found as
 // { level, what }: "error" for what is certain or very likely, "notice" for a token that might be a release name.
-const PATH = /(?:^|[\s"'=(])(?:\/(?:Users|home|private|tmp|var|etc|opt|mnt|root|Volumes)\/|~\/|[A-Za-z]:[\\/](?=[^\s\\/])|\\\\[\w.-]+\\|file:\/\/)/;
+// A path starts after anything that isn't part of a word or another path, so [/Volumes/x], {…}, <…>, `…` and "x:/Users/y"
+// are caught, while a URL's own /Users/ segment (after a word) is not.
+const PATH = /(?:^|[^\w./\\])(?:\/(?:Users|home|private|tmp|var|etc|opt|mnt|root|Volumes)\/|~\/|[A-Za-z]:[\\/](?=[^\s\\/])|\\\\[\w.-]+\\|file:\/\/)/;
 const URL = /\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>)]+/gi;
 const HEX_TOKEN = /\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,39}\b/gi;
 const LONG_ID = /\b[0-9a-f]{40}(?:[0-9a-f]{24})?\b/i;
@@ -105,7 +111,8 @@ export function leaksIn(text) {
   const urls = text.match(URL) ?? [];
   // Public URLs are fine, release tags and all; only a link straight to a commit gives one away.
   const rest = text.replace(URL, " ");
-  const certain = LONG_ID.test(rest) || LABELLED_ID.test(rest) || urls.some(u => COMMIT_URL.test(u))
+  // A full-length hash is an error wherever it sits, URLs included: a public commit link belongs in notes or docs.
+  const certain = LONG_ID.test(text) ||LABELLED_ID.test(rest) || urls.some(u => COMMIT_URL.test(u))
     || (/^[0-9a-f]{7,39}$/i.test(text.trim()) && /\d/.test(text) && /[a-f]/i.test(text) && !DATE_LIKE.test(text.trim()));
   if (certain) found.push({ level: "error", what: "a commit or long id" });
   else if (rest.match(HEX_TOKEN)) found.push({ level: "notice", what: "a token that looks like a commit id" });
@@ -181,6 +188,7 @@ export function validateNumbers({ data, html = "", api, allowTbd = false }) {
   if (bindings.length) {
     const scripts = numbersScripts(html);
     if (!scripts.mirror) errors.push(`index.html: slides bind numbers, but the page doesn't load data/numbers.js with a script tag that runs (add ${SCRIPT_TAG} before the components script, or run npm run numbers -- <deck> --init)`);
+    else if (scripts.mirror.late) errors.push(`index.html: the data/numbers.js tag is defer, async or type="module", so it runs after the components script and every binding would show a dash; use the plain ${SCRIPT_TAG} above the components script`);
     else if (!scripts.before) errors.push(`index.html: data/numbers.js loads after the numbers component, so every binding would show a dash; move ${SCRIPT_TAG} above the components script`);
   }
   const groups = new Map();

@@ -73,7 +73,7 @@ test("2: a commented-out mirror tag does not pass; either quote style and ./ do"
   assert.ok(has(run(data, `<!-- <script src="data/numbers.js"></script> --><main>${bind}</main>`), "doesn't load data/numbers.js"));
   assert.deepEqual(run(data, `<script src='./data/numbers.js'></script><main>${bind}</main>`).errors, []);
   assert.deepEqual(run(data, `<script src="./data/numbers.js?v=2"></script><main>${bind}</main>`).errors, []);
-  assert.deepEqual(run(data, `<script defer src=data/numbers.js></script><main>${bind}</main>`).errors, []);
+  assert.deepEqual(run(data, `<script src=data/numbers.js></script><main>${bind}</main>`).errors, []);
   assert.ok(has(run(data, `<script type="text/plain" src="data/numbers.js"></script><main>${bind}</main>`), "doesn't load data/numbers.js"));
   assert.ok(has(run(data, `<template><script src="data/numbers.js"></script></template><main>${bind}</main>`), "doesn't load data/numbers.js"));
   assert.ok(has(run(data, `<script>var s = '<script src="data/numbers.js"><\\/script>';</script><main>${bind}</main>`), "doesn't load data/numbers.js"));
@@ -158,6 +158,28 @@ test("6: public release URLs and release names pass; paths and commits in contex
   assert.deepEqual(level("e83c5163316f89bfbc7d9c9a6f3b16de2a1c0f3b"), ["error:a commit or long id"]);
   for (const path of ["/Volumes/Work/bench.csv", "see /Volumes/Work/x", "C:/bench/run.csv", "C:\\bench\\run.csv", "d:\\x", "\\\\server\\share\\x", "/Users/someone/x", "~/notes", "file:///tmp/x"]) assert.deepEqual(level(path), ["error:a local path"], path);
   for (const fine of ["https://example.org/Users/tmp/home/", "ratio a:b", "12:30", "deadline", "decade", "bench run 2026-12-05, 20 samples, laptop"]) assert.deepEqual(level(fine), [], fine);
+});
+
+/* Round 2 */
+
+test("R2-A: a defer, async or module mirror tag runs after the components and is rejected", () => {
+  const data = { a: 1 }, bind = slide("s", '<b data-n="a"></b>');
+  const html = tag => `<script src="lib/core/deck.js"></script>${tag}<script src="lib/components/components.js"></script><main>${bind}</main>`;
+  for (const tag of ['<script defer src="data/numbers.js"></script>', '<script async src="data/numbers.js"></script>', '<script type="module" src="data/numbers.js"></script>', "<script src=data/numbers.js DEFER></script>"]) {
+    assert.ok(has(run(data, html(tag)), "defer, async or type=\"module\""), tag);
+  }
+  assert.deepEqual(run(data, html('<script src="data/numbers.js"></script>')).errors, []);
+  assert.deepEqual(run(data, html('<script type="text/javascript" src="data/numbers.js"></script>')).errors, []);
+});
+
+test("R2-D: a bracketed path and a full SHA inside a URL are errors; short ids stay notices", () => {
+  const level = text => leaksIn(text).map(f => f.level + ":" + f.what);
+  for (const path of ["[/Volumes/Work/bench.csv]", "{/Users/x/y}", "<~/notes>", "`/tmp/x`", "(file:///tmp/x)", "path:/Users/x", "[C:\\bench\\run.csv]"]) assert.deepEqual(level(path), ["error:a local path"], path);
+  const sha = "e83c5163316f89bfbc7d9c9a6f3b16de2a1c0f3b";
+  for (const url of [`https://example.org/view?rev=${sha}`, `https://example.org/${sha}`, `https://example.org/a#${sha}`]) assert.deepEqual(level(url), ["error:a commit or long id"], url);
+  assert.deepEqual(level("https://example.org/releases/tag/2026dec"), []);
+  assert.deepEqual(level("bench release-a1b2c3d4 notes"), ["notice:a token that looks like a commit id"], "a short ambiguous token stays a notice");
+  assert.deepEqual(level("https://example.org/Users/tmp/home/"), []);
 });
 
 test("6: the validator turns an ambiguous token into a notice, not an error", () => {
