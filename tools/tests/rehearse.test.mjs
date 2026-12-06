@@ -1,0 +1,155 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { REPO, vendorLib } from "../lib.mjs";
+import { DEFAULT_MODEL, prepareSpeech, readWave, realtimeSpeech, selectProvider, systemSpeechCommand, writeNarration } from "../rehearse-audio.mjs";
+import { makeTimeline, scriptFromHtml, subtitles, timingMarkdown } from "../rehearse-script.mjs";
+import { ffmpegInputs, selectMuxer, videoPlan } from "../rehearse-video.mjs";
+
+const sample = `
+<section data-title="A &amp; B" id="start" class="slide">
+  <div data-step="same"></div><div data-step="same"></div>
+  <div data-step></div><template><div data-step></div></template>
+  <aside aria-label="Notes" class="notes">
+    <p><b>0:00–0:10.</b> Start <em>with</em> this &amp; that.</p>
+    <p class="src">Source [PRIVATE].</p>
+    <template><p>Template text.</p></template>
+    <details><summary>Credit</summary><p>Source too.</p></details>
+    <p class="audience"><strong>(1)</strong> “What happens next?”</p>
+    <p><b>(2)</b> “Look at this.” {hold 2} “Now let’s test it.” [Point left.]</p>
+    <p class="live">Live cue. Cap the wait at 20 s.</p>
+  </aside>
+</section>
+<section class="slide" id="extra" data-hidden><aside class="notes"><p>Hidden text.</p></aside></section>`;
+
+test("speaker notes only, grouped reveals, clocks, audience and hold cues", () => {
+  const script = scriptFromHtml(sample);
+  assert.deepEqual(script, { warnings: [], slides: [{
+    id: "start", title: "A & B", planned: { start: 0, end: 10 },
+    steps: [
+      [{ text: "Start with this & that." }],
+      [{ text: "What happens next?" }, { pause: 6, cue: "Audience response" }],
+      [{ text: "Look at this." }, { pause: 2, cue: "Pause" }, { text: "Now let’s test it." }, { pause: 20, cue: "Live cue" }]
+    ]
+  }] });
+  assert.throws(() => scriptFromHtml(sample.replace("(2)", "(4)")), /outside steps 0–2/);
+  assert.throws(() => scriptFromHtml(sample.replace("(2)", "(0)")), /out of order/);
+});
+
+test("read timing, measured speech, subtitles and threshold arithmetic", () => {
+  const script = scriptFromHtml(sample);
+  const timeline = makeTimeline(script, 150);
+  assert.deepEqual(timeline.frames.map(f => Number(f.start.toFixed(1))), [0, 1.6, 8.8]);
+  assert.equal(timeline.end.toFixed(1), "33.6");
+  assert.equal(timeline.totalPlanned, 10);
+  assert.match(timingMarkdown(timeline, "estimated", 150), /\*\*\+236\.0% · over\*\*/);
+  assert.match(subtitles(timeline.captions), /00:00:01,600 --> 00:00:02,800\nWhat happens next\?/);
+  assert.match(subtitles(timeline.captions, true), /^WEBVTT\n\n1\n00:00:00\.000 --> 00:00:01\.600/);
+  const spoken = makeTimeline(script, 150, new Map([["Start with this & that.", { duration: 3 }]]));
+  assert.equal(spoken.frames[1].start, 3);
+  const justOver = pause => ({ warnings: [], slides: [{ id: "one", planned: { start: 0, end: 10 }, steps: [[{ pause }]] }] });
+  assert.equal(makeTimeline(justOver(13), 150).rows[0].flagged, false);
+  assert.equal(makeTimeline(justOver(13.01), 150).rows[0].flagged, true);
+});
+
+test("voice and muxer selection on all supported platforms", () => {
+  for (const [os, provider] of [["darwin", "say"], ["win32", "powershell.exe"], ["linux", "espeak-ng"]]) {
+    assert.equal(selectProvider("system", os), provider);
+    assert.equal(selectProvider("none", os), "none");
+    assert.equal(selectProvider("openai", os), "openai");
+  }
+  assert.throws(() => selectProvider("system", "freebsd"), /unavailable/);
+  const tools = (...available) => command => ({ status: available.includes(command) ? 0 : null });
+  assert.equal(selectMuxer("darwin", tools("swift", "ffmpeg")), "ffmpeg");
+  assert.equal(selectMuxer("darwin", tools("swift")), "swift");
+  assert.equal(selectMuxer("win32", tools("ffmpeg")), "ffmpeg");
+  assert.equal(selectMuxer("linux", tools("swift")), null);
+  const { args, input } = systemSpeechCommand("powershell.exe", { text: 'It’s "quoted".', file: "a b.wav", voice: "A voice", wpm: 150 });
+  assert.equal(args.at(-2), "-EncodedCommand");
+  assert.match(Buffer.from(args.at(-1), "base64").toString("utf16le"), /System\.Speech/);
+  assert.deepEqual(JSON.parse(Buffer.from(input, "base64").toString()), { file: "a b.wav", voice: "A voice", wpm: 150, text: 'It’s "quoted".' });
+});
+
+test("OpenAI quote gates every cache miss and cached audio needs no key", async t => {
+  const cache = await mkdtemp(join(tmpdir(), "deck-speech-test-"));
+  t.after(() => rm(cache, { recursive: true, force: true }));
+  const script = scriptFromHtml(sample);
+  const logs = [];
+  let calls = 0;
+  const mocks = {
+    env: { OPENAI_API_KEY: "test-key" },
+    log: line => logs.push(line),
+    synthesize: async req => {
+      calls++;
+      return realtimeSpeech(req, (_, options) => {
+        assert.equal(options.headers.Authorization, "Bearer test-key");
+        const socket = new EventTarget();
+        const sendEvent = data => socket.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(data) }));
+        socket.send = data => {
+          const event = JSON.parse(data);
+          assert.equal(event.response.input[0].content[0].text, req.text);
+          sendEvent({ type: "response.output_audio.delta", delta: Buffer.alloc(480).toString("base64") });
+          sendEvent({ type: "response.done", response: { status: "completed" } });
+        };
+        socket.close = () => {};
+        queueMicrotask(() => sendEvent({ type: "session.created" }));
+        return socket;
+      });
+    }
+  };
+  const options = { model: DEFAULT_MODEL, wpm: 150 };
+  await assert.rejects(prepareSpeech(script, "openai", options, cache, mocks), /Pass --yes/);
+  assert.match(logs[0], /characters to send\. Estimated US\$/);
+  assert.equal(calls, 0);
+  await assert.rejects(prepareSpeech(script, "openai", { ...options, yes: true }, cache, { ...mocks, env: {} }), /Set OPENAI_API_KEY/);
+  if (Number(process.versions.node.split(".")[0]) < 24) return;
+  const speech = await prepareSpeech(script, "openai", { ...options, yes: true }, cache, mocks);
+  await speech.generate();
+  assert.equal(calls, 4);
+  assert.equal(speech.clips.values().next().value.duration, 0.01);
+  const timeline = makeTimeline(script, 150, speech.clips);
+  const narration = join(cache, "narration.wav");
+  await writeNarration(narration, timeline.audio, timeline.end);
+  assert.ok(Math.abs(readWave(await readFile(narration)).duration - timeline.end) < 0.001);
+  const cached = await prepareSpeech(script, "openai", options, cache, { ...mocks, env: {} });
+  await cached.generate();
+  assert.equal(calls, 4);
+  assert.equal(cached.clips.size, 4);
+  assert.ok(logs.every(log => !log.includes("test-key")));
+});
+
+test("fallback ffmpeg command uses relative paths and preserves final time", () => {
+  const timeline = makeTimeline(scriptFromHtml(sample), 150);
+  const plan = videoPlan(timeline, ["frames/00001.jpg", "frames/00002.jpg", "frames/00003.jpg"]);
+  assert.equal(plan.end, 33600);
+  assert.deepEqual(plan.frames.at(-1), { file: "frames/00003.jpg", ms: 33599 });
+  const { concat, args } = ffmpegInputs(plan);
+  assert.match(concat, /^ffconcat version 1\.0\nfile 'frames\/00001.jpg'/);
+  assert.ok(!args.includes("-c:a"));
+  assert.ok(ffmpegInputs({ ...plan, audio: "narration.wav" }).args.includes("narration.wav"));
+});
+
+test("silent video from the conference example", { skip: !selectMuxer(), timeout: 120000 }, async t => {
+  const scratch = await mkdtemp(join(tmpdir(), "deck-rehearsal-test-"));
+  t.after(() => rm(scratch, { recursive: true, force: true }));
+  const index = join(REPO, "examples", "keynote-launch", "index.html");
+  const deck = join(scratch, "deck");
+  await mkdir(deck);
+  const html = await readFile(index, "utf8");
+  await writeFile(join(deck, "index.html"), html.replaceAll("../../", "lib/"));
+  await vendorLib(deck);
+  await cp(join(REPO, "examples", "keynote-launch", "assets"), join(deck, "assets"), { recursive: true });
+  const output = execFileSync(process.execPath, [join(REPO, "tools", "rehearse.mjs"), deck, "--tts", "none"], { encoding: "utf8", timeout: 110000 });
+  assert.match(output, /Wrote rehearsal\.mp4 with (?:swift|ffmpeg)/);
+  const parent = join(deck, "rehearsal");
+  const [stamp] = await readdir(parent);
+  const run = join(parent, stamp);
+  const mp4 = await readFile(join(run, "rehearsal.mp4"));
+  assert.equal(mp4.toString("ascii", 4, 8), "ftyp");
+  assert.ok(mp4.length > 10000);
+  assert.match(await readFile(join(run, "rehearsal.vtt"), "utf8"), /^WEBVTT/);
+  assert.match(await readFile(join(run, "timing.md"), "utf8"), /\*\*Total\*\*/);
+});
