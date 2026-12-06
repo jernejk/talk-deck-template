@@ -62,7 +62,7 @@ Install Node.js and optionally ffmpeg with Homebrew. The Swift path uses the mac
 brew install node@24
 export PATH="$(brew --prefix node@24)/bin:$PATH"
 brew install ffmpeg
-npm install
+npm ci
 npx playwright install --with-deps chromium
 ```
 
@@ -77,7 +77,7 @@ winget install --exact --id OpenJS.NodeJS.LTS
 winget install --exact --id Gyan.FFmpeg
 node --version
 ffmpeg -version
-npm.cmd install
+npm.cmd ci
 npx.cmd playwright install --with-deps chromium
 npm.cmd run rehearse -- examples/keynote-launch --tts system
 ```
@@ -97,12 +97,14 @@ In the Ubuntu terminal, install Linux-native tools and keep the repo or standalo
 
 ```sh
 sudo apt update
-sudo apt install -y git ca-certificates ffmpeg espeak-ng
+sudo apt install -y git curl ca-certificates ffmpeg espeak-ng
 git clone https://github.com/nvm-sh/nvm.git ~/.nvm
 . ~/.nvm/nvm.sh
 nvm install 24
 nvm use 24
-npm install
+git clone https://github.com/jernejk/talk-deck-template.git
+cd talk-deck-template
+npm ci
 npx playwright install --with-deps chromium
 ```
 
