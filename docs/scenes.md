@@ -79,7 +79,7 @@ The runtime cancels motion it started for you, so a scene can never be left half
 |---|---|
 | `after(ms, fn)` | calls `fn` after `ms`, unless the step changes first |
 | `loop(fn, ms)` | calls `fn(elapsed, progress)` every frame for `ms` (or until `fn` returns `false`) |
-| `animate(el, keyframes, options)` | `el.animate()`, cancelled with the step; returns a promise that resolves when it ends |
+| `animate(el, keyframes, options)` | `el.animate()`, cancelled with the step, including a finished one that still holds its last keyframe (`fill: "forwards"`); returns a promise that resolves `true` when it ran to the end and `false` when it was cancelled, so `if (!await s.animate(…)) return;` stops a play that was cut short |
 | `data(path, fallback)` | a value from `window.SCENE_DATA` by dotted path |
 | `fill(root)` | fills every `[data-n="path"]` with its value; `data-fmt` adds a unit: `ms`, `x` (×) or `pct` (%). Runs once on `define` |
 | `step`, `steps`, `stage` | the current step, the step count and the stage element |

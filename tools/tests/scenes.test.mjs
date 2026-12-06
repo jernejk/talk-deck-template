@@ -111,6 +111,24 @@ test("reverse steps are instant: the deck sends them as held frames, and the run
   assert.deepEqual(sent, [[1, false], [0, true]]);
 });
 
+test("a jump cancels a finished s.animate() that fills forwards, and its promise tells cancelled from finished", async t => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.goto(`${base}${SCENE}?step=1`);
+  const r = await page.evaluate(async () => {
+    const el = document.getElementById("packet");
+    const before = getComputedStyle(el).opacity;
+    const done = await Scene.animate(el, [{ opacity: 0.25 }, { opacity: 0.5 }], { duration: 30, fill: "forwards" });
+    const held = getComputedStyle(el).opacity, busy = Scene.busy;
+    Scene.go(3, { instant: true });
+    const after = getComputedStyle(el).opacity, left = el.getAnimations().length;
+    const cut = Scene.animate(el, [{ opacity: 0.25 }, { opacity: 0.5 }], { duration: 5000, fill: "forwards" });
+    Scene.go(1, { instant: true });
+    return { before, done, held, busy, after, left, cut: await cut };
+  });
+  assert.deepEqual(r, { before: "0", done: true, held: "0.5", busy: 0, after: "0", left: 0, cut: false });
+});
+
 // Desktop engines don't autosize, so they may not report the property; where one does, it must be 100%.
 test("text inside a scene keeps its size on iOS (no text autosizing)", async t => {
   let safari;

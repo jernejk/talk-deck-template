@@ -53,13 +53,16 @@ html.is-paused *,html.is-paused *::before,html.is-paused *::after{animation-play
   const max = whole(stage.dataset.steps) ?? 0;
   let def = {}, step = -1, active = !embedded, resting = false, defined = false;
 
-  /* Motion the runtime can cancel. busy counts what is still running, so QA can tell a settled frame. */
-  const timers = new Set(), loops = new Set(), anims = new Set();
+  /* Motion the runtime can cancel. busy counts what is still running, so QA can tell a settled frame. A finished
+     animation with fill "forwards" or "both" still holds its last keyframe, so it is kept in `filled` and cancelled with
+     the rest: a jump draws the held frame, never an effect left over from the step before. */
+  const timers = new Set(), loops = new Set(), anims = new Set(), filled = new Set();
   function cancel() {
     timers.forEach(clearTimeout); timers.clear();
     loops.forEach(l => cancelAnimationFrame(l.id)); loops.clear();
-    anims.forEach(a => { try { a.cancel(); } catch {} }); anims.clear();
+    [...anims, ...filled].forEach(a => { try { a.cancel(); } catch {} }); anims.clear(); filled.clear();
   }
+  const holds = a => { try { return /^(forwards|both)$/.test(a.effect?.getComputedTiming().fill); } catch { return false; } };
   const api = {
     get step() { return step; },
     get steps() { return max; },
@@ -85,11 +88,16 @@ html.is-paused *,html.is-paused *::before,html.is-paused *::after{animation-play
       loops.add(l);
       return l;
     },
-    // el.animate() that is cancelled with the step. Resolves when it finishes; never rejects.
+    // el.animate() that is cancelled with the step (filled effects too). Resolves true when it ran to the end and false
+    // when it was cancelled, so an awaiting play() can stop instead of carrying on; never rejects.
     animate(el, keyframes, options) {
       const a = el.animate(keyframes, options);
       anims.add(a);
-      return a.finished.then(() => { anims.delete(a); }, () => { anims.delete(a); });
+      return a.finished.then(() => {
+        if (!anims.delete(a)) return false;
+        if (holds(a)) filled.add(a);
+        return true;
+      }, () => { anims.delete(a); return false; });
     },
     // A value from window.SCENE_DATA by dotted path ("trips.perRow"), or the fallback.
     data(path, fallback) {
