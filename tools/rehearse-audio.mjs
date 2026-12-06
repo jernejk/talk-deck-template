@@ -6,6 +6,7 @@ import { readSeconds, textCharacters } from "./rehearse-script.mjs";
 
 export const DEFAULT_MODEL = "gpt-realtime-2.1-mini";
 export const DEFAULT_VOICE = "marin";
+export const REHEARSAL_DOCS = "https://github.com/jernejk/talk-deck-template/blob/main/docs/rehearsal.md";
 const realtimeRates = {
   [DEFAULT_MODEL]: { text: 0.60, audio: 12 },
   "gpt-realtime-2.1": { text: 4, audio: 64 }
@@ -208,7 +209,7 @@ export async function prepareSpeech(script, provider, options, cache, {
         } else {
           const { args, input } = systemSpeechCommand(provider, { text, file: temporary, voice, wpm: options.wpm });
           const result = run(provider, args, { input, windowsHide: true, timeout: 120000, encoding: "utf8" });
-          if (result.error?.code === "ENOENT") throw new Error(`System speech needs ${provider}. See docs/rehearsal.md or use --tts none.`);
+          if (result.error?.code === "ENOENT") throw new Error(`System speech needs ${provider}. See ${REHEARSAL_DOCS} or use --tts none.`);
           if (result.status !== 0) throw new Error(`${provider} could not synthesize a clip. Check that the selected voice is installed.`);
         }
         const clip = readWave(await readFile(temporary));

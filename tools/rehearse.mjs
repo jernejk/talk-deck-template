@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { deckIndex } from "./lib.mjs";
-import { DEFAULT_MODEL, prepareSpeech, selectProvider, writeNarration } from "./rehearse-audio.mjs";
+import { DEFAULT_MODEL, prepareSpeech, REHEARSAL_DOCS, selectProvider, writeNarration } from "./rehearse-audio.mjs";
 import { makeTimeline, scriptFromHtml, scriptMarkdown, subtitles, timingMarkdown } from "./rehearse-script.mjs";
 import { captureSteps, muxVideo, openRehearsalDeck, selectMuxer, videoPlan } from "./rehearse-video.mjs";
 
@@ -18,7 +18,7 @@ const usage = `Usage: npm run rehearse -- <deck> [options]
   --yes           Authorize sending uncached notes to OpenAI after the cost estimate
   --help          Show this help
 
-See docs/rehearsal.md for setup and note cues.`;
+See ${REHEARSAL_DOCS} for setup and note cues.`;
 
 async function makeRun(folder) {
   await mkdir(folder, { recursive: true });

@@ -185,6 +185,19 @@ test("OpenAI estimate needs no browser and writes no rehearsal folder", async t 
   await assert.rejects(readdir(join(deck, "rehearsal")), { code: "ENOENT" });
 });
 
+test("help and missing system speech link to the public setup guide", async t => {
+  const cache = await mkdtemp(join(tmpdir(), "deck-speech-help-test-"));
+  t.after(() => rm(cache, { recursive: true, force: true }));
+  const url = "https://github.com/jernejk/talk-deck-template/blob/main/docs/rehearsal.md";
+  const help = execFileSync(process.execPath, [join(REPO, "tools", "rehearse.mjs"), "--help"], { cwd: cache, encoding: "utf8" });
+  const { generate } = await prepareSpeech(scriptFromHtml(sample), "espeak-ng", { wpm: 150 }, cache, {
+    run: () => ({ error: { code: "ENOENT" } })
+  });
+  const error = await generate().then(() => null, error => error);
+  assert.ok(help.includes(url), help);
+  assert.ok(error?.message.includes(url), error?.message);
+});
+
 test("fallback ffmpeg command uses relative paths and preserves final time", () => {
   const timeline = makeTimeline(scriptFromHtml(sample), 150);
   const plan = videoPlan(timeline, ["frames/00001.jpg", "frames/00002.jpg", "frames/00003.jpg"]);
