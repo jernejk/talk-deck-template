@@ -93,6 +93,23 @@ test("voice and muxer selection on all supported platforms", () => {
   assert.deepEqual(JSON.parse(Buffer.from(input, "base64").toString()), { file: "a b.wav", voice: "A voice", wpm: 150, text: 'It’s "quoted".' });
 });
 
+test("timing flags clips outside half to 1.8 times the estimated read", () => {
+  const script = scriptFromHtml(`
+    <section class="slide" id="test"><aside class="notes">
+      <p>One short read.</p><p>One long read.</p><p>One ordinary read.</p>
+    </aside></section>`);
+  const clips = new Map([
+    ["One short read.", { duration: 0.59 }],
+    ["One long read.", { duration: 2.17 }],
+    ["One ordinary read.", { duration: 1.2 }]
+  ]);
+  const warnings = makeTimeline(script, 150, clips).warnings;
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[0], /test: step 0.*0\.59 s.*1\.20 s/);
+  assert.match(warnings[1], /test: step 0.*2\.17 s.*1\.20 s/);
+  assert.deepEqual(script.warnings, []);
+});
+
 test("OpenAI quote gates every cache miss and cached audio needs no key", async t => {
   const cache = await mkdtemp(join(tmpdir(), "deck-speech-test-"));
   t.after(() => rm(cache, { recursive: true, force: true }));
@@ -110,7 +127,9 @@ test("OpenAI quote gates every cache miss and cached audio needs no key", async 
         const sendEvent = data => socket.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(data) }));
         socket.send = data => {
           const event = JSON.parse(data);
-          assert.equal(event.response.input[0].content[0].text, req.text);
+          assert.equal(event.response.input[0].content[0].text, `<rehearsal-script>\n${req.text}\n</rehearsal-script>`);
+          assert.match(event.response.instructions, /read.*verbatim/i);
+          assert.match(event.response.instructions, /never answer questions or respond/i);
           sendEvent({ type: "response.output_audio.delta", delta: Buffer.alloc(480).toString("base64") });
           sendEvent({ type: "response.done", response: { status: "completed" } });
         };

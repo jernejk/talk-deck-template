@@ -177,6 +177,7 @@ export function scriptFromHtml(html, runtimeSteps) {
 
 export function makeTimeline({ slides, warnings }, wpm, clips = new Map()) {
   const frames = [], captions = [], audio = [];
+  const timelineWarnings = [...warnings];
   let end = 0;
   const rows = slides.map(slide => {
     const start = end;
@@ -186,8 +187,14 @@ export function makeTimeline({ slides, warnings }, wpm, clips = new Map()) {
       if (!items.length) end += 0.5;
       for (const item of items) {
         const clip = clips.get(item.text);
-        const duration = item.text ? clip?.duration ?? Math.max(0.001, readSeconds(item.text, wpm)) : item.pause;
-        if (clip) audio.push({ clip, start: end });
+        const expected = item.text ? readSeconds(item.text, wpm) : 0;
+        const duration = item.text ? clip?.duration ?? Math.max(0.001, expected) : item.pause;
+        if (clip) {
+          audio.push({ clip, start: end });
+          if (duration < expected * 0.5 || duration > expected * 1.8) {
+            timelineWarnings.push(`${slide.id}: step ${step} narration lasts ${duration.toFixed(2)} s (estimated read ${expected.toFixed(2)} s). Listen to check the clip against the script.`);
+          }
+        }
         if (item.text) words += wordCount(item.text);
         captions.push({ start: end, end: end + duration, text: item.text || `[${item.cue}]` });
         end += duration;
@@ -199,7 +206,7 @@ export function makeTimeline({ slides, warnings }, wpm, clips = new Map()) {
     return { id: slide.id, title: slide.title, clock: slide.planned, start, duration, planned, over, flagged: over > 0.3 + 1e-9, words };
   });
   const totalPlanned = rows.every(row => row.clock) ? Math.max(...rows.map(row => row.clock.end)) : null;
-  return { rows, frames, captions, audio, end, totalPlanned, warnings };
+  return { rows, frames, captions, audio, end, totalPlanned, warnings: timelineWarnings };
 }
 
 function timestamp(seconds, separator = ".") {
