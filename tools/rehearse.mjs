@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { deckIndex } from "./lib.mjs";
 import { DEFAULT_MODEL, prepareSpeech, REHEARSAL_DOCS, selectProvider, writeNarration } from "./rehearse-audio.mjs";
 import { makeTimeline, scriptFromHtml, scriptMarkdown, subtitles, timingMarkdown } from "./rehearse-script.mjs";
-import { captureSteps, muxVideo, openRehearsalDeck, selectMuxer, videoPlan } from "./rehearse-video.mjs";
+import { captureSteps, muxVideo, openRehearsalDeck, videoPlan } from "./rehearse-video.mjs";
 
 const usage = `Usage: npm run rehearse -- <deck> [options]
 
@@ -102,8 +102,7 @@ async function main() {
     writeFile(join(out, "rehearsal.vtt"), subtitles(timeline.captions, true)),
     writeNarration(join(out, "narration.wav"), timeline.audio, timeline.end)
   ]);
-  const muxer = selectMuxer();
-  await muxVideo(muxer, videoPlan(timeline, captured), out);
+  const muxer = await muxVideo(videoPlan(timeline, captured), out);
   if (muxer) {
     console.log(`Wrote rehearsal.mp4 with ${muxer}: ${timeline.end.toFixed(2)} s, ${captured.length} slide states.`);
   } else {

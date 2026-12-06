@@ -41,7 +41,7 @@ Pass your own deck folder or HTML file in place of the example. From a standalon
 
 Video mode opens the local deck in Chromium at 1920×1080 with `?res=1920x1080`. The tool advances through the same reveal groups as the presenter and captures a still for each state with reduced motion. Live sites, animations and interactions inside a slide need a presenter run to check their behaviour. The MP4 is accompanied by `rehearsal.srt`, `rehearsal.vtt` and `timing.md`. The report compares each slide's planned clock with the rehearsal, flags slides more than 30% over and shows the total. The actual clock uses WAV durations for narration and words per minute for a silent read. Both include pauses.
 
-The tool tries ffmpeg on PATH first. On macOS it can use Swift and AVFoundation. If neither is available, it keeps the captured JPEGs, subtitles and narration WAV (for a voiced run). Install ffmpeg, open a terminal in that run folder, and paste the command from `ffmpeg-command.txt`. The relative paths let you move the run folder before muxing.
+The tool tries ffmpeg on PATH first. On macOS with the Command Line Tools installed, it falls back to Swift and AVFoundation if ffmpeg is missing or fails. If neither is available, it keeps the captured JPEGs, subtitles and narration WAV (for a voiced run). Install ffmpeg, open a terminal in that run folder, and paste the command from `ffmpeg-command.txt`. The relative paths let you move the run folder before muxing.
 
 ## Speech costs
 

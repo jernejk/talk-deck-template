@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, writeFileSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +8,7 @@ import { test } from "node:test";
 import { REPO, vendorLib } from "../lib.mjs";
 import { DEFAULT_MODEL, prepareSpeech, readWave, realtimeSpeech, selectProvider, systemSpeechCommand, writeNarration } from "../rehearse-audio.mjs";
 import { makeTimeline, scriptFromHtml, subtitles, timingMarkdown } from "../rehearse-script.mjs";
-import { ffmpegInputs, selectMuxer, videoPlan } from "../rehearse-video.mjs";
+import { ffmpegInputs, muxVideo, selectMuxer, videoPlan } from "../rehearse-video.mjs";
 
 const sample = `
 <section data-title="A &amp; B" id="start" class="slide">
@@ -93,9 +94,9 @@ test("voice and muxer selection on all supported platforms", () => {
   }
   assert.throws(() => selectProvider("system", "freebsd"), /unavailable/);
   const tools = (...available) => command => ({ status: available.includes(command) ? 0 : null });
-  assert.equal(selectMuxer("darwin", tools("swift", "ffmpeg")), "ffmpeg");
-  assert.equal(selectMuxer("darwin", tools("swift")), "swift");
-  assert.equal(selectMuxer("win32", tools("ffmpeg")), "ffmpeg");
+  assert.equal(selectMuxer("darwin", tools("swift", "ffmpeg")).name, "ffmpeg");
+  assert.equal(selectMuxer("darwin", tools("xcode-select", "swift")).name, "swift");
+  assert.equal(selectMuxer("win32", tools("ffmpeg")).name, "ffmpeg");
   assert.equal(selectMuxer("linux", tools("swift")), null);
   const { args, input } = systemSpeechCommand("powershell.exe", { text: 'It’s "quoted".', file: "a b.wav", voice: "A voice", wpm: 150 });
   assert.equal(args.at(-2), "-EncodedCommand");
@@ -207,6 +208,54 @@ test("fallback ffmpeg command uses relative paths and preserves final time", () 
   assert.match(concat, /^ffconcat version 1\.0\nfile 'frames\/00001.jpg'/);
   assert.ok(!args.includes("-c:a"));
   assert.ok(ffmpegInputs({ ...plan, audio: "narration.wav" }).args.includes("narration.wav"));
+});
+
+test("ffmpeg 4.4 and 5.0 use legacy VFR flags, while 5.1 and up use fps_mode", async t => {
+  const scratch = await mkdtemp(join(tmpdir(), "deck-ffmpeg-test-"));
+  t.after(() => rm(scratch, { recursive: true, force: true }));
+  const plan = { frames: [{ file: "frames/00001.jpg", ms: 0 }], end: 1000 };
+  for (const [version, flag] of [["4.4.2-0ubuntu0", "-vsync"], ["n5.0", "-vsync"], ["5.1.1", "-fps_mode"], ["8.0.1", "-fps_mode"]]) {
+    const run = (command, args) => {
+      assert.equal(command, "ffmpeg");
+      if (args[0] === "-version") return { status: 0, stdout: `ffmpeg version ${version}\n` };
+      assert.deepEqual(args.slice(0, 4), ["-hide_banner", "-loglevel", "error", "-stats"]);
+      assert.ok(args.includes(flag), version);
+      assert.equal(args[args.indexOf(flag) + 1], "vfr");
+      assert.ok(!args.includes(flag === "-vsync" ? "-fps_mode" : "-vsync"));
+      return { status: 0 };
+    };
+    assert.equal(await muxVideo(plan, scratch, { platform: "linux", run }), "ffmpeg");
+    assert.ok((await readFile(join(scratch, "ffmpeg-command.txt"), "utf8")).includes(` ${flag} vfr `));
+  }
+});
+
+test("macOS muxing falls back to Swift after ffmpeg fails and checks Xcode first", async t => {
+  const scratch = await mkdtemp(join(tmpdir(), "deck-swift-test-"));
+  t.after(() => rm(scratch, { recursive: true, force: true }));
+  const plan = { frames: [{ file: "frames/00001.jpg", ms: 0 }], end: 1000 };
+  const output = join(scratch, "rehearsal.mp4");
+  const calls = [];
+  const run = (command, args) => {
+    calls.push([command, args[0]]);
+    if (command === "ffmpeg" && args[0] !== "-version") {
+      writeFileSync(output, "partial mp4");
+      return { status: 1 };
+    }
+    if (command === "swift" && args[0] !== "--version") {
+      assert.equal(existsSync(output), false);
+      assert.equal(args[1], "mux.json");
+    }
+    return { status: 0, stdout: "ffmpeg version 8.0.1" };
+  };
+  assert.equal(await muxVideo(plan, scratch, { platform: "darwin", run, warn: () => {} }), "swift");
+  assert.deepEqual(calls.slice(0, 4), [["ffmpeg", "-version"], ["ffmpeg", "-hide_banner"], ["xcode-select", "-p"], ["swift", "--version"]]);
+  assert.deepEqual(JSON.parse(await readFile(join(scratch, "mux.json"), "utf8")), plan);
+  const noXcodeCalls = [];
+  assert.equal(selectMuxer("darwin", (command, args) => {
+    noXcodeCalls.push([command, args[0]]);
+    return { status: 1 };
+  }), null);
+  assert.deepEqual(noXcodeCalls, [["ffmpeg", "-version"], ["xcode-select", "-p"]]);
 });
 
 test("silent video from the conference example", { skip: !selectMuxer(), timeout: 120000 }, async t => {
