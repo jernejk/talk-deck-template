@@ -19,8 +19,9 @@ const SCENE = "examples/catalog/assets/scenes/round-trips.html";
 const CATALOG = join(ROOT, "examples/catalog/index.html");
 const deckPage = (body, config = "") => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scene regression</title><script id="deck-config" type="application/json">{"title":"Scene regression","sections":{"Test":1}${config}}</script><link rel="stylesheet" href="/core/deck.css"><link id="theme" rel="stylesheet" href="/templates/community/theme.css"><link rel="stylesheet" href="/components/components.css"><body>${body}<script src="/core/deck.js"></script><script src="/components/components.js"></script></body></html>`;
 const slide = (id, body) => `<section class="slide" id="${id}" data-title="${id}" data-section="Test"><h2 class="title">${id}</h2>${body}</section>`;
-const scene = steps => `<figure class="scene" data-steps="${steps}"><iframe class="scene-frame" data-src="/${SCENE}" title="Sample scene" tabindex="-1"></iframe></figure>`;
+const scene = (steps, src = `/${SCENE}`) => `<figure class="scene" data-steps="${steps}"><iframe class="scene-frame" data-src="${src}" title="Sample scene" tabindex="-1"></iframe></figure>`;
 const pages = {
+  "/hop.html": deckPage(slide("intro", "") + slide("hop", scene(3, "/hop/round-trips.html")) + slide("close", "")),
   "/mismatch.html": deckPage(slide("intro", "") + slide("wrong", scene(2)) + slide("close", "")),
   "/idle.html": deckPage(slide("intro", "") + slide("still", scene(3)) + slide("close", ""), ',"idle":1'),
   "/plain.html": deckPage(slide("intro", "") + slide("still", scene(3)) + slide("close", ""))
@@ -35,6 +36,8 @@ test.before(async () => {
   server = createServer(async (req, res) => {
     const path = decodeURIComponent(new URL(req.url, "http://fixture.test").pathname);
     if (pages[path]) { res.setHeader("Content-Type", "text/html"); res.end(pages[path]); return; }
+    // The same scene, but on another origin (localhost, not 127.0.0.1): a redirect the deck must refuse.
+    if (path === "/hop/round-trips.html") { res.writeHead(302, { Location: `http://localhost:${server.address().port}/${SCENE}` }).end(); return; }
     const file = resolve(ROOT, "." + path);
     if (!file.startsWith(ROOT + sep)) { res.writeHead(403).end(); return; }
     try { const data = await readFile(file); res.setHeader("Content-Type", types[extname(file)] || "application/octet-stream"); res.end(data); }
@@ -151,6 +154,48 @@ test("a neighbouring scene that became ready while the deck rested wakes when it
   await page.waitForFunction(() => Deck.current().id === "still");
   const woke = await frame.waitForFunction(() => Scene.active && !document.documentElement.classList.contains("is-paused"), null, { timeout: 2000 }).then(() => true, () => false);
   assert(woke, "the scene stayed paused after its slide opened");
+});
+
+test("a scene that never loads fails visibly in time, Space moves on, and Retry loads it", async t => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "no-preference" });
+  t.after(() => context.close());
+  let requests = 0;
+  await context.route(url => url.pathname.endsWith("/round-trips.html"), route => ++requests === 1 ? route.fulfill({ status: 404, contentType: "text/html", body: "<h1>Not found</h1>" }) : route.continue());
+  const page = await context.newPage();
+  const errors = [];
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+  await page.goto(`${base}plain.html#still`);
+  const fig = await page.waitForSelector("#still .scene");
+  const failed = await page.waitForFunction(f => f.dataset.state === "failed", fig, { timeout: 5000 }).then(() => true, () => false);
+  assert(failed, `the scene is still "${await fig.evaluate(f => f.dataset.state)}" 5 s after a 404`);
+  assert(await page.isVisible("#still .scene-fail .scene-retry"), "a failed scene shows a Retry button");
+  assert(errors.some(e => /did not load/.test(e)), JSON.stringify(errors));
+  await page.keyboard.press(" ");
+  assert.equal(await page.evaluate(() => Deck.current().id), "close", "Space stepped through a scene that never loaded");
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await page.evaluate(() => Deck.current().id), "still");
+  await page.click("#still .scene-retry");
+  await page.waitForFunction(f => f.dataset.state === "ready", fig);
+  assert.equal(await page.$("#still .scene-fail"), null);
+  const frame = await (await fig.$("iframe.scene-frame")).contentFrame();
+  await frame.waitForFunction(() => Scene.step === 0 && Scene.active);
+  await page.keyboard.press(" ");
+  assert.equal(await page.evaluate(() => Deck.current().id), "still");
+  await frame.waitForFunction(() => Scene.step === 1);
+});
+
+test("a scene that redirects to another origin is refused: no handshake, no messages, a visible fallback", async t => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "no-preference" });
+  t.after(() => context.close());
+  await context.addInitScript(recordSteps);
+  const page = await context.newPage();
+  await page.goto(`${base}hop.html#hop`);
+  const fig = await page.waitForSelector("#hop .scene");
+  await page.waitForFunction(f => f.dataset.state !== "loading", fig, { timeout: 5000 }).catch(() => {});
+  assert.equal(await fig.evaluate(f => f.dataset.state), "failed");
+  const frame = await (await fig.$("iframe.scene-frame")).contentFrame();
+  assert.match(frame.url(), /^http:\/\/localhost:/);
+  assert.deepEqual(await frame.evaluate(() => window.__sceneSteps ?? []), [], "the deck sent steps to a page on another origin");
 });
 
 test("a single-file deck from npm run inline plays its scene: the embed marker survives a data: URL", async t => {

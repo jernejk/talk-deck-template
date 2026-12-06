@@ -1159,23 +1159,40 @@ Deck.use({
    those shown. The frame loads when its slide or the one before it opens. Until it says it is ready it gets no
    messages; then it opens on the deck's step, settled. Only when the last thing that happened was a forward press on
    the open slide does it open one step short and play that press, so an early Space is never lost, and entering a
-   slide backwards never plays its last step. */
+   slide backwards never plays its last step.
+
+   A frame that doesn't say it is ready in time (a missing file, a redirect, a page without scene-frame.js) fails: the
+   figure shows a fallback with a Retry button, logs an error, and its steps not yet shown leave the slide, so Space
+   moves on instead of stepping through a scene nobody can see. */
 const TOKENS = ["--bg", "--panel", "--panel-2", "--ink", "--muted", "--rule", "--accent", "--on-accent", "--a0", "--a1", "--a2", "--a3", "--a4", "--a5", "--a6", "--ok", "--signal", "--sans", "--mono", "--display", "--radius", "--ease", "--title-weight"];
-// Per figure: ready (the frame said so), pending (a forward press the frame hasn't seen yet).
+// How long a frame has to say it is ready: in all (data-timeout on the figure, ms), and once its page has loaded.
+const TIMEOUT = 10000, GRACE = 1500;
+// Per figure: url and origin (what was loaded, and where its messages must come from), ready (the frame said so),
+// failed, pending (a forward press the frame hasn't seen yet) and the timers.
 const state = new WeakMap();
 let deckApi = null, listening = false;
 
 const figures = root => root ? [...root.querySelectorAll(".scene")] : [];
 const frameOf = fig => fig.querySelector("iframe.scene-frame");
+const markers = fig => [...fig.querySelectorAll(".scene-step")];
 const shown = fig => fig.querySelectorAll(".scene-step.is-shown").length;
 const info = fig => { let s = state.get(fig); if (!s) state.set(fig, s = {}); return s; };
 const isReady = fig => info(fig).ready === true;
 const resting = () => document.documentElement.classList.contains("is-resting");
 const reduced = () => deckApi?.reducedMotion() ?? false;
 
+/* Messages count only from the frame's own window and from the origin the deck loaded: over http(s), a scene that
+   redirects to another origin is refused. A file:// deck and a single-file deck (data: scenes) have opaque origins,
+   which browsers report as "null" (Safari: "file://"), so those are the only origins accepted there. */
+function originOf(url) {
+  const u = new URL(url, location.href);
+  return u.protocol === "file:" || u.protocol === "data:" ? null : u.origin;
+}
+const trusted = (s, origin) => s.url !== undefined && (s.origin === null ? origin === "null" || origin === "file://" : origin === s.origin);
+
 function post(fig, { type, ...msg }) {
-  const frame = frameOf(fig);
-  if (frame?.contentWindow && isReady(fig)) frame.contentWindow.postMessage({ deckScene: type, ...msg }, "*");
+  const frame = frameOf(fig), s = info(fig);
+  if (frame?.contentWindow && s.ready) frame.contentWindow.postMessage({ deckScene: type, ...msg }, s.origin ?? "*");
 }
 
 function theme(fig) {
@@ -1189,10 +1206,68 @@ function theme(fig) {
 const embedUrl = src => src.includes("#") ? `${src}&embed` : `${src}#embed`;
 
 function load(fig) {
-  const frame = frameOf(fig);
+  const frame = frameOf(fig), s = info(fig);
   if (!frame || frame.getAttribute("src") || !frame.dataset.src) return;
+  const url = embedUrl(frame.dataset.src);
+  Object.assign(s, { url, origin: originOf(url), ready: false, failed: false });
   fig.dataset.state = "loading";
-  frame.src = embedUrl(frame.dataset.src);
+  const ms = Math.max(1000, parseInt(fig.dataset.timeout, 10) || TIMEOUT);
+  s.timer = setTimeout(() => fail(fig, `it said nothing for ${ms / 1000} s`), ms);
+  frame.addEventListener("load", () => {
+    clearTimeout(s.grace);
+    s.grace = setTimeout(() => fail(fig, "its page loaded but never said it was ready: a missing file, a redirect to another origin, or no scene-frame.js"), GRACE);
+  });
+  frame.src = url;
+}
+
+function fail(fig, why) {
+  const s = info(fig);
+  if (s.ready || s.failed) return;
+  clearTimeout(s.timer); clearTimeout(s.grace);
+  s.failed = true;
+  s.pending = false;
+  fig.dataset.state = "failed";
+  console.error(`Scene ${frameOf(fig)?.dataset.src} did not load: ${why}.`);
+  // Steps not yet shown leave the slide, so Space moves on. Shown ones stay, so the deck's count of shown steps holds.
+  markers(fig).forEach(m => {
+    if (m.classList.contains("is-shown") || !m.hasAttribute("data-step")) return;
+    m.dataset.stepOff = m.dataset.step;
+    m.removeAttribute("data-step");
+  });
+  if (fig.querySelector(".scene-fail")) return;
+  const box = document.createElement("div");
+  box.className = "scene-fail";
+  box.setAttribute("role", "status");
+  box.innerHTML = `<p>This scene didn’t load.</p><button type="button" class="scene-retry">Retry</button>`;
+  box.querySelector("button").addEventListener("click", e => { e.stopPropagation(); retry(fig); });
+  frameOf(fig).after(box);
+}
+
+// The steps a failure took off the slide come back; on the open slide the first `shown` steps stay the visible ones.
+function restore(fig) {
+  fig.querySelector(".scene-fail")?.remove();
+  const back = markers(fig).filter(m => m.dataset.stepOff !== undefined);
+  back.forEach(m => { m.dataset.step = m.dataset.stepOff; delete m.dataset.stepOff; });
+  const slide = fig.closest(".slide");
+  if (!back.length || !slide?.classList.contains("is-active") || !window.Deck?.stepGroups) return;
+  const n = Number(slide.dataset.shown) || 0;
+  Deck.stepGroups(slide).forEach((g, i) => g.forEach(el => {
+    el.classList.toggle("is-shown", i < n);
+    el.inert = i >= n;
+    el.setAttribute("aria-hidden", String(i >= n));
+  }));
+}
+
+// A fresh frame element, so the browser loads the page again even when only the fragment would match.
+function retry(fig) {
+  const s = info(fig), old = frameOf(fig);
+  clearTimeout(s.timer); clearTimeout(s.grace);
+  restore(fig);
+  const fresh = old.cloneNode(false);
+  fresh.removeAttribute("src");
+  old.replaceWith(fresh);
+  state.set(fig, {});
+  load(fig);
 }
 
 const sync = (fig, instant) => post(fig, { type: "step", step: shown(fig), instant });
@@ -1209,11 +1284,16 @@ function onMessage(e) {
   const frame = [...document.querySelectorAll("iframe.scene-frame")].find(f => f.contentWindow === e.source);
   if (!frame) return;
   const fig = frame.closest(".scene"), slide = fig.closest(".slide"), s = info(fig);
+  if (!trusted(s, e.origin)) return;
   if (d.deckScene === "at") { fig.dataset.sceneAt = d.step; return; }
   if (d.deckScene !== "ready") return;
+  clearTimeout(s.timer); clearTimeout(s.grace);
+  // A frame that was slow rather than missing: take it back.
+  if (s.failed) restore(fig);
   s.ready = true;
+  s.failed = false;
   fig.dataset.state = "ready";
-  const want = fig.querySelectorAll(".scene-step").length;
+  const want = markers(fig).length;
   if (d.steps !== want) console.error(`Scene ${frame.dataset.src} has ${d.steps} steps, but its figure gives it ${want}: set data-steps="${d.steps}" on the figure.`);
   const on = slide.classList.contains("is-active");
   theme(fig);
@@ -1268,7 +1348,10 @@ Deck.use({
     figures(slide).forEach(fig => { info(fig).pending = false; post(fig, { type: "active", on: false }); });
   },
   step(els, slide) {
-    figures(slide).filter(fig => touches(fig, els)).forEach(fig => { if (isReady(fig)) sync(fig, false); else info(fig).pending = true; });
+    figures(slide).filter(fig => touches(fig, els)).forEach(fig => {
+      if (isReady(fig)) sync(fig, false);
+      else if (!info(fig).failed) info(fig).pending = true;
+    });
   },
   unstep(els, slide) {
     figures(slide).filter(fig => touches(fig, els)).forEach(fig => { info(fig).pending = false; sync(fig, true); });
