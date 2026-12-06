@@ -29,7 +29,7 @@ export async function assertOutputBoundary(output, inputs, exact = []) {
   for (const input of exact) if (actual === await canonicalPath(input)) throw new Error("Output cannot replace the served root.");
 }
 
-export async function snapshot(paths) {
+export async function snapshot(paths, { examples } = {}) {
   const files = [];
   async function walk(path, label, ancestors = new Set()) {
     let info;
@@ -40,6 +40,7 @@ export async function snapshot(paths) {
       if (ancestors.has(target)) throw new Error(`Fingerprint symlink cycle at ${path}.`);
       await walk(target, label, new Set([...ancestors, target]));
     } else if (info.isDirectory()) {
+      if (examples && within(examples, label) && basename(label) === "rehearsal") return;
       files.push({ path: label + "/", directory: true });
       for (const name of (await readdir(path)).sort()) {
         if ([".git", "node_modules", ".DS_Store"].includes(name)) continue;
@@ -58,7 +59,9 @@ export async function assertDeckInput(root, repoMode, index) {
   const folder = repoMode ? "examples" : "site";
   const dir = join(root, folder), physicalDir = join(await canonicalPath(root), folder);
   const actual = await canonicalPath(index);
-  if (!within(dir, index) || index === dir || !within(physicalDir, actual) || actual === physicalDir) {
+  const isRehearsalOutput = (base, path) => repoMode && relative(base, dirname(path)).split(sep).includes("rehearsal");
+  if (!within(dir, index) || index === dir || !within(physicalDir, actual) || actual === physicalDir ||
+      isRehearsalOutput(dir, index) || isRehearsalOutput(physicalDir, actual)) {
     throw new Error('QA deck must be inside the fingerprinted ' + (repoMode ? "examples/" : "site/") + ' directory: ' + index);
   }
 }
@@ -66,6 +69,7 @@ export async function assertDeckInput(root, repoMode, index) {
 export function fingerprintPlan(root, repoMode, config = {}) {
   root = resolve(root);
   return {
+    ...(repoMode && { examples: join(root, "examples") }),
     inputs: (repoMode ? ["core", "components", "slides", "templates", "examples", "docs/components.md", "docs/slides.md"] : ["site"]).map(p => join(root, p)),
     tools: [...TOOLS.map(p => join(root, "tools", p)), join(root, "package.json"), join(root, "package-lock.json"), ...(config.lintBaseline ? [config.lintBaseline] : [])]
   };
@@ -88,7 +92,7 @@ export async function browserFingerprint() {
 }
 
 export async function fingerprint(plan, config) {
-  const inputs = await snapshot(plan.inputs), tools = await snapshot(plan.tools), browser = await browserFingerprint();
+  const inputs = await snapshot(plan.inputs, { examples: plan.examples }), tools = await snapshot(plan.tools), browser = await browserFingerprint();
   return { plan, inputs, tools, browser, config: hash(config), digest: hash([inputs.digest, tools.digest, browser, config]) };
 }
 

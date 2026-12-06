@@ -105,6 +105,7 @@ Outside this repo, `new` makes a self-contained folder: `site/` is the deck you 
 | Bring a standalone deck up to date | `npm run upgrade -- ~/talks/my-talk` (lists the changes; `--write` applies them) |
 | One offline HTML file to email or put on a USB stick | `npm run inline -- examples/codex-lightning` (writes `standalone.html` next to `index.html`) |
 | Refresh the PRESENTER.md route table after editing slides | `npm run route -- examples/my-talk` (`--check` only reports) |
+| Time the notes or make a rehearsal video | `npm run rehearse -- examples/my-talk --script-only` ([rehearsal guide](docs/rehearsal.md)) |
 | Check a deck | `cd ~/talks/my-talk && npm install && npm run qa` |
 | Lint a deck's content | `npm run lint -- ~/talks/my-talk` (no screenshots, about a second) |
 | Publish | `npx surge ~/talks/my-talk/site my-talk.surge.sh` |

@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import { selectSlides, slideSections, outsideSlides, insertFragment } from "../qa-scope.mjs";
 import { acquireOutputLock, acquireResourceLock } from "../qa-lock.mjs";
 import { nativeWebkitControlDiagnostic } from "../qa-features.mjs";
-import { assertDeckInput, assertOutputBoundary, snapshot } from "../qa-receipt.mjs";
+import { assertDeckInput, assertOutputBoundary, fingerprint, fingerprintPlan, snapshot } from "../qa-receipt.mjs";
 import { lint } from "../lint.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -547,6 +547,25 @@ test("QA rejects an explicit repository deck outside the fingerprinted examples"
   const r = await run(root, "qa", ["site", "--out", output], { code: 1 });
   assert.match(r.stderr, /inside the fingerprinted examples/);
   await assert.rejects(readFile(join(output, "latest.json")), { code: "ENOENT" });
+});
+
+test("repository QA fingerprints ignore generated rehearsal folders", async t => {
+  const root = await authoringFixture(t);
+  const deck = join(root, "examples", "keynote");
+  const index = join(deck, "index.html");
+  const out = join(deck, "rehearsal");
+  await mkdir(deck, { recursive: true });
+  await writeFile(index, "<title>Keynote</title>");
+  const plan = fingerprintPlan(root, true);
+  const before = await fingerprint(plan, {});
+  await mkdir(out);
+  await writeFile(join(out, "rehearsal.mp4"), "generated video");
+  assert.equal((await fingerprint(plan, {})).digest, before.digest);
+  const excluded = join(out, "index.html");
+  await writeFile(excluded, "<title>Excluded</title>");
+  await assert.rejects(assertDeckInput(root, true, excluded), /fingerprinted examples/);
+  await writeFile(index, "<title>Edited keynote</title>");
+  assert.notEqual((await fingerprint(plan, {})).digest, before.digest);
 });
 
 test("QA refuses uncovered resources through HTTP and reports file requests, including symlink aliases", { timeout: 90000 }, async t => {
