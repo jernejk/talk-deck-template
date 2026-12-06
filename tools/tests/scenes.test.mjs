@@ -66,6 +66,21 @@ test("scene QA passes on the catalog: every step both ways, leave mid-motion, re
   assert.deepEqual(found.checks.map(c => [c.check, c.state]), [["scene-playback-reduced", "passed"], ["scene-playback-motion", "passed"], ["scene-early-key", "passed"]]);
 });
 
+const FIXTURE = join(ROOT, "tools/tests/fixtures/scenes/deck.html");
+const fixtureDeck = async () => ({ name: "fixture", index: FIXTURE, path: "tools/tests/fixtures/scenes/deck.html", html: await readFile(FIXTURE, "utf8") });
+
+test("scene QA drives each scene by its own steps: a caption step first, then two scenes on one slide", async () => {
+  const found = await checkScenes({ browser, deck: await fixtureDeck(), base, ids: ["pair"], settleMs: 4000 });
+  assert.deepEqual(found.problems, []);
+  assert.deepEqual(found.checks.map(c => [c.check, c.state]), [["scene-playback-reduced", "passed"], ["scene-playback-motion", "passed"], ["scene-early-key", "passed"]]);
+});
+
+test("scene QA watches every scene on a slide: a broken second scene fails it", async () => {
+  const found = await checkScenes({ browser, deck: await fixtureDeck(), base, ids: ["stuck"], settleMs: 3000 });
+  const motion = found.problems.find(p => p.check === "scene-playback" && /\bmotion\)/.test(p.where));
+  assert(motion?.errors.some(e => /scene 2 of 2/.test(e)), JSON.stringify(found.problems));
+});
+
 test("jumping to a step draws the same frame as stepping there, forward and back", async t => {
   const context = await browser.newContext({ viewport: { width: 960, height: 480 }, offline: true });
   t.after(() => context.close());

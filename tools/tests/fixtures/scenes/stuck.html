@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- Test fixture for tools/tests/scenes.test.mjs: a broken scene whose motion never ends, so QA must catch it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stuck scene</title>
+</head>
+<body>
+<div id="stage" data-steps="2" data-width="1200" data-height="400"></div>
+<script src="../../../../components/scene/scene-frame.js"></script>
+<script>
+Scene.define({ play(step, s) { s.loop(() => true); } });
+</script>
+</body>
+</html>

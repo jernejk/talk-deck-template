@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- Test fixture for tools/tests/scenes.test.mjs: slides with more than one scene, and a step before the scenes'. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scene QA fixture</title>
+<script id="deck-config" type="application/json">{"title":"Scene QA fixture","sections":{"Test":1}}</script>
+<link rel="stylesheet" href="../../../../core/deck.css">
+<link id="theme" rel="stylesheet" href="../../../../templates/community/theme.css">
+<link rel="stylesheet" href="../../../../components/components.css">
+</head>
+<body>
+<section class="slide" id="intro" data-title="Intro" data-section="Test"><h2 class="title">Intro</h2></section>
+<section class="slide" id="pair" data-title="Two scenes after a caption" data-section="Test">
+  <h2 class="title">Two scenes</h2>
+  <p class="sub" data-step>A caption step comes first.</p>
+  <figure class="scene" data-steps="2" style="--ratio:3;--h:25vh"><iframe class="scene-frame" data-src="tiny.html" title="First scene" tabindex="-1"></iframe></figure>
+  <figure class="scene" data-steps="2" style="--ratio:3;--h:25vh"><iframe class="scene-frame" data-src="tiny.html#second" title="Second scene" tabindex="-1"></iframe></figure>
+</section>
+<section class="slide" id="stuck" data-title="A broken second scene" data-section="Test">
+  <h2 class="title">A broken second scene</h2>
+  <figure class="scene" data-steps="2" style="--ratio:3;--h:25vh"><iframe class="scene-frame" data-src="tiny.html" title="Healthy scene" tabindex="-1"></iframe></figure>
+  <figure class="scene" data-steps="2" style="--ratio:3;--h:25vh"><iframe class="scene-frame" data-src="stuck.html" title="Stuck scene" tabindex="-1"></iframe></figure>
+</section>
+<section class="slide" id="close" data-title="Close" data-section="Test"><h2 class="title">Close</h2></section>
+<script src="../../../../core/deck.js"></script>
+<script src="../../../../components/components.js"></script>
+</body>
+</html>
