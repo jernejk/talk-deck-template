@@ -321,3 +321,11 @@ test("numbers component: bindings render in the browser, TBD is marked, counters
   assert.equal(await text("wave"), "", "data-n=\"46\" is the engine's own counter");
   assert.ok(messages.some(m => m.includes('data-n="r.nope"')), "a missing path warns in the console");
 });
+
+test("the blueprint example lists every presenter extra in PRESENTER.md", async () => {
+  const dir = join(REPO, "examples/blueprint-architecture");
+  const html = await readFile(join(dir, "index.html"), "utf8"), notes = await readFile(join(dir, "PRESENTER.md"), "utf8");
+  const extras = [...html.matchAll(/<section[^>]*\sdata-hidden[^>]*\sdata-title="Extra: ([^"]+)"/g)].map(m => m[1]);
+  assert.ok(extras.includes("What a replay costs"));
+  for (const title of extras) assert.ok(new RegExp(`^\\| ${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\|`, "m").test(notes), `PRESENTER.md has no extras row for "${title}"`);
+});
