@@ -66,6 +66,16 @@ test("scene QA passes on the catalog: every step both ways, leave mid-motion, re
   assert.deepEqual(found.checks.map(c => [c.check, c.state]), [["scene-playback-reduced", "passed"], ["scene-playback-motion", "passed"], ["scene-early-key", "passed"]]);
 });
 
+test("the docs say what stills shoots (the embedded page, reduced motion) and that ?still is the standalone preview", async () => {
+  const [docs, stills] = await Promise.all(["docs/scenes.md", "tools/stills.mjs"].map(f => readFile(join(ROOT, f), "utf8")));
+  // What stills does: the real deck with reduced motion, never the ?still switch.
+  assert.match(stills, /reducedMotion: "reduce"/);
+  assert.doesNotMatch(stills, /[?&]still\b/);
+  assert(!/what screenshots use/.test(docs), "docs/scenes.md says ?still is what screenshots use");
+  assert(/`npm run stills`[^\n]*embedded[^\n]*reduced motion/.test(docs), "docs/scenes.md doesn't say stills shoots the embedded page with reduced motion");
+  assert(/`\?still`[^\n]*standalone/.test(docs), "docs/scenes.md doesn't say ?still is the standalone preview switch");
+});
+
 const FIXTURE = join(ROOT, "tools/tests/fixtures/scenes/deck.html");
 const fixtureDeck = async () => ({ name: "fixture", index: FIXTURE, path: "tools/tests/fixtures/scenes/deck.html", html: await readFile(FIXTURE, "utf8") });
 
