@@ -1,0 +1,158 @@
+// The scene component (components/scene, docs/scenes.md): the deck bridge, the in-frame runtime and their QA checks.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { dirname, extname, join, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { chromium, webkit } from "playwright";
+import { acquireResourceLock } from "../qa-lock.mjs";
+import { checkScenes } from "../qa-scenes.mjs";
+import { assetTree } from "../lib.mjs";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const SCENE = "examples/catalog/assets/scenes/round-trips.html";
+const CATALOG = join(ROOT, "examples/catalog/index.html");
+const deckPage = (body, config = "") => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scene regression</title><script id="deck-config" type="application/json">{"title":"Scene regression","sections":{"Test":1}${config}}</script><link rel="stylesheet" href="/core/deck.css"><link id="theme" rel="stylesheet" href="/templates/community/theme.css"><link rel="stylesheet" href="/components/components.css"><body>${body}<script src="/core/deck.js"></script><script src="/components/components.js"></script></body></html>`;
+const slide = (id, body) => `<section class="slide" id="${id}" data-title="${id}" data-section="Test"><h2 class="title">${id}</h2>${body}</section>`;
+const scene = steps => `<figure class="scene" data-steps="${steps}"><iframe class="scene-frame" data-src="/${SCENE}" title="Sample scene" tabindex="-1"></iframe></figure>`;
+const pages = {
+  "/mismatch.html": deckPage(slide("intro", "") + slide("wrong", scene(2)) + slide("close", "")),
+  "/idle.html": deckPage(slide("intro", "") + slide("still", scene(3)) + slide("close", ""), ',"idle":1')
+};
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
+let browser, server, base, lease;
+
+test.before(async () => {
+  lease = await acquireResourceLock({ kind: "qa", slots: 2 });
+  server = createServer(async (req, res) => {
+    const path = decodeURIComponent(new URL(req.url, "http://fixture.test").pathname);
+    if (pages[path]) { res.setHeader("Content-Type", "text/html"); res.end(pages[path]); return; }
+    const file = resolve(ROOT, "." + path);
+    if (!file.startsWith(ROOT + sep)) { res.writeHead(403).end(); return; }
+    try { const data = await readFile(file); res.setHeader("Content-Type", types[extname(file)] || "application/octet-stream"); res.end(data); }
+    catch { res.writeHead(404).end(); }
+  });
+  await new Promise(r => server.listen(0, "127.0.0.1", r));
+  base = `http://127.0.0.1:${server.address().port}/`;
+  browser = await chromium.launch();
+});
+test.after(async () => {
+  await browser?.close();
+  if (server) await new Promise(r => server.close(r));
+  await lease?.();
+});
+
+test("a slide that uses a scene brings the scene page, its runtime and its data", async () => {
+  const refs = await assetTree(await readFile(join(ROOT, "slides/scene.html"), "utf8"));
+  assert.deepEqual(refs.sort(), ["assets/data/round-trips.js", "assets/scenes/round-trips.html", "assets/scenes/scene-frame.js"]);
+});
+
+test("scene QA passes on the catalog: every step both ways, leave mid-motion, reduced motion, an early key", async () => {
+  const found = await checkScenes({ browser, deck: { name: "catalog", index: CATALOG, path: "examples/catalog/index.html", html: await readFile(CATALOG, "utf8") }, base, ids: ["scene"] });
+  assert.deepEqual(found.problems, []);
+  assert.deepEqual(found.checks.map(c => [c.check, c.state]), [["scene-playback-reduced", "passed"], ["scene-playback-motion", "passed"], ["scene-early-key", "passed"]]);
+});
+
+test("jumping to a step draws the same frame as stepping there, forward and back", async t => {
+  const context = await browser.newContext({ viewport: { width: 960, height: 480 }, offline: true });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  const url = pathToFileURL(join(ROOT, SCENE)).href;
+  // What the frame shows: every stage element's classes, text and the computed styles that draw it.
+  const frame = () => page.evaluate(() => [Scene.stage, ...Scene.stage.querySelectorAll("*")].map(el => {
+    const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+    return [el.className, el.childElementCount ? "" : el.textContent, cs.opacity, cs.color, cs.backgroundColor, cs.borderColor, cs.transform, cs.visibility, Math.round(r.width), Math.round(r.height)].join("|");
+  }));
+  const direct = [];
+  for (let n = 0; n <= 3; n++) {
+    await page.goto(`${url}?still&step=${n}`);
+    assert.equal(await page.evaluate(() => Scene.step), n);
+    direct.push(await frame());
+  }
+  await page.goto(`${url}?still`);
+  for (let n = 1; n <= 3; n++) {
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await page.evaluate(() => Scene.step), n);
+    assert.deepEqual(await frame(), direct[n], `stepping forward to ${n} differs from ?step=${n}`);
+  }
+  for (let n = 2; n >= 0; n--) {
+    await page.keyboard.press("ArrowLeft");
+    assert.deepEqual(await frame(), direct[n], `stepping back to ${n} differs from ?step=${n}`);
+  }
+  // A held key (auto-repeat) doesn't run through the steps.
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.up("ArrowRight");
+  assert.equal(await page.evaluate(() => Scene.step), 1);
+});
+
+test("reverse steps are instant: the deck sends them as held frames, and the runtime never plays backwards", async t => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "no-preference" });
+  t.after(() => context.close());
+  await context.addInitScript(() => { if (window !== top) addEventListener("message", e => { if (e.source === parent && e.data?.deckScene === "step") (window.__sceneSteps ||= []).push(e.data); }); });
+  const page = await context.newPage();
+  // The runtime on its own, asked for one step back without the instant flag.
+  await page.goto(`${base}${SCENE}?step=3`);
+  await page.evaluate(() => Scene.go(2));
+  assert.deepEqual(await page.evaluate(() => [Scene.step, Scene.busy]), [2, 0]);
+  await page.evaluate(() => Scene.go(3));
+  assert(await page.evaluate(() => Scene.busy) > 0, "one step forward with motion plays");
+  // The deck: forward with motion, back as a held frame.
+  await page.goto(`${base}idle.html#still`);
+  const frame = await (await page.waitForSelector("#still iframe.scene-frame")).contentFrame();
+  await frame.waitForFunction(() => window.Scene?.step === 0 && Scene.active);
+  await page.keyboard.press("ArrowRight");
+  await frame.waitForFunction(() => Scene.step === 1);
+  await page.keyboard.press("ArrowLeft");
+  await frame.waitForFunction(() => Scene.step === 0);
+  const sent = (await frame.evaluate(() => window.__sceneSteps)).slice(-2).map(m => [m.step, m.instant]);
+  assert.deepEqual(sent, [[1, false], [0, true]]);
+});
+
+// Desktop engines don't autosize, so they may not report the property; where one does, it must be 100%.
+test("text inside a scene keeps its size on iOS (no text autosizing)", async t => {
+  let safari;
+  try { safari = await webkit.launch(); } catch (e) { t.skip(`Playwright WebKit is unavailable: ${e.message.split("\n")[0]}`); return; }
+  t.after(() => safari.close());
+  for (const engine of [browser, safari]) {
+    const page = await engine.newPage();
+    await page.goto(`${base}${SCENE}?still`);
+    const { rule, computed } = await page.evaluate(() => ({
+      rule: [...document.styleSheets].some(s => { try { return [...s.cssRules].some(r => r.selectorText === "html" && /text-size-adjust:\s*100%/.test(r.cssText)); } catch { return false; } }) || [...document.querySelectorAll("style")].some(s => /html\{-webkit-text-size-adjust:100%/.test(s.textContent)),
+      computed: getComputedStyle(document.documentElement).getPropertyValue("-webkit-text-size-adjust")
+    }));
+    assert(rule, "scene-frame.js must set html{-webkit-text-size-adjust:100%}");
+    if (computed) assert.equal(computed, "100%");
+    await page.close();
+  }
+});
+
+test("a scene whose figure gives it the wrong number of steps is an error", async t => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "reduce" });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  const errors = [];
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+  await page.goto(`${base}mismatch.html#wrong`);
+  await page.waitForFunction(() => document.querySelector(".scene").dataset.state === "ready");
+  await page.waitForTimeout(100);
+  assert(errors.some(e => /has 3 steps, but its figure gives it 2/.test(e)), JSON.stringify(errors));
+});
+
+test("idle rest pauses the scene and settles it; input wakes it", async t => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "no-preference" });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  await page.goto(`${base}idle.html#still`);
+  const frame = await (await page.waitForSelector("#still iframe.scene-frame")).contentFrame();
+  await frame.waitForFunction(() => window.Scene?.step === 0 && Scene.active);
+  const paused = () => frame.evaluate(() => document.documentElement.classList.contains("is-paused"));
+  assert.equal(await paused(), false);
+  await page.waitForFunction(() => document.documentElement.classList.contains("is-resting"), null, { timeout: 9000 });
+  await frame.waitForFunction(() => document.documentElement.classList.contains("is-paused") && Scene.busy === 0);
+  await page.mouse.move(10, 10);
+  await page.mouse.move(40, 40);
+  await frame.waitForFunction(() => !document.documentElement.classList.contains("is-paused"));
+  assert.equal(await frame.evaluate(() => Scene.step), 0);
+});

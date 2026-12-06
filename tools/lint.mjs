@@ -28,7 +28,7 @@ function check([html, catalog]) {
   const out = [];
   const warn = (slide, check, message) => out.push({ slide: slide?.id || null, check, message });
   const notesText = s => [...s.querySelectorAll("aside.notes")].map(n => n.textContent).join(" ");
-  const DRAWN_CLASSES = ["mock", "composer", "memo", "cli", "threads"];
+  const DRAWN_CLASSES = ["mock", "composer", "memo", "cli", "threads", "scene"];
   const DRAWN = DRAWN_CLASSES.map(c => "." + c).join(", ");
 
   // Matches how components/rehearse reads a slide's planned window.

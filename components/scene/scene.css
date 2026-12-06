@@ -1,0 +1,14 @@
+.scene{--rise:1;--scene-ratio:var(--ratio,1.7778);margin:0;width:100%;max-width:min(var(--w,100%),calc(var(--h,60vh) * var(--scene-ratio)));min-width:0;display:flex;flex-direction:column;gap:1.2vh}
+.scene-frame{display:block;width:100%;aspect-ratio:var(--scene-ratio);border:0;background:transparent;pointer-events:none}
+.scene-step{display:none!important}
+.scene figcaption{font:500 clamp(.72rem,.92vw,.98rem)/1.3 var(--sans);color:var(--muted)}
+.scene figcaption b{color:var(--accent);font-weight:600;margin-right:.6em}
+/* scene--full: the frame fills the slide; keep a title on the slide for screen readers and the overview. */
+.scene--full{position:absolute;inset:0;max-width:none;gap:0}
+.scene--full .scene-frame{flex:1;aspect-ratio:auto;height:100%}
+.scene--full figcaption{position:absolute;left:4vw;bottom:2.4vh}
+
+/* Reduced motion is handled in the frame: the deck tells scene-frame.js, which draws only held frames. */
+@media screen and (max-aspect-ratio:1/1), screen and (max-height:500px){
+  .scene{max-width:none}
+}

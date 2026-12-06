@@ -2,13 +2,14 @@ import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } 
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
-import { REPO, exists, fail, inside, vendorLib, writeTooling } from "./lib.mjs";
+import { REPO, SCENE_RUNTIME, exists, fail, inside, vendorLib, writeTooling } from "./lib.mjs";
 
 const USAGE = `Usage: npm run upgrade -- <standalone deck folder> [--write]
 
 Refreshes a deck made by npm run new or npm run export from this repo: the library in
 site/lib/, the tools, AGENTS.md, the agent skills and the npm scripts. Without --write it
-only lists what would change. It never touches index.html, PRESENTER.md or the assets.`;
+only lists what would change. It never touches index.html, PRESENTER.md or the assets, except
+the scene runtime (scene-frame.js) beside the deck's scenes.`;
 
 const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { write: { type: "boolean", default: false }, help: { type: "boolean", short: "h" } } });
 if (o.help || positionals.length !== 1) { console.log(USAGE); process.exit(o.help ? 0 : 1); }
@@ -32,9 +33,25 @@ async function files(root, dir = root) {
 
 const isLink = async path => { try { return (await lstat(path)).isSymbolicLink(); } catch { return false; } };
 
+// A deck's scenes each load a copy of components/scene/scene-frame.js from their own folder; refresh those copies too.
+async function sceneRuntimes(dir = join(target, "site", "assets")) {
+  if (!await exists(dir)) return [];
+  const out = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...await sceneRuntimes(path));
+    else if (entry.isFile() && entry.name === SCENE_RUNTIME) out.push(relative(target, path));
+  }
+  return out;
+}
+
 async function upgrade(fresh) {
   await vendorLib(join(fresh, "site"));
   await writeTooling(fresh, basename(target));
+  for (const rel of await sceneRuntimes()) {
+    await mkdir(dirname(join(fresh, rel)), { recursive: true });
+    await cp(join(REPO, "components/scene", SCENE_RUNTIME), join(fresh, rel));
+  }
 
   const added = [], changed = [];
   for (const rel of await files(fresh)) {

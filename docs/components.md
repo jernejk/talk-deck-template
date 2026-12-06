@@ -30,7 +30,7 @@ The core (`core/deck.css`, `core/deck.js`) owns the slide frame, base type (`.ey
 6. Use it in a slide pattern, new or existing (see docs/slides.md).
 7. Run `npm run build`, then `npm run qa`, and look at the catalog screenshots in every template.
 
-`components/cli/` is a compact worked example: tokens with fallbacks, `--rise`, a reduced-motion rule, a portrait rule, and a four-line plugin that numbers the lines so CSS can stream them in. For animated diagrams and custom motion that starts and stops with its slide, see [motion.md](motion.md).
+`components/cli/` is a compact worked example: tokens with fallbacks, `--rise`, a reduced-motion rule, a portrait rule, and a four-line plugin that numbers the lines so CSS can stream them in. For animated diagrams and custom motion that starts and stops with its slide, see [motion.md](motion.md). For a bigger animation that plays one step per Space in its own page, see [scenes.md](scenes.md).
 
 ## Reference
 
@@ -81,6 +81,7 @@ The core (`core/deck.css`, `core/deck.js`) owns the slide frame, base type (`.ey
 | `quote` | Quote with an accent rule | `blockquote.quote > p + cite` (`--small`) | |
 | `recipe` | Coloured takeaway rows | `.recipe > .recipe-row` (`--c`; `b`, `strong`, `span`) | |
 | `rehearse` | Rehearsal timer on T: total, time on this slide, the planned window from the notes, and an on-time, behind or ahead status | no markup; optional config `duration`; adds a control through `Deck.control` | yes |
+| `scene` | A step-driven animation page in a frame that advances with the deck's Space and arrows: one held frame per step, motion between them; see [scenes.md](scenes.md) | `figure.scene[data-steps] > iframe.scene-frame[data-src]` + `figcaption` (`--ratio`, `--h`, `--w`; `.scene--full`); the page loads `scene-frame.js` and calls `Scene.define()` | yes |
 | `schedule` | Grid of event-day time blocks | `.schedule > .slot > time + strong + span` (`--n`, `--c`, `.is-now`) | |
 | `scores` | Judge scorecards: a big score per row, the judge’s own pick flagged | `.scores` (`--n`) `> .scores-card` (`--accent`) `> h3 + p.scores-row > span + strong`; `.is-hot`; a `small` in the label adds a note | |
 | `scrollshot` | Tall capture that scrolls itself | `figure.scrollshot > .scrollshot-view > img` (`--vh`), inside `.stage` | |
