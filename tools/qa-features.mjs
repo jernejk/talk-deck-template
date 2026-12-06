@@ -10,6 +10,7 @@ export async function inspectDeck(html, browser) {
         slides: [...doc.querySelectorAll("section.slide")].map(s => ({
           id: s.id,
           features: [".embed, iframe", "video", ".zoom", ".player"].filter(sel => s.querySelector(sel)),
+          scene: !!s.querySelector(".scene iframe.scene-frame"),
           posters: [...s.querySelectorAll("video[poster]")].map(v => v.getAttribute("poster")),
           qr: !!s.querySelector("a.close-qr, a.qr-link")
         }))
@@ -60,6 +61,25 @@ export function watchPage(page, where, problems, warnings = [], nativeWebkitCont
   return async () => { await Promise.all(requests); if (errors.length) problems.push({ where, errors: [...new Set(errors.splice(0))] }); };
 }
 
+// Waits until no request from the page or its frames has been in flight for idleMs. Playwright's "networkidle" can
+// stay lost for good once a child frame navigates after the main frame has made a request (a video slide, then an
+// embed or scene), so a check that needs the network quiet counts requests itself. Track before the first goto.
+export function trackNetwork(page) {
+  const open = new Set();
+  let last = Date.now();
+  const done = r => { if (open.delete(r)) last = Date.now(); };
+  page.on("request", r => { open.add(r); last = Date.now(); });
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
+  return async ({ idleMs = 500, timeout = 5000 } = {}) => {
+    const t0 = Date.now();
+    while (open.size || Date.now() - last < idleMs) {
+      if (Date.now() - t0 > timeout) throw new Error(`the network was not quiet within ${timeout} ms; in flight: ${[...open].map(r => r.url()).join(", ") || "none, but requests kept starting"}`);
+      await new Promise(r => setTimeout(r, 50));
+    }
+  };
+}
+
 export async function lateErrors(page) {
   try { await page.waitForLoadState("networkidle", { timeout: 1500 }); return "networkidle"; }
   catch { return "bounded-timeout"; }
@@ -73,6 +93,9 @@ export async function readySlide(frame, id, timeout = 4000) {
       const slide = document.getElementById(id);
       if (!slide || window.Deck?.current()?.id !== id) return false;
       let count = 0;
+      // A scene frame is ready once it has drawn the step the deck holds (it reports each step it lands on).
+      const scenesSynced = [...slide.querySelectorAll(".scene")].every(fig => fig.dataset.sceneAt === String(fig.querySelectorAll(".scene-step.is-shown").length));
+      if (!scenesSynced) return false;
       const ready = (root, depth) => {
         if (depth > 8) return false;
         const hiddenStep = el => el.ownerDocument === slide.ownerDocument && el.closest("[data-step]:not(.is-shown)");

@@ -78,6 +78,7 @@ Agent skills in `skills/` give the steps for each job, from shaping the story to
 
 - Add a reusable slide with `npm run add -- <deck> <pattern>` from the template repo rather than hand-copying; it keeps ids unique and copies assets.
 - After editing notes or timings, run `npm run route -- <deck folder>` to refresh the route table in PRESENTER.md.
+- To show a mechanism move step by step (the problem, then the fix), write a scene: a page in a frame that plays one step per Space. `docs/scenes.md` has the template, the step API and pacing; `npm run stills` shoots every step.
 - If a deck runs hot, drains a phone or stutters, run `npm run perf` and follow `docs/performance.md`.
 - A standalone deck keeps the library it was made with. To take later fixes, run `npm run upgrade -- <path to the deck>` from the template repo; it lists the changes before `--write` applies them.
 

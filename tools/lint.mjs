@@ -17,7 +17,8 @@ export const CHECKS = {
   "drawn-disclosure": "Drawn mock-ups say they are drawn, and generated images keep their prompt in the notes",
   "fixed-colour": "Inline styles outside drawn mock-ups use palette slots, not fixed colours",
   "layout-variety": "Two main slides in a row don't share a data-layout",
-  "step-refs": "data-step-hide and data-chrome-off name a step that exists on their slide"
+  "step-refs": "data-step-hide and data-chrome-off name a step that exists on their slide",
+  "scene-poster": "A scene has an img.scene-poster of its last step, so print and a failed load show it"
 };
 
 // Runs in the browser on a parsed copy of the deck: DOMParser loads nothing and runs no scripts.
@@ -28,7 +29,7 @@ function check([html, catalog]) {
   const out = [];
   const warn = (slide, check, message) => out.push({ slide: slide?.id || null, check, message });
   const notesText = s => [...s.querySelectorAll("aside.notes")].map(n => n.textContent).join(" ");
-  const DRAWN_CLASSES = ["mock", "composer", "memo", "cli", "threads"];
+  const DRAWN_CLASSES = ["mock", "composer", "memo", "cli", "threads", "scene"];
   const DRAWN = DRAWN_CLASSES.map(c => "." + c).join(", ");
 
   // Matches how components/rehearse reads a slide's planned window.
@@ -119,6 +120,12 @@ function check([html, catalog]) {
       if (!ok(el.getAttribute("data-step-hide"))) warn(s, "step-refs", `data-step-hide="${el.getAttribute("data-step-hide")}" names no step on this slide`);
     }
     if (s.hasAttribute("data-chrome-off") && !ok(s.getAttribute("data-chrome-off"))) warn(s, "step-refs", `data-chrome-off="${s.getAttribute("data-chrome-off")}" names no step on this slide`);
+  }
+
+  // A frame never opened prints blank, and a failed one shows nothing behind Retry: the poster stands in for both.
+  for (const s of slides) {
+    const bare = [...s.querySelectorAll("figure.scene")].filter(f => !f.querySelector("img.scene-poster[src]")).length;
+    if (bare) warn(s, "scene-poster", `${bare === 1 ? "a scene has" : `${bare} scenes have`} no img.scene-poster, so a printed deck shows a blank frame (docs/scenes.md)`);
   }
 
   let last = null;

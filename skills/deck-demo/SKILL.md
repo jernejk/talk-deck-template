@@ -11,7 +11,7 @@ A demo proves the talk's idea. It must work on a bad network, on a strange lapto
 
 - `AGENTS.md`, section "Rules": live beats, captions and drawn illustrations.
 - `docs/agent-index.md`: the patterns that hold a demo.
-- `docs/motion.md` if the demo moves.
+- `docs/motion.md` if the demo moves, and `docs/scenes.md` if it plays step by step in its own page.
 
 ## Pick the kind
 
@@ -22,6 +22,7 @@ A demo proves the talk's idea. It must work on a bad network, on a strange lapto
 | Replay | a long run, shown in a minute | an HTML page in the deck that plays the run on a clock, shown with `embed` |
 | Drawn | the shape matters more than the pixels | `.threads`, `.mock`, `.composer`, `.cli`, with a **Drawn** caption |
 | Animated simulation | a sequence: ask, wait, result | drawn components with `data-step`, or a small plugin (`docs/motion.md`) |
+| Scene | a mechanism the room should watch move, step by step: the problem, then the fix | the `scene` pattern: its own page in a frame, one step per Space, `npm run stills` (`docs/scenes.md`) |
 
 ## Rules
 

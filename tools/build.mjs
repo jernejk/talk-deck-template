@@ -1,7 +1,7 @@
 import { readdir, readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { LAYOUTS, REPO, USED_BY, assetRefs, copyAssets, deckHtml, esc, exists, patterns, readDeck, templates } from "./lib.mjs";
+import { LAYOUTS, REPO, USED_BY, assetRefs, assetSource, assetTree, copyAssets, deckHtml, esc, exists, patterns, readDeck, templates } from "./lib.mjs";
 import { mirrorText, patternSample, usesNumbers } from "./numbers-lib.mjs";
 
 const { values: opt } = parseArgs({ options: { check: { type: "boolean", default: false } } });
@@ -147,7 +147,7 @@ for (const p of list) {
   if (html === undefined) problems.push(`slides/${p.name}.html has no data-layout on its <section>. Add data-layout="${p.layout || "…"}".`);
   else if (p.layout && html !== p.layout) problems.push(`slides/${p.name}.html has data-layout="${html}", but slides/index.json says "${p.layout ?? ""}". Make them match.`);
 }
-for (const ref of assetRefs(catalog)) if (!await exists(join(REPO, "slides", ref))) problems.push(`The catalog references ${ref}, which isn't in slides/assets/.`);
+for (const ref of await assetTree(catalog)) if (!await exists(assetSource(ref))) problems.push(`The catalog references ${ref}, which isn't in slides/assets/.`);
 const componentsDoc = await readFile(join(REPO, "docs/components.md"), "utf8");
 for (const name of names) if (!componentsDoc.includes(`| \`${name}\` |`)) problems.push(`components/${name} has no row in docs/components.md.`);
 const slidesDoc = await readFile(join(REPO, "docs/slides.md"), "utf8");
@@ -159,9 +159,10 @@ if (opt.check) {
     const current = await exists(join(REPO, path)) ? await readFile(join(REPO, path), "utf8") : null;
     if (current !== body) problems.push(`${path} is out of date. Run npm run build.`);
   }
-  for (const ref of assetRefs(catalog)) {
+  for (const ref of await assetTree(catalog)) {
     const copy = join(REPO, "examples/catalog", ref);
-    if (!await exists(copy) || !(await readFile(copy)).equals(await readFile(join(REPO, "slides", ref)))) problems.push(`examples/catalog/${ref} is out of date. Run npm run build.`);
+    if (!await exists(assetSource(ref))) continue;
+    if (!await exists(copy) || !(await readFile(copy)).equals(await readFile(assetSource(ref)))) problems.push(`examples/catalog/${ref} is out of date. Run npm run build.`);
   }
 } else {
   for (const [path, body] of outputs) {

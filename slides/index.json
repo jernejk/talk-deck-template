@@ -170,6 +170,11 @@
     "summary": "A small drawn diagram that moves: dots travel and orbit, a node pulses, lines draw in on Space"
   },
   {
+    "name": "scene",
+    "layout": "flow",
+    "summary": "A step-driven animation page in a frame that plays one step per Space: the mechanism, then the fix"
+  },
+  {
     "name": "agents",
     "layout": "columns",
     "summary": "Agents working one task, their states and pets changing on Space"

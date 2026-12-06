@@ -1,0 +1,134 @@
+<!doctype html>
+<!-- Sample scene for the `scene` slide pattern: one page load makes many round trips to the database, then one.
+     Drawn, with sample numbers from ../data/round-trips.js. How to write a scene: docs/scenes.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Many round trips, then one</title>
+<style>
+#stage{--edge:color-mix(in srgb,var(--ink,#1d1d1f) 28%,transparent);--trip:var(--accent,#2563eb);--fix:var(--ok,#16a34a);
+  color:var(--ink,#1d1d1f);font-family:var(--sans,system-ui,sans-serif)}
+body{background:var(--bg,#fff)}
+.box{position:absolute;top:70px;width:340px;height:200px;display:grid;place-content:center;gap:10px;text-align:center;
+  border:3px solid var(--edge);border-radius:var(--radius,18px);background:var(--panel,#f4f4f5)}
+.box b{font:800 46px/1 var(--display,var(--sans,system-ui))}
+.box span{font:600 26px/1.2 var(--sans,system-ui);color:var(--muted,#6e6e73)}
+.app{left:60px}
+.db{right:60px}
+.wire{position:absolute;left:400px;right:400px;top:166px;height:8px;border-radius:4px;background:var(--edge)}
+.packet{position:absolute;left:400px;top:146px;width:64px;height:48px;opacity:0;background:var(--trip);
+  clip-path:polygon(0 18%,62% 18%,62% 0,100% 50%,62% 100%,62% 82%,0 82%)}
+.packet.fat{width:96px;height:64px;top:138px;background:var(--fix)}
+.query{position:absolute;left:400px;right:400px;top:210px;text-align:center;font:650 28px/1.2 var(--mono,ui-monospace,monospace);
+  color:var(--muted,#6e6e73);opacity:0;transition:opacity .5s}
+.query.on{opacity:1}
+
+.rows{position:absolute;left:60px;top:330px;width:720px;margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rows li{display:flex;align-items:center;gap:16px;height:62px;padding:0 20px;border:2px solid var(--edge);border-radius:12px;
+  background:var(--panel,#f4f4f5);font:700 28px/1 var(--sans,system-ui);transition:border-color .4s}
+.rows li .name{flex:1;transition:color .4s,background-color .4s;border-radius:6px}
+.rows.pending li .name{color:transparent;background:color-mix(in srgb,var(--ink,#1d1d1f) 14%,transparent)}
+.rows li i{width:22px;height:22px;border-radius:50%;border:3px solid var(--edge);transition:background-color .4s,border-color .4s}
+.rows li.live{border-color:var(--trip)}
+.rows li.done i{background:var(--trip);border-color:var(--trip)}
+.fix .rows li.done i{background:var(--fix);border-color:var(--fix)}
+
+.count{position:absolute;right:60px;top:320px;width:640px;padding-left:40px;border-left:3px solid var(--edge)}
+.label{font:700 28px/1.2 var(--sans,system-ui);color:var(--muted,#6e6e73)}
+.trips{display:block;margin:6px 0 4px;font:800 170px/1 var(--display,var(--sans,system-ui));letter-spacing:-.04em;
+  font-variant-numeric:tabular-nums;color:var(--ink,#1d1d1f);transition:color .4s}
+.many .trips{color:var(--signal,#dc2626)}
+.fix .trips{color:var(--fix)}
+.formula{font:650 34px/1.2 var(--mono,ui-monospace,monospace)}
+
+.time{position:absolute;left:60px;right:60px;bottom:50px}
+.time header{display:flex;justify-content:space-between;align-items:baseline}
+.time header b{font:700 34px/1 var(--mono,ui-monospace,monospace)}
+.rail{height:24px;margin-top:14px;border-radius:12px;background:var(--panel,#f4f4f5);border:2px solid var(--edge);overflow:hidden}
+.fill{display:block;height:100%;width:0;background:var(--trip);transition:width .9s cubic-bezier(.2,.75,.25,1)}
+.fix .fill{background:var(--fix)}
+</style>
+</head>
+<body>
+<div id="stage" data-steps="3" data-width="1600" data-height="800">
+  <section class="box app"><b>App</b><span>one page load</span></section>
+  <div class="wire" aria-hidden="true"></div>
+  <i class="packet" id="packet" aria-hidden="true"></i>
+  <p class="query" id="query"></p>
+  <section class="box db"><b>Database</b><span>one network hop away</span></section>
+  <ol class="rows pending" id="rows"></ol>
+  <section class="count">
+    <h2 class="label" id="count-label">Round trips</h2>
+    <strong class="trips" id="trips">0</strong>
+    <p class="formula" id="formula">&nbsp;</p>
+  </section>
+  <section class="time">
+    <header><span class="label">Waiting on the network, at <span data-n="roundTrips.msPerTrip" data-fmt="ms"></span> a trip</span><b id="ms">0 ms</b></header>
+    <div class="rail" aria-hidden="true"><i class="fill" id="fill"></i></div>
+  </section>
+</div>
+<script src="../data/round-trips.js"></script>
+<script src="scene-frame.js"></script>
+<script>
+Scene.define({
+  init(s) {
+    this.rows = s.data("roundTrips.rows", 6);
+    this.ms = s.data("roundTrips.msPerTrip", 20);
+    const list = document.getElementById("rows");
+    list.innerHTML = Array.from({ length: this.rows }, (_, i) => `<li><span class="name">Order ${i + 1}</span><i></i></li>`).join("");
+    this.items = [...list.children];
+    // Trips and lit rows at each held step: nothing yet, the list, one trip per row, then one query for everything.
+    this.trips = [0, 1, 1 + this.rows, 1];
+  },
+  // The held frame of a step, from the step number alone.
+  render(step) {
+    this.draw({ step, trips: this.trips[step], done: step >= 2 ? this.rows : 0 });
+  },
+  draw({ step, trips, done, live = -1, formula }) {
+    const $ = id => document.getElementById(id), stage = Scene.stage;
+    stage.classList.toggle("fix", step === 3);
+    stage.classList.toggle("many", step === 2 && trips > 1);
+    $("rows").classList.toggle("pending", step < 1);
+    this.items.forEach((li, i) => { li.classList.toggle("done", i < done); li.classList.toggle("live", i === live); });
+    $("trips").textContent = trips;
+    $("count-label").textContent = step === 3 ? "Then one round trip" : "Round trips";
+    $("formula").textContent = formula ?? [" ", "1 list query", `1 + ${this.rows} × 1 = ${1 + this.rows}`, `1 query, all ${this.rows} orders`][step];
+    $("query").textContent = ["", "SELECT the list", "SELECT one order", "SELECT the list JOIN orders"][step];
+    $("query").classList.toggle("on", step > 0);
+    $("ms").textContent = `${trips * this.ms} ms`;
+    $("fill").style.width = `${100 * trips / (1 + this.rows)}%`;
+  },
+  // One trip: out to the database and back. A little slower than feels natural, so the room can follow it.
+  trip(s, ms, fat = false) {
+    const p = document.getElementById("packet");
+    p.classList.toggle("fat", fat);
+    return s.animate(p, [
+      { transform: "translateX(0)", opacity: 1 },
+      { transform: "translateX(704px)", opacity: 1, offset: .48 },
+      { transform: "translateX(704px) scaleX(-1)", opacity: 1, offset: .52 },
+      { transform: "translateX(0) scaleX(-1)", opacity: 1 }
+    ], { duration: ms, easing: "ease-in-out" });
+  },
+  // Motion from the held frame of step - 1 to the held frame of step.
+  play(step, s) {
+    if (step === 1) {
+      this.trip(s, 1400);
+      s.after(1400, () => this.render(1));
+    } else if (step === 2) {
+      const leg = 900;
+      this.items.forEach((_, i) => {
+        s.after(i * leg, () => { this.draw({ step: 2, trips: 1 + i, done: i, live: i, formula: `1 + ${i} × 1` }); this.trip(s, leg); });
+        s.after((i + 1) * leg, () => this.draw({ step: 2, trips: 2 + i, done: i + 1, formula: `1 + ${i + 1} × 1` }));
+      });
+      s.after(this.rows * leg + 300, () => this.render(2));
+    } else {
+      this.draw({ step: 3, trips: 0, done: this.rows, formula: " " });
+      s.after(500, () => this.trip(s, 1800, true));
+      s.after(2300, () => this.render(3));
+    }
+  }
+});
+</script>
+</body>
+</html>

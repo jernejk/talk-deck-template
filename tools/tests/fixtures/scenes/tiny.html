@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Test fixture for tools/tests/scenes.test.mjs: a two-step scene with short motion. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tiny scene</title>
+<style>
+#stage{font:700 60px/1 system-ui,sans-serif;color:var(--ink,#111)}
+.dot{position:absolute;left:100px;top:150px;width:100px;height:100px;border-radius:50%;background:var(--accent,#2563eb)}
+.at-1 .dot{left:500px}
+.at-2 .dot{left:900px}
+</style>
+</head>
+<body>
+<div id="stage" data-steps="2" data-width="1200" data-height="400"><i class="dot" id="dot"></i></div>
+<script src="../../../../components/scene/scene-frame.js"></script>
+<script>
+Scene.define({
+  play(step, s) {
+    s.animate(document.getElementById("dot"), [{ transform: "scale(1)" }, { transform: "scale(1.4)" }, { transform: "scale(1)" }], { duration: 500 });
+  }
+});
+</script>
+</body>
+</html>
