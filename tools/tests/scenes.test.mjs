@@ -2,7 +2,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium, webkit } from "playwright";
@@ -109,6 +112,26 @@ test("reverse steps are instant: the deck sends them as held frames, and the run
   await frame.waitForFunction(() => Scene.step === 0);
   const sent = (await frame.evaluate(() => window.__sceneSteps)).slice(-2).map(m => [m.step, m.instant]);
   assert.deepEqual(sent, [[1, false], [0, true]]);
+});
+
+test("a single-file deck from npm run inline plays its scene: the embed marker survives a data: URL", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "scene-inline-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const out = join(dir, "catalog.html");
+  await promisify(execFile)(process.execPath, [join(ROOT, "tools/inline.mjs"), join(ROOT, "examples/catalog"), out]);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "no-preference", offline: true });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  await page.goto(`${pathToFileURL(out).href}?res=auto#scene`);
+  const fig = await page.waitForSelector("#scene .scene");
+  await page.waitForFunction(f => f.dataset.state === "ready", fig, { timeout: 8000 }).catch(() => {});
+  assert.equal(await fig.evaluate(f => f.dataset.state), "ready");
+  const frame = await (await fig.$("iframe.scene-frame")).contentFrame();
+  assert.match(frame.url(), /^data:text\/html/);
+  await frame.waitForFunction(() => Scene.embedded && Scene.step === 0 && Scene.active);
+  await page.keyboard.press("ArrowRight");
+  await frame.waitForFunction(() => Scene.step === 1);
+  assert.equal(await page.evaluate(() => Deck.current().id), "scene");
 });
 
 test("a jump cancels a finished s.animate() that fills forwards, and its promise tells cancelled from finished", async t => {

@@ -59,7 +59,7 @@ Scene.define({
 - `#stage` is laid out in fixed pixels (`data-width` × `data-height`, default 1920 × 1080) and scaled to fit the frame, so text sizes and positions never reflow. Write type sizes for that canvas: 26 px is about the smallest that reads from the back of a room on a 1600-wide stage.
 - `scene-frame.js` is the runtime. It sits beside the scene; `npm run add` and the build copy it there from `components/scene/`, and `npm run upgrade` refreshes the copy.
 - Colour and type come from the deck's theme: the deck sends `--bg`, `--panel`, `--panel-2`, `--ink`, `--muted`, `--rule`, `--accent` (the slide's colour), `--on-accent`, `--a0`…`--a6`, `--ok`, `--signal`, `--sans`, `--mono`, `--display`, `--radius`, `--ease` and `--title-weight`. Give each a fallback, so the page also looks right on its own. In the deck the page background is transparent and the slide shows through.
-- Keep it self-contained: no network, no CDN, no web fonts. It runs from `file://`.
+- Keep it self-contained: no network, no CDN, no web fonts. It runs from `file://`, and `npm run inline` folds it into a single-file deck as a `data:` page. The deck marks the page as embedded with `#embed` in its fragment, so write `data-src` without `?query`.
 
 ## The step API
 

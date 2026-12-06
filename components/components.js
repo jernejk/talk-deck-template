@@ -1178,14 +1178,15 @@ function theme(fig) {
   post(fig, { type: "theme", tokens, scheme: getComputedStyle(document.documentElement).colorScheme || "normal" });
 }
 
+/* The embed marker goes in the fragment, not the query: npm run inline turns the scene into a base64 data: URL, where a
+   query would corrupt the page, but a fragment is kept apart from the data. A fragment the author wrote stays first. */
+const embedUrl = src => src.includes("#") ? `${src}&embed` : `${src}#embed`;
+
 function load(fig) {
   const frame = frameOf(fig);
   if (!frame || frame.getAttribute("src") || !frame.dataset.src) return;
-  const src = frame.dataset.src;
-  const hash = src.indexOf("#");
-  const [path, tail] = hash < 0 ? [src, ""] : [src.slice(0, hash), src.slice(hash)];
   fig.dataset.state = "loading";
-  frame.src = `${path}${path.includes("?") ? "&" : "?"}embed${tail}`;
+  frame.src = embedUrl(frame.dataset.src);
 }
 
 const sync = (fig, instant) => post(fig, { type: "step", step: shown(fig), instant });

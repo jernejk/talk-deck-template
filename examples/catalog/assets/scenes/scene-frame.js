@@ -13,16 +13,17 @@
    left or the deck rests, and the held frame is drawn again. Without render() the stage's data-step and at-N classes
    (at-1 … at-step) are enough for a CSS-only scene.
 
-   Embedded (?embed, which the deck adds), the deck owns the keys and posts { deckScene: "step" | "active" | "motion" |
-   "rest" | "theme" } messages; only the parent window is listened to. Opened on its own, the page steps with Space, →,
-   PageDown and a click (← and PageUp back, Home, End), shows a step counter, and takes ?step=N and ?still (no motion,
-   no counter: what npm run stills shoots). */
+   Embedded (#embed in the fragment, which the deck adds; a fragment, so it also works when npm run inline has turned the
+   page into a data: URL), the deck owns the keys and posts { deckScene: "step" | "active" | "motion" | "rest" | "theme" }
+   messages; only the parent window is listened to. Opened on its own, the page steps with Space, →, PageDown and a
+   click (← and PageUp back, Home, End), shows a step counter, and takes ?step=N and ?still (no motion, no counter: a
+   preview switch for people; npm run stills shoots the embedded page with reduced motion instead). */
 (() => {
   const stage = document.getElementById("stage");
   if (!stage) { console.error("scene-frame.js: the page has no #stage element."); return; }
   const q = new URLSearchParams(location.search);
   const root = document.documentElement;
-  const embedded = q.has("embed") && window.parent !== window;
+  const embedded = new URLSearchParams(location.hash.slice(1)).has("embed") && window.parent !== window;
   const still = q.has("still");
   const W = Number(stage.dataset.width) || 1920, H = Number(stage.dataset.height) || 1080;
   const osReduce = matchMedia("(prefers-reduced-motion: reduce)");
