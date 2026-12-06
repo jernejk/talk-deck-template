@@ -7,7 +7,7 @@ export const QA_SCHEMA = "talk-deck-qa/v1";
 export const hash = value => createHash("sha256").update(typeof value === "string" || Buffer.isBuffer(value) ? value : JSON.stringify(value)).digest("hex");
 export const exists = path => access(path).then(() => true, () => false);
 const within = (root, path) => path === root || path.startsWith(root + sep);
-const TOOLS = ["qa.mjs", "lint.mjs", "qa-scope.mjs", "qa-receipt.mjs", "qa-features.mjs", "qa-lock.mjs", "accept.mjs", "lib.mjs", "build.mjs", "qr.swift"];
+const TOOLS = ["qa.mjs", "lint.mjs", "qa-scope.mjs", "qa-receipt.mjs", "qa-features.mjs", "qa-lock.mjs", "accept.mjs", "lib.mjs", "build.mjs", "numbers.mjs", "numbers-lib.mjs", "checks-lib.mjs", "words.mjs", "textsize.mjs", "contrast.mjs", "qr.swift"];
 
 export async function canonicalPath(path) {
   let existing = resolve(path);

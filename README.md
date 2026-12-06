@@ -189,11 +189,18 @@ npm run qa -- examples/starter --slides cover,3-5 --fast  # quick check of a few
 npm run qa -- --changed                       # only what your uncommitted changes touch
 npm run qa -- --since upstream/main           # only what your branch changes
 npm run perf -- examples/starter              # idle CPU and stray animations per slide
+npm run numbers -- examples/starter --check   # every figure comes from data/numbers.json, one batch per chart
+npm run words -- examples/starter             # visible words per slide and per step
+npm run contrast -- examples/starter --min 7  # WCAG contrast of every text run, AAA for a bright room
+npm run textsize -- examples/starter          # the smallest rendered text on each slide
+npm run qa -- --readability                   # words, text size and contrast as QA warnings
 ```
 
 QA renders every slide with all steps revealed at 1920×1080 and 1280×720 and screenshots it into a fresh `qa/runs/<run-id>/<deck>/<template>/<size>/`. It fails on overflow past the footer or edges, landscape slides that scroll, broken images or videos, failed requests and console errors. It also opens each deck from `file://`, drives the keyboard controls and, on macOS, decodes each QR code that has a link and checks it matches. Portrait sizes scroll by design, so they're only checked for errors and media. `--motion` waits for animations instead of using reduced motion. It warns when a title wraps past two lines; `--titles` also flags an `<em>` payoff that breaks across lines, for a polish pass.
 
 Each deck × template × size runs as a separate job, up to four at a time; `--jobs 1` runs them one after another. Task-owned QA processes share a four-slot budget with a bounded queue (180 seconds by default); use `--jobs 1` for parallel helpers. Perf reserves the budget exclusively. Every non-fast run also writes a contact sheet beneath its fresh run directory, all the screenshots of that run on one image. `--slides` takes slide ids or numbers (`cover,3-5`) and checks only those slides; normal runs keep full-deck `file://` and keyboard coverage. `--fast` explicitly defers those two gates in its pending record and can never satisfy final acceptance. `--fast` checks only the first size, defers offline/keyboard gates, and skips normal screenshots/contact sheets except QR captures. The JSON output lists failures under `problems` and non-fatal notes under `warnings`.
+
+`numbers`, `words`, `contrast` and `textsize` are described in `docs/numbers.md`. QA runs the numbers check for every deck that has a `data/numbers.json`; `--readability` adds the other three as warnings.
 
 `--changed` reads `git diff` against `HEAD`, plus untracked files, and checks the least that covers them. `--since <ref>` does the same against the point where your branch left `<ref>`. It prints what it picked, and why, before it runs. The build check always runs.
 

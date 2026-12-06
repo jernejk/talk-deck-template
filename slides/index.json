@@ -200,6 +200,11 @@
     "summary": "KPI cards that build up one at a time, with a note"
   },
   {
+    "name": "measured",
+    "layout": "list",
+    "summary": "Bars and figures read from the deck's number ledger, one batch per chart"
+  },
+  {
     "name": "numbers",
     "layout": "media",
     "summary": "Count-up stats next to a phone capture"

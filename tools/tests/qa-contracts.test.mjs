@@ -205,6 +205,20 @@ test("real QA receipts distinguish full/scoped/fast, stale and tampered evidence
   s = await status(root, "full"); assert.equal(s.json.currentFull, false); assert(s.json.full.reasons.some(r => r.includes("digest mismatch")));
 });
 
+test("readability runs in the template QA was asked for, and a setup failure is a warning, not a failed run", { timeout: 90000 }, async t => {
+  const root = await fixture(t);
+  const stub = (name, body) => writeFile(join(root, `tools/${name}.mjs`), `export async function ${name}(browser, index, options) { ${body} }\n`);
+  const said = name => `return { over: [{ where: "#intro", check: "${name}", message: "${name} theme=" + options.theme + " slides=" + options.slides }], errors: [] };`;
+  await stub("words", said("words"));
+  await stub("textsize", said("textsize"));
+  await stub("contrast", 'throw new Error("setup exploded");');
+  const r = await qa(root, "readability", ["--slides", "intro", "--fast", "--readability", "--theme", "community"], { code: 0 });
+  assert(r.json.warnings.some(w => w.check === "words" && w.message === "words theme=community slides=intro"), "the requested theme and slides reach the check");
+  assert(r.json.warnings.some(w => w.check === "textsize" && w.message.startsWith("textsize theme=community")));
+  assert(r.json.warnings.some(w => w.check === "contrast" && w.message.includes("could not run") && w.message.includes("setup exploded")), "a setup error is one more warning");
+  assert(!r.json.problems.some(p => /contrast|setup exploded/.test(JSON.stringify(p))), "and not a problem");
+});
+
 test("missing lint is visible; missing WebKit is a full problem and a scoped warning", { timeout: 90000 }, async t => {
   const root = await fixture(t, { missingWebkit: true });
   let r = await qa(root, "full-missing-webkit", [], { code: 1 });

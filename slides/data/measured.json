@@ -1,0 +1,10 @@
+{
+  "measured": {
+    "batch": "sample-1",
+    "source": "Synthetic sample data, not a measurement",
+    "runs": 50,
+    "baseline": { "ms": 840 },
+    "indexed": { "ms": 210 },
+    "cached": { "ms": 35 }
+  }
+}

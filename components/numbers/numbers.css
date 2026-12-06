@@ -1,0 +1,29 @@
+/* Numbers ledger: [data-n] elements show a value from data/numbers.json. */
+[data-n-format]{font-variant-numeric:tabular-nums}
+/* An unmeasured value reads TBD, hatched and outlined so nobody mistakes it for a result. */
+[data-n].is-tbd{
+  color:var(--numbers-tbd,var(--muted,currentColor));
+  padding:0 .3em;border-radius:.25em;
+  outline:.07em dashed var(--numbers-tbd-line,var(--accent,currentColor));outline-offset:.06em;
+  background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--numbers-tbd-line,var(--accent,currentColor)) 18%,transparent) 0 .16em,transparent .16em .34em);
+}
+[data-n].is-missing{opacity:.5}
+
+/* A group of values read from one batch, with bars whose width comes from data-n-width. */
+.numbers{--rise:1;display:grid;gap:2.2vh;margin-top:4vh;max-width:var(--w,78vw)}
+.numbers-row{display:grid;grid-template-columns:minmax(10ch,16vw) minmax(0,1fr) minmax(8ch,12vw);align-items:center;gap:1.6vw;font:600 clamp(1.1rem,1.7vw,1.9rem)/1.2 var(--sans);color:var(--ink)}
+.numbers-row b{font:var(--title-weight) clamp(1.6rem,2.6vw,3rem)/1 var(--display);letter-spacing:-.03em;color:var(--c,var(--accent));text-align:right}
+.numbers-track{display:block;height:clamp(1rem,2.4vh,1.8rem);border-radius:999px;background:var(--panel-2,var(--panel));border:1px solid var(--rule)}
+.numbers-bar{display:block;height:100%;width:calc(var(--n-w,0)*100%);min-width:0;border-radius:inherit;background:var(--c,var(--accent));transition:width .6s var(--ease,ease)}
+.numbers-bar.is-over{border-top-right-radius:0;border-bottom-right-radius:0;box-shadow:.4rem 0 0 -.1rem var(--bg)}
+.numbers-bar.is-tbd{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--accent) 40%,transparent) 0 .5rem,transparent .5rem 1rem);width:100%;opacity:.5}
+.numbers-note{margin:2.4vh 0 0;font:400 clamp(.9rem,1.2vw,1.3rem)/1.4 var(--sans);color:var(--muted);max-width:60ch}
+
+@media (prefers-reduced-motion:reduce){
+  .numbers-bar{transition:none}
+}
+@media screen and (max-aspect-ratio:1/1){
+  .numbers{max-width:none}
+  .numbers-row{grid-template-columns:1fr auto;gap:.6vh 3vw}
+  .numbers-track{grid-column:1 / -1;grid-row:2}
+}

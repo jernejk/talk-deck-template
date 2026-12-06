@@ -2,6 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { copyAssets, deckIndex, fail, patterns, slideSections, uniqueId, withId } from "./lib.mjs";
+import { initLedger, patternSample, usesNumbers } from "./numbers-lib.mjs";
 
 const USAGE = `Usage: npm run add -- <deck> <slide> [--before <id> | --after <id>]
        npm run add -- --list
@@ -50,6 +51,9 @@ else {
 html = `${html.slice(0, at).replace(/\s*$/, "\n\n")}${slide}\n\n${html.slice(at).replace(/^\s*/, "")}`;
 await writeFile(index, html);
 const copied = await copyAssets(slide, dirname(index));
+// A pattern that binds numbers brings its sample data into the deck's ledger and makes sure the deck loads it.
+const ledger = usesNumbers(slide) ? await initLedger(index, await patternSample(name)) : null;
 
 console.log(`Added "${name}" as #${id} to ${index}${copied.length ? `, with ${copied.join(", ")}` : ""}.`);
+if (ledger) console.log(`Its numbers are in ${ledger.file}${ledger.scriptAdded ? " and index.html now loads data/numbers.js" : ""}. Replace the sample values with your measurements, then run npm run numbers.`);
 console.log(`Edit its text and notes, then run QA. Its section is "${slide.match(/data-section="([^"]+)"/)?.[1] ?? "none"}".`);

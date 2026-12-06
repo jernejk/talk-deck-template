@@ -40,6 +40,7 @@ List every claim the deck makes and where it came from. The audience can't tell 
 |---|---|
 | The bad compaction, replayed | “What happens when a projection is wrong?” |
 | Honest limits | “Does it really work?” or any question about transactions, deletes or compaction |
+| What a replay costs | “Doesn’t replaying the whole log get slow?” The figures are made-up samples from `data/numbers.json`, and the compaction row is still TBD, so measure both before you quote any of them |
 
 ## Controls
 

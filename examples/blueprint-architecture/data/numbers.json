@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "batches": {
+    "sample-1": "Made-up sample figures for the example deck: one replay of 10,000 events, median of 20 runs"
+  },
+  "replay": {
+    "batch": "sample-1",
+    "source": "Made-up sample, not a measurement",
+    "events": 10000,
+    "full": {
+      "ms": 420
+    },
+    "snapshot": {
+      "ms": 35
+    },
+    "compacted": {
+      "ms": null,
+      "placeholder": true,
+      "note": "Run the nightly compaction, then replay"
+    }
+  }
+}

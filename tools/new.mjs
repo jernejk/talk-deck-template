@@ -2,6 +2,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { execFileSync } from "node:child_process";
+import { initLedger, patternSample, usesNumbers } from "./numbers-lib.mjs";
 import { REPO, copyAssets, coverTitleHtml, deckHtml, esc, exists, fail, inside, libPrefix, patterns, plainTitle, retime, routeTable, slideSections, templates, uniqueId, vendorLib, withId, writeTooling } from "./lib.mjs";
 
 const USAGE = `Usage: npm run new -- <dir> --title "Big words.|Real demos.|*Honest fallbacks.*" [options]
@@ -80,6 +81,12 @@ const html = deckHtml({
 await mkdir(deckDir, { recursive: true });
 await writeFile(join(deckDir, "index.html"), html);
 await copyAssets(html, deckDir);
+// Patterns that bind numbers bring their sample data, so the deck opens with values and npm run numbers has a ledger.
+if (usesNumbers(html)) {
+  const sample = {};
+  for (const n of names) Object.assign(sample, await patternSample(n));
+  await initLedger(join(deckDir, "index.html"), sample);
+}
 if (url) await writeFile(join(deckDir, "CNAME"), url.host + "\n");
 
 const route = routeTable(slides);

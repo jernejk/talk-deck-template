@@ -2,6 +2,7 @@ import { readdir, readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { LAYOUTS, REPO, USED_BY, assetRefs, copyAssets, deckHtml, esc, exists, patterns, readDeck, templates } from "./lib.mjs";
+import { mirrorText, patternSample, usesNumbers } from "./numbers-lib.mjs";
 
 const { values: opt } = parseArgs({ options: { check: { type: "boolean", default: false } } });
 
@@ -22,7 +23,18 @@ async function componentBundles() {
   return { names, css, js };
 }
 
-function catalogHtml(list) {
+// Patterns that bind numbers (data-n) ship sample data in slides/data/<name>.json; the catalog merges them into one ledger.
+async function catalogNumbers(list) {
+  const data = { schema: 1 };
+  for (const p of list.filter(p => usesNumbers(p.html))) {
+    const sample = await patternSample(p.name);
+    if (!sample) throw new Error(`slides/${p.name}.html binds numbers with data-n, so it needs sample data in slides/data/${p.name}.json.`);
+    Object.assign(data, sample);
+  }
+  return Object.keys(data).length > 1 ? data : null;
+}
+
+function catalogHtml(list, numbers) {
   const slides = list.map(p => p.html.replace(/<aside class="notes">/, `<aside class="notes">\n    <p class="src">Pattern <code>${p.name}</code>: ${esc(p.summary)}. Add it with <code>npm run add -- &lt;deck&gt; ${p.name}</code>.</p>`));
   return deckHtml({
     title: "Slide catalog",
@@ -30,7 +42,8 @@ function catalogHtml(list) {
     brand: "Slide catalog · ?theme=<name> switches the template",
     template: "community",
     lib: "../../",
-    slides
+    slides,
+    numbers: !!numbers
   });
 }
 
@@ -110,9 +123,11 @@ async function agentIndex(list, names) {
 
 const list = await patterns();
 const { names, css, js } = await componentBundles();
-const catalog = catalogHtml(list);
+const catalogData = await catalogNumbers(list);
+const catalog = catalogHtml(list, catalogData);
 const gallery = await galleryHtml();
 const outputs = [["components/components.css", css], ["components/components.js", js], ["examples/catalog/index.html", catalog], ["examples/index.html", gallery], ["docs/agent-index.md", await agentIndex(list, names)]];
+if (catalogData) outputs.push(["examples/catalog/data/numbers.json", JSON.stringify(catalogData, null, 2) + "\n"], ["examples/catalog/data/numbers.js", mirrorText(catalogData)]);
 
 const problems = [];
 const corpus = list.map(p => p.html).join("\n");
