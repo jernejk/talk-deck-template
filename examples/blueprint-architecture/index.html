@@ -257,8 +257,33 @@
   <aside class="notes"><p>For “does it really work?”. Say the limit plainly before anyone has to ask twice.</p></aside>
 </section>
 
+<section class="slide" id="x-replay-cost" data-hidden data-section="Extras" data-layout="list" data-title="Extra: What a replay costs">
+  <div class="eyebrow">Presenter extra · replay cost</div>
+  <h2 class="title title--wide">Replay is cheap. <em>Until it isn’t.</em></h2>
+  <div class="numbers" data-n-group="replay-cost">
+    <div class="numbers-row">
+      <span>Full replay</span>
+      <span class="numbers-track"><i class="numbers-bar" data-n-width="replay.full.ms" data-n-max="1000"></i></span>
+      <b data-n="replay.full.ms" data-n-format="ms"></b>
+    </div>
+    <div class="numbers-row" style="--c:var(--a2)">
+      <span>From a snapshot</span>
+      <span class="numbers-track"><i class="numbers-bar" data-n-width="replay.snapshot.ms" data-n-max="1000"></i></span>
+      <b data-n="replay.snapshot.ms" data-n-format="ms"></b>
+    </div>
+    <div class="numbers-row" style="--c:var(--a3)">
+      <span>After compaction</span>
+      <span class="numbers-track"><i class="numbers-bar" data-n-width="replay.compacted.ms" data-n-max="1000"></i></span>
+      <b data-n="replay.compacted.ms" data-n-format="ms"></b>
+    </div>
+    <p class="numbers-note">Median replay of <span data-n="replay.events" data-n-format="int"></span> events, made-up sample figures from one batch. The compaction run isn’t measured yet, so it reads TBD and stays an extra until it is.</p>
+  </div>
+  <aside class="notes"><p>For “how slow is a cold replay?”. Every figure comes from <code>data/numbers.json</code>. The compaction row is still TBD, which is why this slide is an extra: <code>npm run numbers</code> refuses an unmeasured value on a main slide.</p></aside>
+</section>
+
 </main>
 
+<script src="data/numbers.js"></script>
 <script src="../../core/deck.js"></script>
 <script src="../../components/components.js"></script>
 </body>
