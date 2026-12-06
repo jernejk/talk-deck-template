@@ -26,6 +26,8 @@ const pages = {
   "/mismatch.html": deckPage(slide("intro", "") + slide("wrong", scene(2)) + slide("close", "")),
   "/idle.html": deckPage(slide("intro", "") + slide("still", scene(3)) + slide("close", ""), ',"idle":1'),
   "/plain.html": deckPage(slide("intro", "") + slide("still", scene(3)) + slide("close", "")),
+  // A caption step before the scene and one after it; the scene gives up after 1 s.
+  "/around.html": deckPage(slide("intro", "") + slide("still", `<p class="sub" id="cap-b" data-step>Before</p>${scene(3).replace('data-steps="3"', 'data-steps="3" data-timeout="1000"')}<p class="sub" id="cap-a" data-step>After</p>`) + slide("close", "")),
   "/print.html": deckPage(slide("intro", "") + slide("still", scene(3).replace("</figure>", `<img class="scene-poster" src="/examples/catalog/assets/scenes/round-trips.png" alt="The last step"></figure>`)) + slide("close", ""))
 };
 // Records every step message a scene frame receives, in window.__sceneSteps of that frame.
@@ -212,6 +214,72 @@ test("a scene that never loads fails visibly in time, Space moves on, and Retry 
   await page.keyboard.press(" ");
   assert.equal(await page.evaluate(() => Deck.current().id), "still");
   await frame.waitForFunction(() => Scene.step === 1);
+});
+
+// around.html: where the deck is, which captions are shown, how many of the scene's markers, and the scene's state.
+const around = page => page.evaluate(() => {
+  const slide = document.getElementById("still"), fig = slide.querySelector(".scene"), on = id => document.getElementById(id).classList.contains("is-shown");
+  return { at: Deck.current().id, before: on("cap-b"), scene: fig.querySelectorAll(".scene-step.is-shown").length, after: on("cap-a"), state: fig.dataset.state ?? null };
+});
+// The scene page's first request waits `ms`, then fails (404) or arrives (a slow page); later ones go straight through,
+// or with later: "404", fail at once.
+async function firstSceneRequest(context, ms, outcome, later = "continue") {
+  let n = 0;
+  await context.route(url => url.pathname.endsWith("/round-trips.html"), async route => {
+    if (++n > 1) return later === "404" ? route.fulfill({ status: 404, contentType: "text/html", body: "<h1>Not found</h1>" }) : route.continue();
+    await new Promise(ok => setTimeout(ok, ms));
+    await (outcome === "404" ? route.fulfill({ status: 404, contentType: "text/html", body: "<h1>Not found</h1>" }) : route.continue()).catch(() => {});
+  });
+}
+// Opens around.html on the scene slide, shows the caption before it, presses into the scene's first step while it
+// loads, and waits for it to fail.
+async function failOnFirstStep(page) {
+  await page.goto(`${base}around.html#still`, { waitUntil: "commit" });
+  await page.waitForFunction(() => window.Deck?.current()?.id === "still");
+  await page.keyboard.press(" ");
+  await page.keyboard.press(" ");
+  assert.deepEqual(await around(page), { at: "still", before: true, scene: 1, after: false, state: "loading" });
+  await page.waitForFunction(() => document.querySelector("#still .scene").dataset.state === "failed", null, { timeout: 4000 });
+}
+
+test("a failed scene's unseen steps stay off the slide both ways: back and forward, and re-entered from either side", async t => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "no-preference" });
+  t.after(() => context.close());
+  await firstSceneRequest(context, 3000, "404");
+  const page = await context.newPage();
+  await failOnFirstStep(page);
+  const key = async k => { await page.keyboard.press(k); return around(page); };
+  // Back over the scene's one shown step, then forward: the caption after it, not the invisible step again.
+  assert.deepEqual(await key("ArrowLeft"), { at: "still", before: true, scene: 0, after: false, state: "failed" });
+  assert.deepEqual(await key("ArrowRight"), { at: "still", before: true, scene: 0, after: true, state: "failed" });
+  assert.equal((await key("ArrowRight")).at, "close");
+  // From after: every step back is one you can see, then the slide before.
+  assert.deepEqual(await key("ArrowLeft"), { at: "still", before: true, scene: 0, after: true, state: "failed" });
+  assert.deepEqual(await key("ArrowLeft"), { at: "still", before: true, scene: 0, after: false, state: "failed" });
+  assert.deepEqual(await key("ArrowLeft"), { at: "still", before: false, scene: 0, after: false, state: "failed" });
+  assert.equal((await key("ArrowLeft")).at, "intro");
+  // From before: two presses, both visible, then on to the next slide.
+  assert.equal((await key("ArrowRight")).at, "still");
+  assert.deepEqual(await key("ArrowRight"), { at: "still", before: true, scene: 0, after: false, state: "failed" });
+  assert.deepEqual(await key("ArrowRight"), { at: "still", before: true, scene: 0, after: true, state: "failed" });
+  assert.equal((await key("ArrowRight")).at, "close");
+});
+
+test("a failed scene's steps stay off while a Retry loads, and after a Retry that fails too", async t => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "no-preference" });
+  t.after(() => context.close());
+  await firstSceneRequest(context, 3000, "404", "404");
+  const page = await context.newPage();
+  await failOnFirstStep(page);
+  await page.click("#still .scene-retry");
+  // While the Retry loads, Space reveals the caption after the scene, not a step nobody can see.
+  await page.keyboard.press(" ");
+  assert.deepEqual(await around(page), { at: "still", before: true, scene: 1, after: true, state: "loading" });
+  await page.waitForFunction(() => document.querySelector("#still .scene").dataset.state === "failed", null, { timeout: 4000 });
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowRight");
+  assert.deepEqual(await around(page), { at: "still", before: true, scene: 0, after: true, state: "failed" });
 });
 
 test("a scene that redirects to another origin is refused: no handshake, no messages, a visible fallback", async t => {

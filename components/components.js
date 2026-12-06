@@ -1163,7 +1163,8 @@ Deck.use({
 
    A frame that doesn't say it is ready in time (a missing file, a redirect, a page without scene-frame.js) fails: the
    figure shows a fallback with a Retry button, logs an error, and its steps not yet shown leave the slide, so Space
-   moves on instead of stepping through a scene nobody can see. */
+   moves on instead of stepping through a scene nobody can see, in either direction. They come back only once the frame
+   says it is ready (late, or after a Retry). */
 const TOKENS = ["--bg", "--panel", "--panel-2", "--ink", "--muted", "--rule", "--accent", "--on-accent", "--a0", "--a1", "--a2", "--a3", "--a4", "--a5", "--a6", "--ok", "--signal", "--sans", "--mono", "--display", "--radius", "--ease", "--title-weight"];
 // How long a frame has to say it is ready: in all (data-timeout on the figure, ms), and once its page has loaded.
 const TIMEOUT = 10000, GRACE = 1500;
@@ -1220,20 +1221,28 @@ function load(fig) {
   frame.src = url;
 }
 
-function fail(fig, why) {
-  const s = info(fig);
-  if (s.ready || s.failed) return;
-  clearTimeout(s.timer); clearTimeout(s.grace);
-  s.failed = true;
-  s.pending = false;
-  fig.dataset.state = "failed";
-  console.error(`Scene ${frameOf(fig)?.dataset.src} did not load: ${why}.`);
-  // Steps not yet shown leave the slide, so Space moves on. Shown ones stay, so the deck's count of shown steps holds.
+/* Steps not shown leave the slide, so Space moves on. Shown ones stay, so the deck's count of shown steps holds; each
+   leaves as soon as it is no longer shown (a step back, or the slide entered from before). The deck's shown steps are
+   always the first ones, so taking away a step not shown never changes which those are. */
+function dropUnseen(fig) {
   markers(fig).forEach(m => {
     if (m.classList.contains("is-shown") || !m.hasAttribute("data-step")) return;
     m.dataset.stepOff = m.dataset.step;
     m.removeAttribute("data-step");
   });
+}
+
+function fail(fig, why) {
+  const s = info(fig);
+  if (s.ready || s.failed) return;
+  clearTimeout(s.timer); clearTimeout(s.grace);
+  s.failed = true;
+  // Off until the frame says it is ready: after a late handshake, or a Retry that works.
+  s.stepsOff = true;
+  s.pending = false;
+  fig.dataset.state = "failed";
+  console.error(`Scene ${frameOf(fig)?.dataset.src} did not load: ${why}.`);
+  dropUnseen(fig);
   if (fig.querySelector(".scene-fail")) return;
   const box = document.createElement("div");
   box.className = "scene-fail";
@@ -1245,7 +1254,6 @@ function fail(fig, why) {
 
 // The steps a failure took off the slide come back; on the open slide the first `shown` steps stay the visible ones.
 function restore(fig) {
-  fig.querySelector(".scene-fail")?.remove();
   const back = markers(fig).filter(m => m.dataset.stepOff !== undefined);
   back.forEach(m => { m.dataset.step = m.dataset.stepOff; delete m.dataset.stepOff; });
   const slide = fig.closest(".slide");
@@ -1258,15 +1266,16 @@ function restore(fig) {
   }));
 }
 
-// A fresh frame element, so the browser loads the page again even when only the fragment would match.
+// A fresh frame element, so the browser loads the page again even when only the fragment would match. The steps stay
+// off the slide until the new frame says it is ready.
 function retry(fig) {
   const s = info(fig), old = frameOf(fig);
   clearTimeout(s.timer); clearTimeout(s.grace);
-  restore(fig);
+  fig.querySelector(".scene-fail")?.remove();
   const fresh = old.cloneNode(false);
   fresh.removeAttribute("src");
   old.replaceWith(fresh);
-  state.set(fig, {});
+  state.set(fig, { stepsOff: s.stepsOff });
   load(fig);
 }
 
@@ -1288,10 +1297,11 @@ function onMessage(e) {
   if (d.deckScene === "at") { fig.dataset.sceneAt = d.step; return; }
   if (d.deckScene !== "ready") return;
   clearTimeout(s.timer); clearTimeout(s.grace);
-  // A frame that was slow rather than missing: take it back.
-  if (s.failed) restore(fig);
+  // A frame that was slow rather than missing, or a Retry that worked: take it back.
+  fig.querySelector(".scene-fail")?.remove();
+  if (s.stepsOff) restore(fig);
   s.ready = true;
-  s.failed = false;
+  s.failed = s.stepsOff = false;
   fig.dataset.state = "ready";
   const want = markers(fig).length;
   if (d.steps !== want) console.error(`Scene ${frame.dataset.src} has ${d.steps} steps, but its figure gives it ${want}: set data-steps="${d.steps}" on the figure.`);
@@ -1335,6 +1345,8 @@ Deck.use({
   enter(slide) {
     figures(slide).forEach(fig => {
       info(fig).pending = false;
+      // Entered from before, a failed scene's steps are all unshown again: they leave.
+      if (info(fig).stepsOff) dropUnseen(fig);
       load(fig);
       theme(fig);
       post(fig, { type: "motion", reduced: reduced() });
@@ -1354,7 +1366,12 @@ Deck.use({
     });
   },
   unstep(els, slide) {
-    figures(slide).filter(fig => touches(fig, els)).forEach(fig => { info(fig).pending = false; sync(fig, true); });
+    figures(slide).filter(fig => touches(fig, els)).forEach(fig => {
+      info(fig).pending = false;
+      // A step back on a failed scene: the step just hidden leaves, so the next Space doesn't land on it again.
+      if (info(fig).stepsOff) dropUnseen(fig);
+      sync(fig, true);
+    });
   },
   // Rest and wake reach every loaded frame, not only the open slide's, so a preloaded neighbour never keeps resting.
   rest() { figures(document).forEach(fig => post(fig, { type: "rest", on: true })); },
