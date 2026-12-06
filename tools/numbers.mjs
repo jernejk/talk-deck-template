@@ -34,7 +34,9 @@ export async function checkDeck(index, { check = false, allowTbd = false } = {})
   const old = await exists(jsFile) ? await readFile(jsFile, "utf8") : null;
   let mirrorState = "mirror up to date";
   if (old !== mirror) {
+    // Validate first: a ledger with problems never reaches the mirror the deck ships, and --check writes nothing.
     if (check) { errors.push(`data/numbers.js is ${old === null ? "missing" : "stale"}; run npm run numbers`); mirrorState = "mirror stale"; }
+    else if (errors.length) mirrorState = `mirror ${old === null ? "not written" : "left as it was"} until the errors are fixed`;
     else { await writeFile(jsFile, mirror); mirrorState = "mirror written"; }
   }
   const tbd = stats.tbdAll ? ` · ${stats.tbdAll} TBD (${stats.tbdMain} binding${stats.tbdMain === 1 ? "" : "s"} on main slides)` : "";
@@ -43,13 +45,14 @@ export async function checkDeck(index, { check = false, allowTbd = false } = {})
 
 if (process.argv[1] && await realpath(process.argv[1]) === await realpath(fileURLToPath(import.meta.url))) {
   const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { check: { type: "boolean", default: false }, "allow-tbd": { type: "boolean", default: false }, init: { type: "boolean", default: false }, json: { type: "boolean", default: false } } });
+  if (o.check && o.init) { console.error("--check writes nothing and --init writes files, so they can't be combined. Run --init first, then --check."); process.exit(2); }
   const decks = await decksFor(positionals, { numbers: true });
   const report = [];
   let failed = false;
   for (const deck of decks) {
     if (o.init) {
-      const { scriptAdded } = await initLedger(deck.index);
-      console.log(`${deck.name}: data/numbers.json ready, mirror written${scriptAdded ? ", data/numbers.js now loads in index.html" : ""}.`);
+      const { scriptAdded, mirrorWritten } = await initLedger(deck.index);
+      console.log(`${deck.name}: data/numbers.json ready, ${mirrorWritten ? "mirror written" : "mirror not written, fix the errors below first"}${scriptAdded ? ", data/numbers.js now loads in index.html" : ""}.`);
     }
     const r = await checkDeck(deck.index, { check: o.check, allowTbd: o["allow-tbd"] });
     report.push({ deck: deck.name, ...r });

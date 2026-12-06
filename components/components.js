@@ -658,7 +658,12 @@ const isMeasurement = v => isObject(v) && Object.hasOwn(v, "value");
 // Looks a dotted path up. Arrays take their index as a step ("curve.before.2").
 // source and batch come from the nearest object that sets them, the value's own first.
 // A value is unmeasured when it, or anything above it, says "placeholder": true, or when it is null.
+// The one place a path is cleaned up: surrounding spaces from the attribute are dropped, so " a.b " is a.b in the
+// browser, the scanner and the validator alike.
+const normPath = path => String(path ?? "").trim();
+
 function resolve(data, path) {
+  path = normPath(path);
   let node = data, tbd = !!(isObject(data) && data.placeholder === true), batch, source;
   const note = n => {
     if (!isObject(n)) return;
@@ -667,7 +672,7 @@ function resolve(data, path) {
     if (n.placeholder === true) tbd = true;
   };
   note(data);
-  for (const key of String(path ?? "").split(".").filter(Boolean)) {
+  for (const key of path.split(".").filter(Boolean)) {
     if (isMeasurement(node) || node === null || typeof node !== "object" || !Object.hasOwn(node, key)) return { found: false, path };
     if (isObject(node) && META.includes(key) && key !== "value") return { found: false, path };
     node = node[key];
@@ -679,8 +684,18 @@ function resolve(data, path) {
   return { found: true, group: false, path, node, value, tbd: tbd || value === null, batch, source, sameAs: leaf ? node.sameAs : undefined };
 }
 
+// data-n-digits is a whole number of decimals from 0 to MAX_DIGITS. parseDigits gives that number, undefined when the
+// attribute is absent and NaN when it is anything else (the validator rejects it; the browser ignores it).
+const MAX_DIGITS = 6;
+const parseDigits = raw => {
+  if (raw === undefined || raw === null) return undefined;
+  const text = String(raw).trim();
+  return /^\d{1,2}$/.test(text) && +text <= MAX_DIGITS ? +text : NaN;
+};
+
 const GROUPS = /\B(?=(\d{3})+(?!\d))/g;
 const sep = (n, digits = 0) => {
+  digits = Number.isInteger(digits) ? Math.min(Math.max(digits, 0), MAX_DIGITS) : 0;
   const [whole, frac] = Math.abs(n).toFixed(digits).split(".");
   return (n < 0 && +Math.abs(n).toFixed(digits) !== 0 ? "−" : "") + whole.replace(GROUPS, ",") + (frac ? "." + frac : "");
 };
@@ -721,41 +736,50 @@ function format(name, value, options) {
 }
 
 const optionsOf = (el, data) => {
-  const digits = el.dataset.nDigits === undefined ? undefined : Number(el.dataset.nDigits);
+  const parsed = parseDigits(el.dataset.nDigits);
+  if (Number.isNaN(parsed)) console.warn(`data-n-digits="${el.dataset.nDigits}" must be a whole number from 0 to ${MAX_DIGITS}; using the format's default`);
   const per = el.dataset.nPer ? resolve(data, el.dataset.nPer) : null;
-  return { digits, per: per?.found && !per.group ? per.value : undefined, perTbd: !!per?.tbd };
+  return { digits: Number.isNaN(parsed) ? undefined : parsed, per: per?.found && !per.group ? per.value : undefined, perTbd: !!per?.tbd };
 };
 
 // A binding's path starts with a letter. The engine's own counters (data-n="46" on .wave, line numbers in .diff) are plain numbers and are left alone.
 const isPath = v => /^[A-Za-z_]/.test(String(v ?? "").trim());
 
+// One binding at a time: a binding that throws is reported and left as a dash, and the others still fill.
+const each = (els, bind) => {
+  for (const el of els) {
+    try { bind(el); }
+    catch (e) { console.warn(`${el.getAttribute("data-n") ?? el.getAttribute("data-n-width") ?? el.getAttribute("data-n-hide-tbd")}: ${e.message}`); }
+  }
+};
+
 function fill(root) {
   const within = sel => [...(root.matches?.(sel) ? [root] : []), ...root.querySelectorAll(sel)];
-  for (const el of within("[data-n]").filter(el => isPath(el.dataset.n))) {
+  each(within("[data-n]").filter(el => isPath(el.dataset.n)), el => {
     const r = resolve(NUMBERS, el.dataset.n);
     const o = optionsOf(el, NUMBERS);
     const tbd = r.found && !r.group && (r.tbd || o.perTbd);
     el.classList.toggle("is-tbd", tbd);
     el.classList.toggle("is-missing", !r.found || r.group);
-    if (!r.found || r.group) { el.textContent = dash; console.warn(`data-n="${el.dataset.n}" resolves to nothing in data/numbers.json`); continue; }
+    if (!r.found || r.group) { el.textContent = dash; console.warn(`data-n="${el.dataset.n}" resolves to nothing in data/numbers.json`); return; }
     el.textContent = tbd ? (el.dataset.nTbd ?? "TBD") : format(el.dataset.nFormat, r.value, o);
-  }
+  });
   // data-n-width="path" data-n-max="1000": --n-w is value / max, capped at 1, for a bar's width. is-over marks a capped bar.
-  for (const el of within("[data-n-width]")) {
+  each(within("[data-n-width]"), el => {
     const r = resolve(NUMBERS, el.dataset.nWidth), max = Number(el.dataset.nMax) || 1;
     const ok = r.found && !r.group && !r.tbd && isNum(r.value) && r.value > 0;
     el.classList.toggle("is-tbd", r.found && !!r.tbd);
     el.classList.toggle("is-over", ok && r.value / max > 1);
     el.style.setProperty("--n-w", ok ? Math.min(r.value / max, 1).toFixed(4) : "0");
-  }
+  });
   // data-n-hide-tbd="path": hidden until that value is measured.
-  for (const el of within("[data-n-hide-tbd]")) {
+  each(within("[data-n-hide-tbd]"), el => {
     const r = resolve(NUMBERS, el.dataset.nHideTbd);
     el.hidden = !r.found || !!r.tbd;
-  }
+  });
 }
 
-window.DeckNumbers = { data: NUMBERS, resolve, format, formats: Object.keys(FORMATS), numericFormats: NUMERIC, fill, isPath, META, GROUP_META, isMeasurement };
+window.DeckNumbers = { data: NUMBERS, resolve, normPath, parseDigits, MAX_DIGITS, format, formats: Object.keys(FORMATS), numericFormats: NUMERIC, fill, isPath, META, GROUP_META, isMeasurement };
 
 Deck.use({
   name: "numbers",

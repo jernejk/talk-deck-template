@@ -38,7 +38,7 @@ A talk that quotes measurements is only as good as its numbers. This page covers
 - **`placeholder: true`** on a value, a group or the root marks everything under it unmeasured, as does `null`.
 - **`sameAs: "path"`** says this value repeats another; the check fails if they differ.
 - Paths are dotted (`request.baseline.ms`); an array item is a number (`curve.before.2`). Keys can't contain dots or spaces. `value`, `source`, `batch`, `placeholder`, `note` and `sameAs` are reserved for the fields above.
-- Public data only: the check fails on commit ids, local paths and emails in any key or value.
+- Public data only: the check fails on emails, local paths (`/Users/…`, `/Volumes/…`, `C:\…`, `C:/…`, `~/…`, `file://`) and commit ids that are certain (40 hex digits, `commit 9aaa155`, a `/commit/<id>` link, or a bare short id). Public URLs, such as a release page, are left alone. A token that only looks like an id (`release-a1b2c3d4`, `2026dec`) is a notice for you to read, not an error.
 
 ## Binding a slide
 
@@ -58,18 +58,21 @@ A talk that quotes measurements is only as good as its numbers. This page covers
 |---|---|
 | `data-n="path"` | Shows the value. A path starts with a letter; the engine's own `data-n="46"` counters are left alone |
 | `data-n-format` | `raw` (the default: text as written), `int` (1,234,567), `decimal` (`data-n-digits`, default 1), `ms` (840 ms; 1,200 ms), `s` (milliseconds shown as seconds, 9.1 s), `duration` (ms below a second, seconds above), `percent` (the value is a fraction: 0.125 is 13%, `data-n-digits="1"` gives 12.5%), `ratio` (×4.2, with `data-n-per` as the divisor) |
+| `data-n-digits="2"` | Decimals for `decimal`, `percent`, `s` and `ratio`: a whole number from 0 to 6. Anything else fails the check, and the browser ignores it and uses the format's default |
 | `data-n-per="path"` | The divisor for `ratio` |
 | `data-n-tbd="?"` | Replaces the word TBD for an unmeasured value |
 | `data-n-width="path"` + `data-n-max="1000"` | Sets `--n-w` (value ÷ max, capped at 1) for a bar; `.is-over` marks a capped bar |
 | `data-n-hide-tbd="path"` | The element stays hidden until the value is measured |
 | `data-n-group="name"` | On a slide or a chart: every value inside must come from one `batch` |
 
+Spaces around a path or a precision are ignored (`data-n=" a.b "` is `a.b`), and one bad binding is reported in the console without stopping the others on the slide.
+
 Timings are stored in milliseconds, whatever they are shown in. The formats are the only place a number is rounded, so the data file keeps full precision.
 
 ## npm run numbers
 
 ```sh
-npm run numbers -- examples/my-talk            # validate, write data/numbers.js
+npm run numbers -- examples/my-talk            # validate, then write data/numbers.js (only when there are no errors)
 npm run numbers -- examples/my-talk --check    # validate only; fails on a stale mirror (QA runs this)
 npm run numbers -- site --init                 # start a ledger and load it in index.html
 npm run numbers -- site --allow-tbd            # while drafting: TBD on a main slide is a notice, not an error
@@ -82,7 +85,10 @@ It fails on:
 3. an unmeasured value on a main (non-hidden) slide. Presenter extras may keep TBD;
 4. values in one `data-n-group` that come from different batches, or a batch mixed with an unlabelled value;
 5. a `sameAs` that disagrees, a batch that isn't declared in `batches`, bad field names, commit ids, local paths or emails;
-6. with `--check`, a `data/numbers.js` that doesn't match the JSON.
+6. a page that doesn't load `data/numbers.js` with a real script tag (not one in a comment or a `<template>`, either quote style, `./` allowed), or loads it after the components script;
+7. with `--check`, a `data/numbers.js` that doesn't match the JSON.
+
+`--check` writes nothing, and can't be combined with `--init`.
 
 It also notes values no slide shows. `npm run qa` runs the check for every deck that has a ledger. `npm run add` and `npm run new` bring a pattern's sample data into the ledger and load the mirror, so adding the `measured` slide works at once; replace its sample values with your own.
 
