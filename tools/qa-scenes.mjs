@@ -5,8 +5,8 @@
 // 2. file://, offline, motion: the same with motion, then for each scene: leave while its first step moves (the frame
 //    must settle on its held step and stop), re-enter from before (step 0) and from after (its last step, instantly),
 //    and Reduce motion from Options.
-// 3. over http with each scene page held back: a Space that reaches the scene before its frame is ready is queued, not
-//    lost, and plays with motion once the frame is ready.
+// 3. over http, on every scene slide, with each scene page held back for half its own timeout (at most 1.5 s): a Space
+//    that reaches the scene before its frame is ready is queued, not lost, and plays with motion once the frame is ready.
 import { pathToFileURL } from "node:url";
 
 const SETTLE_MS = 20000;
@@ -166,15 +166,26 @@ async function offlineRun(browser, deck, ids, motion, found, settleMs) {
   found.checks.push({ check: `scene-playback-${motion ? "motion" : "reduced"}`, state: errors.length ? "failed" : "passed", slides: ids });
 }
 
-// The data-src of each scene frame in a slide's HTML, in order.
-function frameSources(html, id) {
+// The scene figures in a slide's HTML, in order: each frame's data-src and how long the figure gives it to say it is
+// ready (data-timeout, as components/scene/scene.js reads it: 10 s by default, never under 1 s).
+const TIMEOUT = 10000;
+function sceneFigures(html, id) {
   const section = html.match(new RegExp(`<section[^>]*\\sid="${id}"[\\s\\S]*?</section>`))?.[0] || "";
-  return [...section.matchAll(/<iframe\b[^>]*>/g)].map(m => m[0]).filter(tag => /class="[^"]*\bscene-frame\b/.test(tag)).map(tag => tag.match(/data-src="([^"]+)"/)?.[1] ?? "");
+  return [...section.matchAll(/<figure\b([^>]*)>([\s\S]*?)<\/figure>/g)]
+    .filter(([, attrs]) => /\bclass="(?:[^"]*\s)?scene(?:\s[^"]*)?"/.test(attrs))
+    .map(([, attrs, body]) => {
+      const frame = [...body.matchAll(/<iframe\b[^>]*>/g)].map(m => m[0]).find(tag => /class="[^"]*\bscene-frame\b/.test(tag)) || "";
+      return { src: frame.match(/data-src="([^"]+)"/)?.[1] ?? "", timeout: Math.max(1000, parseInt(attrs.match(/data-timeout="(\d+)"/)?.[1], 10) || TIMEOUT) };
+    });
 }
+// How long the early-key check holds a scene's page back: long enough to press into it first, and well inside the
+// scene's own timeout, so a valid short data-timeout never makes the held frame fail.
+export const holdFor = timeout => Math.min(1500, Math.round(timeout / 2));
 
 // Scene i's page arrives late: the presses that reach its first step before the frame is ready must stay on the slide,
 // and that step must play once the frame is.
-async function earlyKey(browser, deck, base, id, i, n, errors) {
+async function earlyKey(browser, deck, base, id, i, figs, errors) {
+  const n = figs.length, { src, timeout } = figs[i], hold = holdFor(timeout);
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "no-preference" });
   await context.addInitScript(() => { if (window !== top) addEventListener("message", e => { if (e.source === parent && e.data?.deckScene === "step") (window.__sceneSteps ||= []).push({ step: e.data.step, instant: e.data.instant }); }); });
   const page = await context.newPage();
@@ -182,9 +193,9 @@ async function earlyKey(browser, deck, base, id, i, n, errors) {
   const where = label(id, i, n);
   page.on("pageerror", e => errors.push(`${where}: ${e.message}`));
   try {
-    const file = (frameSources(deck.html, id)[i] || "").split(/[?#]/)[0].split("/").pop();
+    const file = src.split(/[?#]/)[0].split("/").pop();
     let held = false;
-    await context.route(url => file && url.pathname.endsWith("/" + file), async route => { held = true; await new Promise(ok => setTimeout(ok, 1500)); await route.continue(); });
+    await context.route(url => file && url.pathname.endsWith("/" + file), async route => { held = true; await new Promise(ok => setTimeout(ok, hold)); await route.continue(); });
     await page.goto(`${base}${deck.path}?res=auto#${id}`, { waitUntil: "commit" });
     await page.waitForFunction(id => window.Deck?.current()?.id === id, id);
     const early = await page.evaluate(([id, i]) => document.querySelectorAll(`#${CSS.escape(id)} .scene`)[i].dataset.state, [id, i]);
@@ -195,7 +206,9 @@ async function earlyKey(browser, deck, base, id, i, n, errors) {
     const after = await currentId(page);
     if (after !== id) errors.push(`${where}: Space before the frame was ready left the slide for #${after}`);
     const frame = (await sceneFrames(page, id).catch(() => []))[i];
-    const r = frame ? await until(page, frame, s => s.step === 1, 6000) : { ok: false };
+    const r = frame ? await until(page, frame, s => s.step === 1, hold + 4500) : { ok: false };
+    const late = await page.evaluate(([id, i]) => document.querySelectorAll(`#${CSS.escape(id)} .scene`)[i].dataset.state, [id, i]);
+    if (late !== "ready") errors.push(`${where}: held back ${hold} ms, inside its ${timeout} ms timeout, the scene is "${late}", not ready`);
     if (!r.ok) errors.push(`${where}: the queued press never reached the scene (${JSON.stringify(r.s)})`);
     const steps = frame ? await frame.evaluate(() => window.__sceneSteps || []).catch(() => []) : [];
     if (!steps.some(m => m.step === 1 && m.instant === false)) errors.push(`${where}: the queued press did not play with motion: ${JSON.stringify(steps)}`);
@@ -212,11 +225,14 @@ export async function checkScenes({ browser, deck, base, ids, settleMs = SETTLE_
   if (!ids.length) { found.checks.push({ check: "scenes", state: "not-applicable", reason: "No scene slides in scope." }); return found; }
   await offlineRun(browser, deck, ids, false, found, settleMs);
   await offlineRun(browser, deck, ids, true, found, settleMs);
-  // The early key on the first scene slide, once for each of its scenes.
-  const id = ids[0], n = frameSources(deck.html, id).length, errors = [];
-  for (let i = 0; i < n; i++) if (!await earlyKey(browser, deck, base, id, i, n, errors)) found.completed = false;
-  if (!n) errors.push(`#${id}: no scene frame in the deck's HTML`);
-  if (errors.length) found.problems.push({ where: `${deck.name} scenes (#${id}, key before the frame is ready)`, check: "scene-early-key", errors });
-  found.checks.push({ check: "scene-early-key", state: errors.length ? "failed" : "passed", slide: id });
+  // The early key on every scene slide, once for each of its scenes, each held back by its own timeout.
+  let failedEarly = false;
+  for (const id of ids) {
+    const figs = sceneFigures(deck.html, id), errors = [];
+    for (let i = 0; i < figs.length; i++) if (!await earlyKey(browser, deck, base, id, i, figs, errors)) found.completed = false;
+    if (!figs.length) errors.push(`#${id}: no scene frame in the deck's HTML`);
+    if (errors.length) { failedEarly = true; found.problems.push({ where: `${deck.name} scenes (#${id}, key before the frame is ready)`, check: "scene-early-key", errors }); }
+  }
+  found.checks.push({ check: "scene-early-key", state: failedEarly ? "failed" : "passed", slides: ids });
   return found;
 }

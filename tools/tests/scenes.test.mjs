@@ -10,7 +10,7 @@ import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium, webkit } from "playwright";
 import { acquireResourceLock } from "../qa-lock.mjs";
-import { checkScenes } from "../qa-scenes.mjs";
+import { checkScenes, holdFor } from "../qa-scenes.mjs";
 import { readySlide, trackNetwork } from "../qa-features.mjs";
 import { assetTree } from "../lib.mjs";
 import { lint } from "../lint.mjs";
@@ -85,6 +85,15 @@ test("scene QA drives each scene by its own steps: a caption step first, then tw
   const found = await checkScenes({ browser, deck: await fixtureDeck(), base, ids: ["pair"], settleMs: 4000 });
   assert.deepEqual(found.problems, []);
   assert.deepEqual(found.checks.map(c => [c.check, c.state]), [["scene-playback-reduced", "passed"], ["scene-playback-motion", "passed"], ["scene-early-key", "passed"]]);
+});
+
+test("scene QA presses early on every scene slide, holding each page back inside its own timeout", async () => {
+  // #quick gives its frame 1 s, so a fixed 1.5 s hold makes it fail; #pair after it must get its early key too.
+  const found = await checkScenes({ browser, deck: await fixtureDeck(), base, ids: ["quick", "pair"], settleMs: 4000 });
+  assert.deepEqual(found.problems, []);
+  assert.deepEqual(found.checks.find(c => c.check === "scene-early-key"), { check: "scene-early-key", state: "passed", slides: ["quick", "pair"] });
+  assert.equal(holdFor(1000), 500);
+  assert.equal(holdFor(10000), 1500);
 });
 
 test("scene QA watches every scene on a slide: a broken second scene fails it", async () => {
