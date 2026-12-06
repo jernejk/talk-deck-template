@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium, webkit } from "playwright";
 import { acquireResourceLock } from "../qa-lock.mjs";
 import { checkScenes } from "../qa-scenes.mjs";
+import { readySlide, trackNetwork } from "../qa-features.mjs";
 import { assetTree } from "../lib.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -138,6 +139,21 @@ test("a scene whose figure gives it the wrong number of steps is an error", asyn
   await page.waitForFunction(() => document.querySelector(".scene").dataset.state === "ready");
   await page.waitForTimeout(100);
   assert(errors.some(e => /has 3 steps, but its figure gives it 2/.test(e)), JSON.stringify(errors));
+});
+
+test("QA's network-quiet wait survives a frame that loads after a media player slide", async t => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "reduce" });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  const quiet = trackNetwork(page);
+  // In the catalog, the player's clip and then a frame leave Playwright's own networkidle lost for good.
+  await page.goto(`${base}examples/catalog/index.html?res=auto`, { waitUntil: "networkidle" });
+  for (const id of ["player", "scene"]) {
+    await page.evaluate(id => Deck.goTo(document.getElementById(id)), id);
+    await readySlide(page, id);
+    await quiet({ timeout: 5000 });
+  }
+  assert.equal(await page.evaluate(() => Deck.current().id), "scene");
 });
 
 test("idle rest pauses the scene and settles it; input wakes it", async t => {

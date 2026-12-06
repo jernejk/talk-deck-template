@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { selectSlides, slideSections, inheritedTemplates } from "./qa-scope.mjs";
 import { acquireOutputLock, acquireResourceLock } from "./qa-lock.mjs";
 import { artifact, assertDeckInput, assertOutputBoundary, createRun, fingerprint, fingerprintPlan, qaStatus, QA_SCHEMA, writeReceipt } from "./qa-receipt.mjs";
-import { checkFeatures, featureScope, inspectDeck, lateErrors, readySlide, watchPage } from "./qa-features.mjs";
+import { checkFeatures, featureScope, inspectDeck, lateErrors, readySlide, trackNetwork, watchPage } from "./qa-features.mjs";
 import { checkScenes } from "./qa-scenes.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -433,6 +433,7 @@ async function keyboard(deck) {
   page.setDefaultTimeout(5000);
   page.setDefaultNavigationTimeout(15000);
   const flush = watch(page, `${deck.name} keyboard`, found.problems, found.warnings ??= []);
+  const quiet = trackNetwork(page);
   try {
   await page.goto(`${base}${deck.path}?res=auto`, { waitUntil: "networkidle" });
   const hash = () => page.evaluate(() => location.hash);
@@ -443,7 +444,7 @@ async function keyboard(deck) {
     const id = await page.evaluate(() => Deck.current()?.id);
     if (deck.info.slides.some(s => s.id === id && s.features.length)) {
       await readySlide(page, id);
-      await page.waitForLoadState("networkidle", { timeout: 5000 });
+      await quiet({ timeout: 5000 });
     }
     await page.keyboard.press("ArrowRight");
   }
