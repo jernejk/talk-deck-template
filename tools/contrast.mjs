@@ -7,7 +7,8 @@
 //
 // Each run is measured against the backgrounds behind it: its own colour and every ancestor's opacity and
 // background colour are composited down to the first opaque layer. A background image or gradient behind text
-// can't be composited, so those runs are listed as "unsure" with the layer underneath: check them by eye.
+// can't be composited, so those runs are listed as "unsure" with the layer underneath: check them by eye. That
+// holds anywhere behind the text, under a translucent or faded layer too; only a fully opaque colour hides an image.
 // The deck footer is chrome and isn't measured. Exit code is 1 only with --strict, or when a deck won't open.
 import { realpath } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -59,9 +60,11 @@ function measure([id, min]) {
       const s = getComputedStyle(e);
       if (s.display === "none") { hidden = true; break; }
       const svg = e instanceof SVGElement, bg = svg ? null : parse(s.backgroundColor);
+      // An opaque colour only hides what is behind it at full opacity of its own: under a faded layer (opacity below
+      // 1 on that very element) the gradient or image above it shows through, so the run stays unsure.
       if (!svg && !covered) {
         if (s.backgroundImage !== "none" && !unsure) unsure = e.tagName.toLowerCase() + (e.className && typeof e.className === "string" ? "." + e.className.split(" ")[0] : "");
-        if (bg && bg[3] >= 1) covered = true;
+        if (bg && bg[3] >= 1 && Number(s.opacity) >= .999) covered = true;
       }
       opacity *= Number(s.opacity);
       chain.push({ opacity: Number(s.opacity), bg: bg && bg[3] > 0 ? bg : null, canvas: e === document.body && bodyIsCanvas });

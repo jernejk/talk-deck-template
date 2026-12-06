@@ -55,6 +55,22 @@ test("4: a gradient or image behind text is reported as unsure even when its fal
   assert.equal(c.rows.find(r => r.id === "covered").unsure, 0, "an image under an opaque layer is covered and doesn't count");
 });
 
+test("R2-B: a gradient under a faded or translucent layer is unsure, never a pass", async t => {
+  const { browser, index } = await rendered(t, [
+    slide("faded", '<div style="background:linear-gradient(90deg,#fff,#222)"><div style="background:#fff;opacity:.6"><p style="color:#000;font-size:20px;margin:0">Faded layer over a gradient</p></div></div>'),
+    slide("glass", '<div style="background:linear-gradient(90deg,#fff,#222)"><div style="background:rgba(255,255,255,.6)"><p style="color:#000;font-size:20px;margin:0">Glass over a gradient</p></div></div>'),
+    slide("solid", '<div style="background:linear-gradient(90deg,#fff,#222)"><div style="background:#fff;opacity:1"><p style="color:#000;font-size:20px;margin:0">Opaque over a gradient</p></div></div>')
+  ]);
+  const c = await contrast(browser, index);
+  for (const id of ["faded", "glass"]) {
+    const row = c.rows.find(r => r.id === id);
+    assert.equal(row.unsure, 1, `${id} is unsure`);
+    assert.ok(row.details[0].unsure, `${id} run carries the unsure flag`);
+    assert.equal(row.worst, null, `${id} never counts as a measured pass`);
+  }
+  assert.equal(c.rows.find(r => r.id === "solid").unsure, 0, "a fully opaque layer still hides the gradient");
+});
+
 /* 5. Words count only what is visible; textsize follows the whole transform chain. */
 
 test("5: clipped prose and faded code are not counted", async t => {
@@ -72,6 +88,32 @@ test("5: clipped prose and faded code are not counted", async t => {
   const row = (await words(browser, index)).rows[0];
   assert.equal(row.words, 3, "only “Visible words here”: the clipped, sideways and faded paragraphs are left out, and code isn't prose");
   assert.equal(row.code, 2, "only the visible pre's two lines");
+});
+
+test("R2-C: half-clipped prose counts only its visible words", async t => {
+  const { browser, index } = await rendered(t, [
+    slide("half", [
+      '<div style="width:200px;overflow:hidden"><p style="margin:0;white-space:nowrap;width:max-content">one two <span style="margin-left:300px">three four</span></p></div>',
+      '<div style="width:240px;height:40px;overflow:hidden"><p style="margin:0;font-size:30px;line-height:40px;width:240px">alpha<br>beta<br>gamma<br>delta</p></div>',
+      '<div style="clip-path:inset(0 0 0 100%)"><p style="margin:0">clipped away entirely</p></div>'
+    ].join(""))
+  ]);
+  const row = (await words(browser, index)).rows[0];
+  assert.equal(row.words, 3, "“one two” and “alpha” only: the sideways words, later lines and clip-path text are cut");
+});
+
+test("R2-C: text size follows CSS zoom, alone and nested", async t => {
+  const { browser, index } = await rendered(t, [
+    slide("zoom", '<p style="font-size:20px;zoom:.5;margin:0">Zoomed text</p>'),
+    slide("nested", '<div style="zoom:.5"><p style="font-size:40px;zoom:.5;margin:0">Nested zoom</p></div>'),
+    slide("scaled", '<div style="zoom:.5"><p style="font-size:40px;transform:scaleY(.5);transform-origin:0 0;margin:0">Zoom and scale</p></div>')
+  ]);
+  const s = await textsize(browser, index);
+  const px = id => s.rows.find(r => r.id === id).smallest.px;
+  assert.equal(px("zoom"), 10);
+  assert.equal(px("nested"), 10);
+  assert.equal(px("scaled"), 10);
+  assert.equal(s.rows.find(r => r.id === "zoom").below.length, 1, "10px is under the 16px limit");
 });
 
 test("5: text size uses the vertical scale from the full transform chain", async t => {

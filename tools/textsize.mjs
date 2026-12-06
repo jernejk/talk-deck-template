@@ -2,7 +2,7 @@
 //
 // The smallest text on each slide as rendered at 1920×1080 with every step revealed, so a caption that was fine
 // on a laptop shows up before the back row can't read it. The size is the computed font size times any scale the
-// text sits under (a transform, an SVG viewBox). --min is the smallest size you'll accept, in pixels at 1920×1080.
+// text sits under (a transform, CSS zoom, an SVG viewBox). --min is the smallest size you'll accept, in pixels at 1920×1080.
 // A slide, or one element, sets its own with data-min-text="N" (0 exempts it): source credits and legal lines.
 // The footer, speaker notes and drawn mock-ups (.mock, .composer, .memo, .threads, .phone) aren't measured;
 // --drawn includes the mock-ups. Exit code is 1 only with --strict.
@@ -21,15 +21,18 @@ function sizes([id, min, drawn]) {
   const verticalScale = el => {
     if (el instanceof SVGElement) { const m = el.getScreenCTM(); return m ? Math.hypot(m.c, m.d) || 1 : 1; }
     if (el.closest("svg")) return el.offsetHeight >= 1 ? el.getBoundingClientRect().height / el.offsetHeight : 1;
-    let total = new DOMMatrix();
+    // CSS zoom on the element or any ancestor scales the type too, and the computed font-size doesn't show it.
+    let total = new DOMMatrix(), zoom = 1;
     for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
       const cs = getComputedStyle(e);
+      const z = parseFloat(cs.zoom);
+      if (z > 0) zoom *= z;
       let m = cs.transform && cs.transform !== "none" ? new DOMMatrix(cs.transform) : new DOMMatrix();
       const s = cs.scale && cs.scale !== "none" ? cs.scale.split(/\s+/).map(Number) : null;
       if (s) m = new DOMMatrix().scale(s[0], s[1] ?? s[0]).multiply(m);
       total = m.multiply(total);
     }
-    return Math.hypot(total.c, total.d) || 1;
+    return (Math.hypot(total.c, total.d) || 1) * zoom;
   };
   const out = [];
   // Drawn mock-ups copy a real app's small labels; they are scenery, so they only count with --drawn.

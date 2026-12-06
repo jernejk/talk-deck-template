@@ -4,8 +4,9 @@
 // counted separately. Run it after a story rewrite: the slide that grew is the one to cut.
 //
 // What counts
-// - Prose: text a viewer can see at that step (displayed, on screen, not clipped by an ancestor's overflow, effective
-//   opacity above 0.15; the same holds for each line of code), outside speaker
+// - Prose: the words a viewer can see at that step (displayed, on screen, inside every overflow or clip-path clip and
+//   the slide, effective opacity above 0.15; a half-clipped paragraph counts only its visible words, and the same
+//   holds for each line of code), outside speaker
 //   notes, source lines (.srcline, .src), the footer and code. A word is a token with a letter in it. Figures aren't
 //   words: "17", "4,000", "87 ms", "×57", "?" don't count, so a number never pushes a slide over.
 // - Code: the lines on screen of pre, code, .code, .cli, .diff and .log blocks, counted against their own limit.
@@ -35,37 +36,62 @@ function visibleText(id) {
   const root = document.getElementById(id);
   const SKIP = "aside.notes, .srcline, .src, script, style, iframe, template, .slide-foot, [hidden]";
   const CODE = "pre, code, .code, .cli, .diff, .log";
-  // The part of a text node a viewer can see: on screen, not clipped by any ancestor's overflow, and not faded out
-  // (opacity), hidden (visibility, display) or shrunk to nothing. Returns its visible rectangles.
-  const visibleRects = node => {
-    const el = node.parentElement;
+  // What can hide a text node's content: a display, visibility or opacity on the way up, and the clip regions of its
+  // ancestors (overflow, inset() clip-paths, and the slide itself). Other clip-path shapes are checked per word by a
+  // hit test, which a clip-path also clips. Returns null when nothing of it can be seen.
+  const ancestry = node => {
     let o = 1;
-    const clips = [];
-    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+    const clips = [root.getBoundingClientRect()], shapes = [];
+    for (let e = node.parentElement; e && e.nodeType === 1; e = e.parentElement) {
       const cs = getComputedStyle(e);
-      if (cs.display === "none" || cs.visibility === "hidden" || /inset\(50%\)/.test(cs.clipPath)) return [];
+      if (cs.display === "none" || cs.visibility === "hidden") return null;
       o *= parseFloat(cs.opacity || "1");
-      if (cs.overflowX !== "visible" || cs.overflowY !== "visible") clips.push(e.getBoundingClientRect());
+      const box = e.getBoundingClientRect();
+      if (cs.overflowX !== "visible" || cs.overflowY !== "visible") clips.push(box);
+      if (cs.clipPath && cs.clipPath !== "none") {
+        const inset = /^inset\(\s*([^)]*?)\s*\)$/.exec(cs.clipPath);
+        if (inset) {
+          const v = inset[1].replace(/\s+round\s.*$/, "").split(/\s+/).filter(Boolean);
+          const [t, r = t, b = t, l = r] = v;
+          const len = (x, whole) => (x.endsWith("%") ? parseFloat(x) / 100 * whole : parseFloat(x)) || 0;
+          clips.push({ top: box.top + len(t, box.height), right: box.right - len(r, box.width), bottom: box.bottom - len(b, box.height), left: box.left + len(l, box.width) });
+        } else shapes.push(e);
+      }
       if (e === root) break;
     }
-    if (!(o > 0.15)) return [];
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    return [...range.getClientRects()].filter(r => {
-      if (r.width <= 2 || r.height <= 2 || r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) return false;
-      return clips.every(c => Math.min(r.right, c.right) - Math.max(r.left, c.left) > 2 && Math.min(r.bottom, c.bottom) - Math.max(r.top, c.top) > 2);
-    });
+    return o > 0.15 ? { clips, shapes } : null;
   };
+  // The rectangles of a range a viewer can see: on screen, inside every clip region, and not shrunk to nothing.
+  const visibleRects = (info, range) => [...range.getClientRects()].filter(r => {
+    if (r.width <= 2 || r.height <= 2 || r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) return false;
+    if (!info.clips.every(c => Math.min(r.right, c.right) - Math.max(r.left, c.left) > 2 && Math.min(r.bottom, c.bottom) - Math.max(r.top, c.top) > 2)) return false;
+    if (!info.shapes.length) return true;
+    const x = Math.min(Math.max(r.left + r.width / 2, 1), innerWidth - 1), y = Math.min(Math.max(r.top + r.height / 2, 1), innerHeight - 1);
+    const hit = document.elementsFromPoint(x, y);
+    return info.shapes.every(s => hit.includes(s));
+  });
   const prose = [];
   const lines = new Map();
+  const range = document.createRange();
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     const p = n.parentElement;
     if (!p || !n.textContent.trim() || p.closest(SKIP)) continue;
     const block = p.closest(CODE);
-    const rects = visibleRects(n);
+    const info = ancestry(n);
+    if (!info) continue;
+    // Prose is counted a word at a time: a paragraph that is half clipped contributes only the words a viewer sees.
+    if (!block) {
+      for (const m of n.textContent.matchAll(/\S+/g)) {
+        range.setStart(n, m.index);
+        range.setEnd(n, m.index + m[0].length);
+        if (visibleRects(info, range).length) prose.push(m[0]);
+      }
+      continue;
+    }
+    range.selectNodeContents(n);
+    const rects = visibleRects(info, range);
     if (!rects.length) continue;
-    if (!block) { prose.push(n.textContent); continue; }
     // Code is counted in lines on screen, per outermost code block: the distinct rows its visible text sits on.
     let outer = block;
     for (let up = outer.parentElement?.closest(CODE); up; up = outer.parentElement?.closest(CODE)) outer = up;
