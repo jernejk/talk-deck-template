@@ -69,7 +69,7 @@ function noteLines(html, tags) {
   return lines;
 }
 
-function spokenItems(text, kind) {
+function spokenItems(text, kind, warn) {
   const audience = /^(?:room moment|audience(?: moment)?|poll|q\s*&\s*a)(?:\s*\([^)]*\))?\s*(?::\s*|$)/i;
   const isAudience = kind === "audience" || kind === "room" || audience.test(text);
   const items = [];
@@ -90,20 +90,22 @@ function spokenItems(text, kind) {
   let cursor = 0;
   let hasExplicitPause = false;
   const read = value => {
-    const quoted = [...value.matchAll(/“([^”]+)”/g)];
-    const directions = value.replace(/“[^”]+”/g, " ");
+    const parts = value.split(/“([^”]+)”/g);
+    const directions = parts.filter((_, i) => i % 2 === 0);
     const silent = /\bsay nothing\b|\bin silence\b|\bsilently\b|\blet (?:it|the animation) (?:run|play)\b/i;
-    const pause = /(?:^|[.!?]\s+)pause[.!]?\s*$/i;
-    if (quoted.length && (/^\s*“/.test(value) || isAudience || silent.test(directions))) {
-      let end = 0;
-      for (const match of quoted) {
-        if (silent.test(value.slice(end, match.index))) hold(8, "Animation hold");
-        say(match[1]);
-        end = match.index + match[0].length;
+    const silentDirection = /^\s*(?:say nothing\b|let (?:it|the animation) (?:run|play)\b)/i;
+    const pause = /(?:^|[.!?])\s*pause[.!]?\s*$/i;
+    const shortDirection = /^\s*(?:pause|hold|wait|point|click|show|reveal|advance|ask|say|read|discuss|look|let)\b[^.!?]*[.!?]?\s*$/i;
+    if (parts.length > 1 && directions.every(direction =>
+      !wordCount(direction) || silentDirection.test(direction) || (wordCount(direction) <= 8 && shortDirection.test(direction)))) {
+      const dropped = directions.reduce((total, direction) => total + wordCount(direction), 0);
+      if (dropped) warn(`Dropped ${dropped} stage-direction word(s) outside the quotes. Use square brackets to mark silent directions explicitly.`);
+      for (const [i, part] of parts.entries()) {
+        if (i % 2) say(part);
+        else if (silent.test(part)) hold(8, "Animation hold");
+        else if (!isAudience && pause.test(part)) hold(2, "Pause");
       }
-      if (silent.test(value.slice(end))) hold(8, "Animation hold");
-      if (!isAudience && pause.test(value.slice(end))) hold(2, "Pause");
-    } else if (silent.test(value) && /^(?:\s*say nothing|\s*let (?:it|the animation))/i.test(value)) {
+    } else if (parts.length === 1 && silentDirection.test(value)) {
       hold(8, "Animation hold");
     } else {
       say(value.replace(isAudience ? pause : /$^/, ""));
@@ -158,7 +160,9 @@ export function scriptFromHtml(html, runtimeSteps) {
           }
           step = marker;
         }
-        if (parts[i].trim()) steps[step].push(...spokenItems(parts[i], line.kind));
+        if (parts[i].trim()) {
+          steps[step].push(...spokenItems(parts[i], line.kind, message => warnings.push(`${slide.id}: step ${step}. ${message}`)));
+        }
       }
     }
     if (!steps.some(items => items.some(item => item.text))) warnings.push(`${slide.id}: no spoken notes.`);

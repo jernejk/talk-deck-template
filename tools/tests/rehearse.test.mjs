@@ -39,6 +39,26 @@ test("speaker notes only, grouped reveals, clocks, audience and hold cues", () =
   assert.throws(() => scriptFromHtml(sample.replace("(2)", "(0)")), /out of order/);
 });
 
+test("quoted note prose stays intact and removing stage directions is reported", () => {
+  const script = scriptFromHtml(`
+    <section class="slide" id="quotes"><aside class="notes">
+      <p>“Agent loop” is our name for this. Then more prose.</p>
+      <p>“Agent loop” works.</p>
+      <p>“Ready?” Pause.</p>
+      <p>Let the animation play. “Here it comes.”</p>
+      <p class="audience">“What happens next?” Discuss with your neighbour.</p>
+    </aside></section>`);
+  assert.deepEqual(script.slides[0].steps[0], [
+    { text: "“Agent loop” is our name for this. Then more prose." },
+    { text: "“Agent loop” works." },
+    { text: "Ready?" }, { pause: 2, cue: "Pause" },
+    { pause: 8, cue: "Animation hold" }, { text: "Here it comes." },
+    { text: "What happens next?" }, { pause: 6, cue: "Audience response" }
+  ]);
+  assert.equal(script.warnings.length, 3);
+  assert.ok(script.warnings.every(warning => /quotes:.*dropped.*outside.*quotes/i.test(warning)));
+});
+
 test("read timing, measured speech, subtitles and threshold arithmetic", () => {
   const script = scriptFromHtml(sample);
   const timeline = makeTimeline(script, 150);
