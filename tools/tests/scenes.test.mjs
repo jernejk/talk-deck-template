@@ -22,8 +22,11 @@ const slide = (id, body) => `<section class="slide" id="${id}" data-title="${id}
 const scene = steps => `<figure class="scene" data-steps="${steps}"><iframe class="scene-frame" data-src="/${SCENE}" title="Sample scene" tabindex="-1"></iframe></figure>`;
 const pages = {
   "/mismatch.html": deckPage(slide("intro", "") + slide("wrong", scene(2)) + slide("close", "")),
-  "/idle.html": deckPage(slide("intro", "") + slide("still", scene(3)) + slide("close", ""), ',"idle":1')
+  "/idle.html": deckPage(slide("intro", "") + slide("still", scene(3)) + slide("close", ""), ',"idle":1'),
+  "/plain.html": deckPage(slide("intro", "") + slide("still", scene(3)) + slide("close", ""))
 };
+// Records every step message a scene frame receives, in window.__sceneSteps of that frame.
+const recordSteps = () => { if (window !== top) addEventListener("message", e => { if (e.source === parent && e.data?.deckScene === "step") (window.__sceneSteps ||= []).push({ step: e.data.step, instant: e.data.instant }); }); };
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 let browser, server, base, lease;
 
@@ -112,6 +115,42 @@ test("reverse steps are instant: the deck sends them as held frames, and the run
   await frame.waitForFunction(() => Scene.step === 0);
   const sent = (await frame.evaluate(() => window.__sceneSteps)).slice(-2).map(m => [m.step, m.instant]);
   assert.deepEqual(sent, [[1, false], [0, true]]);
+});
+
+test("going back into a scene that hasn't loaded opens on its last step, settled, without playing it", async t => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "no-preference" });
+  t.after(() => context.close());
+  await context.addInitScript(recordSteps);
+  const page = await context.newPage();
+  await page.goto(`${base}plain.html#close`);
+  await page.waitForFunction(() => Deck.current()?.id === "close");
+  assert.equal(await page.evaluate(() => document.querySelector("#still .scene").dataset.state), undefined, "the scene must not have loaded yet");
+  await page.keyboard.press("ArrowLeft");
+  const frame = await (await page.waitForSelector("#still iframe.scene-frame")).contentFrame();
+  await frame.waitForFunction(() => window.Scene?.step === 3 && Scene.active);
+  await page.waitForTimeout(200);
+  const sent = await frame.evaluate(() => window.__sceneSteps || []);
+  assert(!sent.some(m => m.instant === false), `entering backwards played a step: ${JSON.stringify(sent)}`);
+  assert.deepEqual(await frame.evaluate(() => [Scene.step, Scene.busy]), [3, 0]);
+});
+
+test("a neighbouring scene that became ready while the deck rested wakes when its slide opens", async t => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "no-preference" });
+  t.after(() => context.close());
+  let release;
+  const held = new Promise(ok => { release = ok; });
+  await context.route(url => url.pathname.endsWith("/round-trips.html"), async route => { await held; await route.continue(); });
+  const page = await context.newPage();
+  await page.goto(`${base}idle.html#intro`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.documentElement.classList.contains("is-resting"), null, { timeout: 9000 });
+  release();
+  await page.waitForFunction(() => document.querySelector("#still .scene").dataset.state === "ready");
+  const frame = await (await page.$("#still iframe.scene-frame")).contentFrame();
+  await frame.waitForFunction(() => document.documentElement.classList.contains("is-paused"));
+  await page.keyboard.press("ArrowRight");
+  await page.waitForFunction(() => Deck.current().id === "still");
+  const woke = await frame.waitForFunction(() => Scene.active && !document.documentElement.classList.contains("is-paused"), null, { timeout: 2000 }).then(() => true, () => false);
+  assert(woke, "the scene stayed paused after its slide opened");
 });
 
 test("a single-file deck from npm run inline plays its scene: the embed marker survives a data: URL", async t => {

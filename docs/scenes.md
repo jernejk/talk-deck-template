@@ -19,7 +19,7 @@ The `scene` slide pattern (`slides/scene.html`) shows one: a page load that make
 - `--ratio` is the frame's width over height; match it to the scene's stage. `--h` caps the height and `--w` the width.
 - `.scene--full` makes the frame fill the slide. Keep a title on the slide (it can be visually hidden) for the overview and screen readers.
 - Other `data-step` elements on the slide still work. The scene's step is the number of its own markers shown. To reveal a caption together with a scene step, write the markers yourself, `<i class="scene-step" data-step="name"></i>`, one per step, and give the caption the same `data-step` name.
-- The frame loads when its slide or the slide before it opens. Off its slide, the scene stops all motion and holds its frame.
+- The frame loads when its slide or the slide before it opens. Off its slide, the scene stops all motion and holds its frame. A Space pressed while it loads plays once it is ready; arriving from the slide after, it opens on its last step, settled.
 - Say in the caption or the notes that the scene is drawn, and which numbers are real.
 
 ## The scene page
