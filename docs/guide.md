@@ -64,6 +64,7 @@ An agent following `AGENTS.md` will:
 | `deck-media` | Add screenshots, generated images and live demos, with honest captions |
 | `deck-demo` | Build demos that always work: live, recorded, replayed, drawn or simulated |
 | `deck-notes` | Write notes and clocks, add extras and update `PRESENTER.md` |
+| `deck-rehearse` | Time the notes and make a rehearsal video to check reveals and spoken transitions |
 | `deck-check` | Run QA and the lint, read the screenshots and pass the "done" list. `tiers.md` says which checks can wait while you work, and how to keep track of them |
 | `deck-perf` | Find what makes a deck run hot or stutter, with `npm run perf` |
 | `deck-style` | Make a colourway or a template, and check contrast |
@@ -71,7 +72,7 @@ An agent following `AGENTS.md` will:
 | `deck-library` | Change components, patterns and templates in this repo |
 | `deck-harvest` | Bring widgets and fixes from a finished deck back into the library |
 
-`.claude/skills` (Claude Code) and `.agents/skills` (Codex and other agents that read `SKILL.md` folders) are links to `skills/`, so the agents find the skills when they open this repo. A standalone deck from `npm run new` or `npm run export` gets its own copy of the deck skills (`deck-story`, `deck-coach`, `deck-demo`, `deck-slides`, `deck-media`, `deck-notes`, `deck-check`, `deck-perf` and `deck-publish`) with the same links. `npm run upgrade -- <deck>` refreshes them, with the library and the tools. On Windows, git checks out a link as a small text file unless symlinks are on (`git config core.symlinks true`, which needs Developer Mode). If they are off, copy `skills/` to the folder your agent reads. The skills are plain Markdown: delete `skills/`, `.claude/` and `.agents/` if you do not want them.
+`.claude/skills` (Claude Code) and `.agents/skills` (Codex and other agents that read `SKILL.md` folders) are links to `skills/`, so the agents find the skills when they open this repo. A standalone deck from `npm run new` or `npm run export` gets its own copy of the deck skills (`deck-story`, `deck-coach`, `deck-demo`, `deck-slides`, `deck-media`, `deck-notes`, `deck-rehearse`, `deck-check`, `deck-perf` and `deck-publish`) with the same links. `npm run upgrade -- <deck>` refreshes them, with the library and the tools. On Windows, git checks out a link as a small text file unless symlinks are on (`git config core.symlinks true`, which needs Developer Mode). If they are off, copy `skills/` to the folder your agent reads. The skills are plain Markdown: delete `skills/`, `.claude/` and `.agents/` if you do not want them.
 
 ## Make it yours
 
