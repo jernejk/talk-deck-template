@@ -12,7 +12,7 @@ import { assertDeckInput, assertOutputBoundary, fingerprint, fingerprintPlan, sn
 import { lint } from "../lint.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const tools = ["qa.mjs", "lint.mjs", "qa-scope.mjs", "qa-receipt.mjs", "qa-features.mjs", "qa-lock.mjs", "accept.mjs", "qr.swift"];
+const tools = ["qa.mjs", "lint.mjs", "qa-scope.mjs", "qa-receipt.mjs", "qa-features.mjs", "qa-scenes.mjs", "qa-lock.mjs", "accept.mjs", "qr.swift"];
 const artifacts = process.env.QA_TEST_ARTIFACTS ? resolve(process.env.QA_TEST_ARTIFACTS) : tmpdir();
 await mkdir(artifacts, { recursive: true });
 

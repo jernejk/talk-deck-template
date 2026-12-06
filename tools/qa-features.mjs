@@ -10,6 +10,7 @@ export async function inspectDeck(html, browser) {
         slides: [...doc.querySelectorAll("section.slide")].map(s => ({
           id: s.id,
           features: [".embed, iframe", "video", ".zoom", ".player"].filter(sel => s.querySelector(sel)),
+          scene: !!s.querySelector(".scene iframe.scene-frame"),
           posters: [...s.querySelectorAll("video[poster]")].map(v => v.getAttribute("poster")),
           qr: !!s.querySelector("a.close-qr, a.qr-link")
         }))
@@ -73,6 +74,9 @@ export async function readySlide(frame, id, timeout = 4000) {
       const slide = document.getElementById(id);
       if (!slide || window.Deck?.current()?.id !== id) return false;
       let count = 0;
+      // A scene frame is ready once it has drawn the step the deck holds (it reports each step it lands on).
+      const scenesSynced = [...slide.querySelectorAll(".scene")].every(fig => fig.dataset.sceneAt === String(fig.querySelectorAll(".scene-step.is-shown").length));
+      if (!scenesSynced) return false;
       const ready = (root, depth) => {
         if (depth > 8) return false;
         const hiddenStep = el => el.ownerDocument === slide.ownerDocument && el.closest("[data-step]:not(.is-shown)");
