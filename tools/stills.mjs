@@ -11,6 +11,7 @@ import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { hasSceneMarkup } from "./qa-scenes.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const { values: opt, positionals } = parseArgs({
@@ -55,7 +56,7 @@ let shots = 0;
 try {
   for (const index of await decks()) {
     const html = await readFile(index, "utf8");
-    if (!/class="scene[\s"]/.test(html)) continue;
+    if (!hasSceneMarkup(html)) continue;
     const name = deckName(index);
     const dir = join(resolve(opt.out), name);
     await mkdir(dir, { recursive: true });

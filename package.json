@@ -32,7 +32,7 @@
     "qa": "node tools/qa.mjs",
     "stills": "node tools/stills.mjs",
     "accept": "node tools/accept.mjs",
-    "test": "node --test --test-concurrency=1 tools/tests/qa-contracts.test.mjs tools/tests/workshop-runtime.test.mjs tools/tests/numbers.test.mjs tools/tests/evidence-review.test.mjs tools/tests/readability-review.test.mjs tools/tests/rehearse.test.mjs tools/tests/scenes.test.mjs",
+    "test": "node --test --test-concurrency=1 tools/tests/qa-contracts.test.mjs tools/tests/workshop-runtime.test.mjs tools/tests/numbers.test.mjs tools/tests/evidence-review.test.mjs tools/tests/readability-review.test.mjs tools/tests/rehearse.test.mjs tools/tests/scenes.test.mjs tools/tests/markup.test.mjs",
     "lint": "node tools/lint.mjs",
     "numbers": "node tools/numbers.mjs",
     "words": "node tools/words.mjs",

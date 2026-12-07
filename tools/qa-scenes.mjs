@@ -8,6 +8,9 @@
 // 3. over http, on every scene slide, with each scene page held back for half its own timeout (at most 1.5 s): a Space
 //    that reaches the scene before its frame is ready is queued, not lost, and plays with motion once the frame is ready.
 import { pathToFileURL } from "node:url";
+import { attributes, htmlTags, slideSections } from "./qa-scope.mjs";
+
+const classList = tag => (attributes(tag).get("class") || "").split(/\s+/).filter(Boolean);
 
 const SETTLE_MS = 20000;
 
@@ -168,15 +171,37 @@ async function offlineRun(browser, deck, ids, motion, found, settleMs) {
 
 // The scene figures in a slide's HTML, in order: each frame's data-src and how long the figure gives it to say it is
 // ready (data-timeout, as components/scene/scene.js reads it: 10 s by default, never under 1 s).
+// A section regex stops at the first </section>, so a content section before the figure hid the scene (PR #25).
+// Class matching goes through the shared parser so class order and quote style don't matter, and a figure inside
+// a <template> is not a scene.
 const TIMEOUT = 10000;
-function sceneFigures(html, id) {
-  const section = html.match(new RegExp(`<section[^>]*\\sid="${id}"[\\s\\S]*?</section>`))?.[0] || "";
-  return [...section.matchAll(/<figure\b([^>]*)>([\s\S]*?)<\/figure>/g)]
-    .filter(([, attrs]) => /\bclass="(?:[^"]*\s)?scene(?:\s[^"]*)?"/.test(attrs))
-    .map(([, attrs, body]) => {
-      const frame = [...body.matchAll(/<iframe\b[^>]*>/g)].map(m => m[0]).find(tag => /class="[^"]*\bscene-frame\b/.test(tag)) || "";
-      return { src: frame.match(/data-src="([^"]+)"/)?.[1] ?? "", timeout: Math.max(1000, parseInt(attrs.match(/data-timeout="(\d+)"/)?.[1], 10) || TIMEOUT) };
-    });
+export function hasSceneMarkup(html) {
+  for (const token of htmlTags(html, { strict: false })) {
+    if (token.closing || token.inert || token.name !== "figure") continue;
+    if (classList(token.tag).includes("scene")) return true;
+  }
+  return false;
+}
+export function sceneFigures(html, id) {
+  const section = slideSections(html, { strict: false }).find(s => s.id === id);
+  const source = section ? html.slice(section.start, section.end) : "";
+  const figures = [];
+  const tags = [...htmlTags(source, { strict: false })];
+  for (let i = 0; i < tags.length; i++) {
+    const token = tags[i];
+    if (token.closing || token.inert || token.name !== "figure" || token.namespace !== "html") continue;
+    if (!classList(token.tag).includes("scene")) continue;
+    let depth = 1, frame = "";
+    for (let j = i + 1; j < tags.length && depth; j++) {
+      if (tags[j].name === "figure" && tags[j].namespace === "html") depth += tags[j].closing ? -1 : 1;
+      if (depth === 0) break;
+      if (!tags[j].closing && !tags[j].inert && tags[j].name === "iframe" && classList(tags[j].tag).includes("scene-frame")) frame = tags[j].tag;
+    }
+    const attrs = attributes(token.tag);
+    const frameAttrs = frame ? attributes(frame) : new Map();
+    figures.push({ src: frameAttrs.get("data-src") ?? "", timeout: Math.max(1000, parseInt(attrs.get("data-timeout"), 10) || TIMEOUT) });
+  }
+  return figures;
 }
 // How long the early-key check holds a scene's page back: long enough to press into it first, and well inside the
 // scene's own timeout, so a valid short data-timeout never makes the held frame fail.
