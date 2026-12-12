@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { REPO, deckIndex, exists, inside } from "./lib.mjs";
 import { attributes, htmlTags, slideSections } from "./qa-scope.mjs";
-import { cssReferences, decodeAttribute, stringImageSet } from "./resource-refs.mjs";
+import { cssReferences, decodeAttribute, stringImageSet, styleEnd } from "./resource-refs.mjs";
 
 const USAGE = "Usage: npm run preflight -- <deck folder or HTML> [--json] [--baseline reviewed.json]";
 const SCHEMA = "talk-deck-preflight/v1";
@@ -25,10 +25,18 @@ function styles(text, issue, imports = true) {
 // Match fallbacks inside their own figure. An unrelated logo elsewhere on the
 // slide must never qualify an embed for the optional, network-only live path.
 function resources(html, slide, issue) {
-  const refs = [], figures = [], demos = [];
+  const refs = [], figures = [], demos = [], counts = new Map();
+  // Reserve the local demo's position before checking either file. A broken
+  // frame or poster must not move the following demo into its reviewed slot.
+  function pair(kind, source, poster) {
+    const number = (counts.get(kind) ?? 0) + 1;
+    if (!online(source?.value)) counts.set(kind, number);
+    if (source && poster?.value) source.pair = { kind, poster, number };
+  }
   let video;
   let notes = false, live = false, fallback = false;
-  for (const token of htmlTags(html)) {
+  const tags = [...htmlTags(html)];
+  for (const [i, token] of tags.entries()) {
     const { name, closing, tag, inert } = token;
     if (inert) continue;
     if (closing) {
@@ -62,7 +70,11 @@ function resources(html, slide, issue) {
     }
     const fig = figures.at(-1);
     if (a.has("style")) refs.push(...styles(get("style"), issue, false));
-    if (name === "style" && token.contentEnd != null) refs.push(...styles(html.slice(token.end, token.contentEnd), issue));
+    if (name === "style") {
+      const end = styleEnd(tags, i);
+      if (end === undefined) issue("unsupported", "Close the foreign <style> tag so its resources can be checked.");
+      else refs.push(...styles(html.slice(token.end, end), issue));
+    }
     if (name === "base" && a.has("href")) issue("unsupported", "Remove <base href> and use paths relative to each document.");
     if (get("srcset") || get("imagesrcset") || a.has("srcdoc")) issue("unsupported", `Use a single local file for <${name}> so preflight can check it.`);
     if (name === "script" && a.has("src")) add("src");
@@ -78,10 +90,8 @@ function resources(html, slide, issue) {
       if (name === "video" && slide && !notes) {
         video = { source: !!src };
         if (!poster) issue("missing-fallback", "Add a local poster to the video for a cold start.");
-        else {
-          fallback = true;
-          if (src) src.pair = { kind: "video", poster };
-        }
+        else fallback = true;
+        if (src) pair("video", src, poster);
       }
       if (name === "img" && !notes && !a.has("hidden")) {
         if (src?.value) fallback = true;
@@ -107,9 +117,10 @@ function resources(html, slide, issue) {
     if (!poster?.value) {
       const cls = kind === "embed" ? "embed-shot" : kind + "-poster";
       issue("missing-fallback", `Put a local img.${cls}[src] in this ${kind} figure.`);
-    } else if (frame) frame.pair = { kind, poster };
+    }
+    if (kind !== "player") pair(kind, frame, poster);
   }
-  return refs;
+  return { refs, counts };
 }
 
 async function preflight(index, baseline) {
@@ -121,6 +132,7 @@ async function preflight(index, baseline) {
   const slides = slideSections(html);
   if (!slides.length) throw new Error("No section.slide found in the selected HTML.");
   const problems = [], warnings = [], pairs = [], files = new Set(), hashes = new Map();
+  const unmatched = new Set(baseline?.pairs);
   // Hash only paired demos and fallbacks. Stream recordings rather than buffering a whole clip.
   async function hashFile(path) {
     if (!hashes.has(path)) {
@@ -177,37 +189,47 @@ async function preflight(index, baseline) {
       if (kind === "html" || kind === "css") {
         const source = await readFile(actual, "utf8");
         const note = (check, message) => issue(check, message, path);
-        const children = kind === "css" ? styles(source, note) : resources(source, null, note);
+        const children = kind === "css" ? styles(source, note) : resources(source, null, note).refs;
         for (const child of children) await visit(child, path, seen, [...parents, actual]);
       }
       return path;
     }
 
-    const shared = new Map(), reviewed = baseline?.pairs.filter(p => p.slide === slide);
-    for (const ref of resources(text, slide, issue)) {
+    const { refs, counts } = resources(text, slide, issue);
+    const shared = new Map(), skipped = new Map(), reviewed = baseline?.pairs.filter(p => p.slide === slide);
+    for (const ref of refs) {
       const graph = ref.pair ? new Map() : shared;
       const file = await visit(ref, index, graph, [index]);
       if (!file || !ref.pair) continue;
-      const { kind, poster } = ref.pair;
+      const { kind, poster, number: position } = ref.pair;
       const image = await visit(poster, index, shared, [index]);
       if (!image && !imageData(poster.value)) continue;
       const inputs = [ref.value];
       for (const [key, path] of graph) inputs.push(key, await hashFile(path));
       const source = digest(JSON.stringify(inputs)), fallback = image ? await hashFile(image) : digest(poster.value);
-      const number = pairs.filter(p => p.slide === slide && p.kind === kind).length + 1;
-      pairs.push({ slide, kind, number, source, fallback });
+      let number = position + (skipped.get(kind) ?? 0);
       if (reviewed) {
-        const previous = reviewed.find(p => p.kind === kind && p.number === number);
+        // If entire figures were removed there is no slot to reserve. Match
+        // surviving pairs in order, leaving room for the remaining figures.
+        const prior = reviewed.filter(p => p.kind === kind);
+        const last = prior.length - (counts.get(kind) - position);
+        if (last > number) {
+          const candidates = prior.filter(p => p.number >= number && p.number <= last);
+          const match = candidates.find(p => p.source === source && p.fallback === fallback) ??
+            candidates.find(p => p.source === source) ?? candidates.find(p => p.fallback === fallback);
+          if (match) {
+            number = match.number;
+            skipped.set(kind, number - position);
+          }
+        }
+        const previous = prior.find(p => p.number === number);
+        unmatched.delete(previous);
         if (!previous) issue("fallback-review", `Review the new ${kind} ${number} and its fallback before updating the baseline.`);
         else if (previous.source !== source && previous.fallback === fallback) {
           issue("fallback-review", `${label(file)} or its dependencies changed. Check the unchanged ${image ? label(image) : "inline fallback"} against the demo, then recapture or confirm it.`);
         }
       }
-    }
-    for (const { kind, number } of reviewed ?? []) {
-      if (!pairs.some(p => p.slide === slide && p.kind === kind && p.number === number)) {
-        issue("fallback-review", `The reviewed local ${kind} ${number} and its fallback are no longer paired. Check the demo path and fallback on this slide.`);
-      }
+      pairs.push({ slide, kind, number, source, fallback });
     }
   }
 
@@ -219,6 +241,10 @@ async function preflight(index, baseline) {
     await scan(s.html, s.id);
   }
   await scan(shared + html.slice(end), null);
+  for (const { slide, kind, number } of unmatched) {
+    problems.push({ slide, file: label(index), check: "fallback-review",
+      message: `The reviewed local ${kind} ${number} and its fallback are no longer paired. Check the demo path and fallback on this slide.` });
+  }
   return { schema: SCHEMA, slides: slides.length, files: files.size, pairs, problems, warnings };
 }
 

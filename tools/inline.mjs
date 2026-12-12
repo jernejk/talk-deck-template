@@ -3,7 +3,7 @@ import { readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { REPO, deckIndex, esc, exists, fail } from "./lib.mjs";
-import { cssComment, cssReferences, decodeAttribute, stringImageSet } from "./resource-refs.mjs";
+import { cssComment, cssReferences, decodeAttribute, stringImageSet, styleEnd } from "./resource-refs.mjs";
 import { attributes, attributeTokens, htmlTags } from "./qa-scope.mjs";
 
 const standalone = !await exists(join(REPO, "examples"));
@@ -104,8 +104,8 @@ async function inlineDocument(file, ancestors = new Set()) {
     if (name === "script" && attrs.get("type")?.trim().toLowerCase() === "module") {
       throw new Error(file + ": bundle module scripts into classic scripts before inlining.");
     }
-    if (name === "style" && !(token.namespace !== "html" && /\/>$/.test(tag))) {
-      const end = token.contentEnd ?? tags.slice(i + 1).find(t => t.closing && t.name === "style" && t.namespace === token.namespace)?.start;
+    if (name === "style") {
+      const end = styleEnd(tags, i);
       if (end === undefined) throw new Error(file + ": unclosed foreign <style>.");
       const text = html.slice(token.end, end);
       const css = await cssEdits(text, file, new Set());

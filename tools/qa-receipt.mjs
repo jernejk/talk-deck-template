@@ -55,6 +55,19 @@ export async function snapshot(paths, { examples } = {}) {
   return { digest: hash(files), files };
 }
 
+// Older Windows fragment contracts appended "/name" to native root paths.
+// Every descendant then had a redundant target, and the index was accidentally
+// included among the unchanged assets. Preserve real symlink targets.
+export function matchesSnapshot(current, frozen, index) {
+  if (current.digest === frozen.digest) return true;
+  if (sep !== "\\" || !frozen.files?.some(f => /\/./.test(f.path)) || hash(frozen.files) !== frozen.digest) return false;
+  const files = frozen.files.map(({ path, target, ...entry }) => {
+    const label = resolve(path) + (entry.directory ? "/" : "");
+    return { path: label, ...(target && target !== label ? { target } : {}), ...entry };
+  });
+  return hash(files.filter(f => f.path !== index)) === current.digest;
+}
+
 export async function assertDeckInput(root, repoMode, index) {
   const folder = repoMode ? "examples" : "site";
   const dir = join(root, folder), physicalDir = join(await canonicalPath(root), folder);

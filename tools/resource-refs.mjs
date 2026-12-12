@@ -1,4 +1,15 @@
 // Static resource syntax shared by the single-file exporter and offline preflight.
+// HTML styles are raw text. In SVG and MathML the closing tag is a separate token.
+export function styleEnd(tags, index) {
+  const token = tags[index];
+  if (token.contentEnd != null) return token.contentEnd;
+  if (/\/>$/.test(token.tag)) return token.end;
+  for (let i = index + 1; i < tags.length; i++) {
+    const next = tags[i];
+    if (next.closing && next.name === "style" && next.namespace === token.namespace) return next.start;
+  }
+}
+
 // A quoted image-set option is itself a URL. Quotes inside url() and type()
 // belong to those functions and keep their existing handling.
 export function stringImageSet(text) {
@@ -18,11 +29,12 @@ export function stringImageSet(text) {
   return false;
 }
 
-export const cssComment = /\/\*[\s\S]*?(?:\*\/|$)/.source;
+export const cssComment = /\/\*(?:[^*]|\*(?!\/))*(?:\*\/|$)/.source;
 const cssEscape = /\\(?:[0-9a-f]{1,6}(?:\r\n|[ \t\r\n\f])?|\r\n|[\s\S])/.source;
 const cssString = /"(?:\\(?:\r\n|[\s\S])|[^"\\\r\n\f])*"|'(?:\\(?:\r\n|[\s\S])|[^'\\\r\n\f])*'/.source;
 const cssName = "(?:" + /[-\w\u0080-\uffff]/.source + "|" + cssEscape + ")+";
-const cssTrivia = "(?:[ \\t\\r\\n\\f]+|" + cssComment + ")*";
+// Consume each space or comment exactly once, even when an import has no source.
+const cssTrivia = "(?:[ \\t\\r\\n\\f]|" + cssComment + ")*";
 
 function unescapeCss(value) {
   return value.replace(/\\(?:([0-9a-f]{1,6})(?:\r\n|[ \t\r\n\f])?|(\r\n|[\s\S]))/gi, (_, hex, escaped) => {

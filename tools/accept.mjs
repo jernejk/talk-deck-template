@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { atomicJSON, exists, hash, snapshot, verifyReceipt } from "./qa-receipt.mjs";
+import { atomicJSON, exists, hash, matchesSnapshot, snapshot, verifyReceipt } from "./qa-receipt.mjs";
 import { acquireResourceLock } from "./qa-lock.mjs";
 import { compareLint, lint } from "./lint.mjs";
 import { insertFragment, outsideSlides, selectSlides, slideSections } from "./qa-scope.mjs";
@@ -130,8 +130,8 @@ export async function validateChange(contract, before, after, browser) {
   try { if (outsideSlides(before, contract.slides) !== outsideSlides(after, contract.slides)) problems.push("Changed bytes outside the owned slide."); }
   catch (e) { problems.push(e.message); }
   problems.push(...await textAndStructure(before, after, contract, browser));
-  if ((await snapshot(contract.shared.paths)).digest !== contract.shared.digest) problems.push("Shared library changed after the contract was frozen.");
-  if ((await unchangedSnapshot(contract.unchanged.paths, contract.index)).digest !== contract.unchanged.digest) problems.push("Changed a deck asset or file outside the allowed index fragment.");
+  if (!matchesSnapshot(await snapshot(contract.shared.paths), contract.shared)) problems.push("Shared library changed after the contract was frozen.");
+  if (!matchesSnapshot(await unchangedSnapshot(contract.unchanged.paths, contract.index), contract.unchanged, contract.index)) problems.push("Changed a deck asset or file outside the allowed index fragment.");
   const currentLint = [{ index: contract.index, slideIds: slideSections(after).map(s => s.id), findings: await lint(after, { browser, catalog: basename(dirname(contract.index)) === "catalog" }) }];
   const added = compareLint(contract.lintBaseline, currentLint, { slides: new Map([[contract.index, contract.slides]]) });
   problems.push(...added.map(w => `New lint warning #${w.slide} ${w.check}: ${w.message}`));
