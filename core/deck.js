@@ -3,6 +3,9 @@
   const DECK_TITLE = CONFIG.title || document.title;
   const plugins = [];
   const deck = { all: [], visible: [], index: 0, active: null, showExtras: false, started: false };
+  const allIndex = new Map();
+  const visibleIndex = new Map();
+  const ui = {};
   const slots = new Map(Object.entries(CONFIG.sections || {}));
   let autoSlot = 0;
   const RESERVED_KEYS = "hfnogcr";
@@ -130,18 +133,18 @@
   }
 
   function mountControl(btn) {
-    const nav = $(".deck-nav");
+    const nav = ui.nav || $(".deck-nav");
     if (!nav) return;
-    if (btn.dataset.place === "bar") nav.insertBefore(btn, nav.querySelector('[data-action="options"]'));
-    else $("#deck-options .opt-list").append(btn);
+    if (btn.dataset.place === "bar") nav.insertBefore(btn, ui.optionsBtn || nav.querySelector('[data-action="options"]'));
+    else (ui.optList || $("#deck-options .opt-list")).append(btn);
   }
 
   function toggleOptions(force) {
-    const panel = $("#deck-options");
+    const panel = ui.options;
     const open = force ?? panel.hidden;
     panel.hidden = !open;
-    $('[data-action="options"]').setAttribute("aria-expanded", String(open));
-    $(".deck-nav").classList.toggle("is-open", open);
+    ui.optionsBtn.setAttribute("aria-expanded", String(open));
+    ui.nav.classList.toggle("is-open", open);
   }
 
   function sizeButtons() {
@@ -174,10 +177,19 @@
     });
   }
 
+  function setSlideActive(slide, on) {
+    slide.classList.toggle("is-active", on);
+    slide.inert = !on;
+    slide.setAttribute("aria-hidden", String(!on));
+  }
+
   function decorate() {
     deck.all = Array.from(document.querySelectorAll("section.slide"));
-    deck.all.forEach(slide => {
+    allIndex.clear();
+    deck.all.forEach((slide, i) => {
+      allIndex.set(slide, i);
       slide.tabIndex = -1;
+      setSlideActive(slide, false);
       setSteps(slide, "start");
       slide.setAttribute("aria-roledescription", "slide");
       slide.setAttribute("aria-label", slide.dataset.title || "");
@@ -198,22 +210,29 @@
   }
 
   function refreshVisible(keep, opts = {}) {
-    deck.visible = deck.all.filter(s => deck.showExtras || !s.hasAttribute("data-hidden"));
+    visibleIndex.clear();
+    deck.visible = [];
     deck.all.forEach(s => {
-      const inFlow = deck.visible.includes(s);
+      const inFlow = deck.showExtras || !s.hasAttribute("data-hidden");
+      if (inFlow) {
+        visibleIndex.set(s, deck.visible.length);
+        deck.visible.push(s);
+      }
       s.classList.toggle("is-excluded", !inFlow);
-      const count = s.querySelector(".foot-count");
-      if (count && !inFlow) count.textContent = "presenter extra";
+      if (!inFlow) {
+        const count = s.querySelector(".foot-count");
+        if (count) count.textContent = "presenter extra";
+      }
     });
     deck.visible.forEach((s, i) => {
       const count = s.querySelector(".foot-count");
       if (count) count.textContent = `${i + 1} / ${deck.visible.length}${s.hasAttribute("data-hidden") ? " · extra" : ""}`;
     });
-    $("#badge").hidden = !deck.showExtras;
-    $('[data-action="extras"]').setAttribute("aria-pressed", String(deck.showExtras));
+    ui.badge.hidden = !deck.showExtras;
+    ui.extrasBtn.setAttribute("aria-pressed", String(deck.showExtras));
     renderPicker();
-    const at = keep ? deck.visible.indexOf(keep) : -1;
-    show(at >= 0 ? at : Math.min(deck.index, deck.visible.length - 1), opts);
+    const at = keep ? visibleIndex.get(keep) : undefined;
+    show(at ?? Math.min(deck.index, deck.visible.length - 1), opts);
   }
 
   function setStepVisible(el, visible) {
@@ -276,6 +295,7 @@
     slide.dataset.shown = shown;
     groups.forEach((g, i) => g.forEach(el => setStepVisible(el, i < shown)));
     syncStepHides(slide, groups, shown);
+    return groups;
   }
 
   function show(n, { updateHash = true, stepMode = "start" } = {}) {
@@ -284,40 +304,40 @@
     wake();
     if (activation !== beforeWake) return;
     const before = deck.active;
-    const at = deck.visible.indexOf(target);
-    if (at < 0) return;
+    const at = visibleIndex.get(target);
+    if (at === undefined) return;
     deck.index = at;
     const active = target;
     deck.active = active;
     if (before !== active) activation++;
     const version = activation;
-    if (before !== active) setSteps(active, stepMode);
+    let groups;
+    if (before !== active) groups = setSteps(active, stepMode);
     else if (stepMode === "end") {
       const was = Number(active.dataset.shown) || 0;
-      setSteps(active, "end");
-      syncArrows();
-      stepGroups(active).slice(was).forEach(g => emit("step", g, active));
+      groups = setSteps(active, "end");
+      syncArrows(groups);
+      groups.slice(was).forEach(g => emit("step", g, active));
+      groups = undefined;
     }
     if (version !== activation) return;
     const restoreFocus = before !== active && before?.contains(document.activeElement);
-    deck.all.forEach(s => {
-      const on = s === active;
-      s.classList.toggle("is-active", on);
-      s.inert = !on;
-      s.setAttribute("aria-hidden", String(!on));
-    });
+    if (before !== active) {
+      if (before) setSlideActive(before, false);
+      setSlideActive(active, true);
+    }
 
     if (restoreFocus) active.focus({ preventScroll: true });
 
-    const bar = $("#progress");
+    const bar = ui.progress;
     bar.style.width = `${(deck.index + 1) / deck.visible.length * 100}%`;
     bar.style.setProperty("--accent", accentOf(active));
     const name = active.dataset.title || "Slide";
     document.title = name === DECK_TITLE ? name : `${name} · ${DECK_TITLE}`;
-    $("#sr-status").textContent = `Slide ${deck.index + 1} of ${deck.visible.length}: ${active.dataset.title || ""}`;
+    ui.srStatus.textContent = `Slide ${deck.index + 1} of ${deck.visible.length}: ${active.dataset.title || ""}`;
     renderNotes();
     syncPicker();
-    syncArrows();
+    syncArrows(groups);
     if (before !== active) {
       if (before) {
         before.querySelectorAll("video").forEach(v => {
@@ -342,7 +362,7 @@
       groups[shown].forEach(el => setStepVisible(el, true));
       slide.dataset.shown = shown + 1;
       syncStepHides(slide, groups, shown + 1);
-      syncArrows();
+      syncArrows(groups);
       emit("step", groups[shown], slide);
       return;
     }
@@ -357,7 +377,7 @@
       groups[shown - 1].forEach(el => setStepVisible(el, false));
       slide.dataset.shown = shown - 1;
       syncStepHides(slide, groups, shown - 1);
-      syncArrows();
+      syncArrows(groups);
       emit("unstep", groups[shown - 1], slide);
       return;
     }
@@ -366,11 +386,12 @@
 
   function goTo(slide, opts = {}) {
     if (!slide) return;
-    if (!deck.visible.includes(slide)) {
+    const at = visibleIndex.get(slide);
+    if (at === undefined) {
       deck.showExtras = true;
       refreshVisible(slide, opts);
     } else {
-      show(deck.visible.indexOf(slide), opts);
+      show(at, opts);
     }
   }
 
@@ -409,7 +430,7 @@
       } catch {}
     }
     document.documentElement.classList.toggle("is-still", motionForced);
-    const btn = $('[data-action="motion"]');
+    const btn = ui.motionBtn;
     btn.setAttribute("aria-pressed", String(reducedMotion()));
     btn.disabled = osMotion.matches;
     btn.title = osMotion.matches ? "On in your system settings" : "";
@@ -423,14 +444,14 @@
   }
 
   function renderPicker() {
-    const select = $(".nav-picker select");
+    const select = ui.pickerSelect;
     if (!select) return;
     let group = null, section;
     select.replaceChildren();
     deck.all.forEach((slide, i) => {
-      const n = deck.visible.indexOf(slide);
+      const n = visibleIndex.get(slide);
       const clock = TIMINGS ? plannedClock(slide) : "";
-      const opt = new Option(`${n >= 0 ? n + 1 : "Extra"} · ${slide.dataset.title || "Untitled"}${clock ? ` · ${clock}` : ""}`, i);
+      const opt = new Option(`${n !== undefined ? n + 1 : "Extra"} · ${slide.dataset.title || "Untitled"}${clock ? ` · ${clock}` : ""}`, i);
       if (slide.dataset.section !== section || !group) {
         section = slide.dataset.section;
         group = section ? Object.assign(document.createElement("optgroup"), { label: section }) : select;
@@ -448,35 +469,34 @@
     return "";
   }
 
-  function syncArrows() {
+  function syncArrows(groups) {
     if (!END_ARROWS) return;
     const slide = current(), shown = Number(slide.dataset.shown) || 0;
-    $('[data-action="prev"]').disabled = deck.index === 0 && shown === 0;
-    $('[data-action="next"]').disabled = deck.index === deck.visible.length - 1 && shown >= stepGroups(slide).length;
+    ui.prev.disabled = deck.index === 0 && shown === 0;
+    ui.next.disabled = deck.index === deck.visible.length - 1 && shown >= (groups ?? stepGroups(slide)).length;
   }
 
   function syncPicker() {
-    const picker = $(".nav-picker");
-    if (!picker) return;
-    picker.querySelector("select").value = deck.all.indexOf(current());
-    picker.querySelector("b").textContent = deck.index + 1;
-    picker.querySelector(".picker-count span").textContent = ` / ${deck.visible.length}`;
+    if (!ui.picker) return;
+    ui.pickerSelect.value = allIndex.get(current()) ?? -1;
+    ui.pickerNum.textContent = deck.index + 1;
+    ui.pickerTotal.textContent = ` / ${deck.visible.length}`;
   }
 
   function renderNotes() {
     const slide = current();
     const source = slide.querySelector("aside.notes");
-    $("#notes-title").textContent = `${deck.index + 1} / ${deck.visible.length} · ${slide.dataset.title || ""}`;
-    $("#notes-body").innerHTML = source ? source.innerHTML : "<p>No notes for this slide.</p>";
+    ui.notesTitle.textContent = `${deck.index + 1} / ${deck.visible.length} · ${slide.dataset.title || ""}`;
+    ui.notesBody.innerHTML = source ? source.innerHTML : "<p>No notes for this slide.</p>";
   }
 
   function toggleNotes(force) {
-    const panel = $("#notes-panel");
+    const panel = ui.notesPanel;
     const open = force ?? !panel.classList.contains("is-open");
     panel.classList.toggle("is-open", open);
     panel.inert = !open;
     panel.setAttribute("aria-hidden", String(!open));
-    $('[data-action="notes"]').setAttribute("aria-pressed", String(open));
+    ui.notesBtn.setAttribute("aria-pressed", String(open));
   }
 
   function openDialog(dialog, invoker) {
@@ -577,7 +597,7 @@
       }
       const closer = e.target.closest("dialog [data-close]");
       if (closer) closer.closest("dialog").close();
-      const panel = $("#deck-options");
+      const panel = ui.options;
       if (!panel.hidden && (e.target.closest(".opt-list button") || !e.target.closest('#deck-options, [data-action="options"]'))) toggleOptions(false);
     });
 
@@ -598,8 +618,8 @@
       else if (k === "n" || k === "N") { e.preventDefault(); toggleNotes(); }
       else if (k === "o" || k === "O" || k === "g" || k === "G") { e.preventDefault(); openOverview(); }
       else if (k === "c" || k === "C") { e.preventDefault(); jumpToClose(); }
-      else if (k === "Escape" && !$("#deck-options").hidden) { toggleOptions(false); }
-      else if (k === "Escape" && $("#notes-panel").classList.contains("is-open")) { toggleNotes(false); }
+      else if (k === "Escape" && !ui.options.hidden) { toggleOptions(false); }
+      else if (k === "Escape" && ui.notesPanel.classList.contains("is-open")) { toggleNotes(false); }
       else if (k === "r" || k === "R") { e.preventDefault(); cycleSize(); }
       else if (controlKeys.has(k.toLowerCase())) { e.preventDefault(); controlKeys.get(k.toLowerCase())(); }
     });
@@ -628,7 +648,7 @@
     ["keydown", "pointerdown", "pointermove", "wheel", "touchstart"].forEach(type => document.addEventListener(type, wake, { passive: true, capture: true }));
     if (IDLE_MS) setInterval(() => { if (!resting && Date.now() - lastInput > IDLE_MS) rest(); }, 5000);
 
-    $(".nav-picker select")?.addEventListener("change", e => {
+    ui.pickerSelect?.addEventListener("change", e => {
       goTo(deck.all[e.target.value]);
       focusDeck();
     });
@@ -780,6 +800,29 @@
     addEventListener("resize", measureNav);
     measureNav();
     if (PICKER === "none") nav.querySelector(".nav-picker")?.remove();
+    const picker = nav.querySelector(".nav-picker");
+    const options = $("#deck-options");
+    Object.assign(ui, {
+      nav,
+      prev: nav.querySelector('[data-action="prev"]'),
+      next: nav.querySelector('[data-action="next"]'),
+      picker,
+      pickerSelect: picker?.querySelector("select") || null,
+      pickerNum: picker?.querySelector("b") || null,
+      pickerTotal: picker?.querySelector(".picker-count span") || null,
+      progress: $("#progress"),
+      srStatus: $("#sr-status"),
+      notesTitle: $("#notes-title"),
+      notesBody: $("#notes-body"),
+      notesPanel: $("#notes-panel"),
+      notesBtn: nav.querySelector('[data-action="notes"]'),
+      badge: $("#badge"),
+      options,
+      optionsBtn: nav.querySelector('[data-action="options"]'),
+      optList: options.querySelector(".opt-list"),
+      extrasBtn: options.querySelector('[data-action="extras"]') || $('[data-action="extras"]'),
+      motionBtn: options.querySelector('[data-action="motion"]') || $('[data-action="motion"]')
+    });
     pendingControls.splice(0).forEach(mountControl);
     sizeButtons();
     decorate();
