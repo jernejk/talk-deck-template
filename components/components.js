@@ -836,7 +836,7 @@ const el = (tag, cls, attrs = {}) => Object.assign(document.createElement(tag), 
 const button = (cls, label) => el("button", cls, { type: "button", ariaLabel: label });
 const swallow = e => { if (e.name !== "AbortError" && e.name !== "NotAllowedError") console.error(`Video didn't start: ${e.message}`); };
 const players = new WeakMap();
-const within = root => root.matches(".player") ? [root] : [...root.querySelectorAll(".player")];
+const visible = new WeakSet();
 
 function buildVideo(fig, slide) {
   const v = fig.querySelector("video");
@@ -899,6 +899,7 @@ function buildVideo(fig, slide) {
   }
 
   function play() {
+    if (stage.inert || !slide.classList.contains("is-active")) return;
     if (v.readyState < 1) seekOnMetadata = true;
     if (v.currentTime >= endAt() - 0.05 || v.currentTime < start - 0.05) v.currentTime = start;
     v.play().catch(swallow);
@@ -931,7 +932,12 @@ function buildVideo(fig, slide) {
   };
   players.set(fig, api);
 
-  v.addEventListener("play", () => { started = true; if (!raf) raf = requestAnimationFrame(tick); paint(); });
+  v.addEventListener("play", () => {
+    if (stage.inert || !slide.classList.contains("is-active")) return v.pause();
+    started = true;
+    if (!raf) raf = requestAnimationFrame(tick);
+    paint();
+  });
   ["pause", "ended", "seeked", "volumechange", "durationchange"].forEach(t => v.addEventListener(t, paint));
   v.addEventListener("loadedmetadata", () => {
     if (!started || seekOnMetadata) v.currentTime = start;
@@ -1008,23 +1014,34 @@ Deck.use({
       });
     });
   },
-  enter(slide, deck) {
+  enter(slide) {
+    slide.querySelectorAll(".player").forEach(fig => players.get(fig)?.reset());
+  },
+  media(slide, deck) {
     slide.querySelectorAll(".player").forEach(fig => {
       const p = players.get(fig);
-      p?.reset();
-      if (p && fig.hasAttribute("data-autoplay") && !fig.dataset.youtube && !deck.reducedMotion() && !fig.closest("[data-step]:not(.is-shown)")) p.play();
+      // A step can be on the clip itself. Its generated sibling controls
+      // have to follow the same reveal, including a manual fold toggle.
+      const clip = fig.querySelector("video");
+      const shown = deck.mediaVisible(clip || fig);
+      if (clip) {
+        clip.parentElement.inert = !shown;
+        clip.parentElement.style.visibility = shown ? "" : "hidden";
+      }
+      if (!shown) {
+        if (visible.delete(fig)) p?.pause();
+        return;
+      }
+      if (visible.has(fig)) return;
+      visible.add(fig);
+      if (fig.hasAttribute("data-autoplay") && !fig.dataset.youtube && !deck.reducedMotion()) p?.play();
     });
-  },
-  step(els, slide, deck) {
-    els.flatMap(within).forEach(fig => {
-      if (fig.hasAttribute("data-autoplay") && !fig.dataset.youtube && !deck.reducedMotion()) players.get(fig)?.play();
-    });
-  },
-  unstep(els) {
-    els.flatMap(within).forEach(fig => players.get(fig)?.pause());
   },
   leave(slide) {
-    slide.querySelectorAll(".player").forEach(fig => players.get(fig)?.reset());
+    slide.querySelectorAll(".player").forEach(fig => {
+      visible.delete(fig);
+      players.get(fig)?.reset();
+    });
   }
 });
 })();
@@ -1669,14 +1686,19 @@ Deck.use({
 const videosIn = root => root.matches?.(".video video") ? [root] : [...root.querySelectorAll(".video video")];
 const states = new WeakMap();
 let activeDeck;
-const eligible = (v, deck) => v.closest(".slide") === deck.current() && !v.closest("[data-step]:not(.is-shown)");
+const eligible = (v, deck) => deck.mediaVisible(v);
 const blocked = deck => deck.reducedMotion() || document.documentElement.classList.contains("is-resting");
 function stateFor(v) {
   if (states.has(v)) return states.get(v);
   const s = { owned: false, suspended: false, pending: false, version: 0, pauses: 0 };
   states.set(v, s);
   v.addEventListener("pause", () => {
-    if (s.pauses) { s.pauses--; return; }
+    if (s.pauses) {
+      s.pauses--;
+      // A decoder can deliver its last frame after the synchronous rewind.
+      if (!s.visible && v.paused && v.currentTime !== 0) v.currentTime = 0;
+      return;
+    }
     s.owned = s.suspended = false;
     s.version++;
   });
@@ -1710,11 +1732,14 @@ function start(v, deck, s) {
     if (s.suspended && s.owned && eligible(v, deck) && !blocked(deck)) start(v, deck, s);
   });
 }
-function play(root, deck) {
+function sync(slide, deck) {
   activeDeck = deck;
-  videosIn(root).forEach(v => {
+  videosIn(slide).forEach(v => {
     const s = stateFor(v);
-    if (!eligible(v, deck)) return;
+    const visible = eligible(v, deck);
+    if (visible === !!s.visible) return;
+    s.visible = visible;
+    if (!visible) return stop(v);
     if (blocked(deck)) { s.owned = s.suspended = v.loop && v.muted; return; }
     if (s.pending) { s.owned = s.suspended = true; return; }
     start(v, deck, s);
@@ -1733,18 +1758,16 @@ function reconcile(deck) {
 function stop(root) {
   videosIn(root).forEach(v => {
     const s = stateFor(v);
-    s.version++; s.owned = s.suspended = false;
+    s.version++; s.visible = s.owned = s.suspended = false;
     pause(v, s); v.currentTime = 0;
   });
 }
 Deck.use({
   name: "video",
-  enter(slide, deck) { play(slide, deck); },
-  step(els, slide, deck) { els.forEach(el => play(el, deck)); },
+  media: sync,
   rest(slide, deck) { reconcile(deck); },
   wake(slide, deck) { reconcile(deck); },
   motion() { reconcile(activeDeck); },
-  unstep(els) { els.forEach(stop); },
   leave(slide) { stop(slide); }
 });
 })();

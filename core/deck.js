@@ -72,8 +72,27 @@
     goTo: (slide, opts) => goTo(slide, opts),
     openDialog: (dialog, invoker) => openDialog(dialog, invoker),
     control: opts => control(opts),
-    reducedMotion
+    reducedMotion,
+    mediaVisible
   };
+
+  // preload="none" is only a hint. Keep URLs out of reach of the parser
+  // until the first reveal, then let native controls and plugins share one load.
+  function mediaVisible(el) {
+    // A fold also has a manual reveal path. Its toggle handler removes inert
+    // without advancing the slide, while step-hide always takes precedence.
+    return el.closest(".slide") === deck.active &&
+      !el.closest(".is-step-hidden, details:not([open]), [data-step]:not(.is-shown)[inert]");
+  }
+
+  function syncMedia(slide) {
+    slide.querySelectorAll("video").forEach(v => {
+      if (!mediaVisible(v)) {
+        if (!v.paused && !v.closest(".player,.video")) v.pause();
+      } else if (v.dataset.src && !v.hasAttribute("src")) v.setAttribute("src", v.dataset.src);
+    });
+    emit("media", slide);
+  }
 
   let activation = 0;
   function emit(hook, ...args) {
@@ -84,6 +103,8 @@
           hook === "wake" && (resting || activation !== version)) return;
       try { p[hook]?.(...args, api); } catch (e) { console.error(`Deck plugin "${p.name || "?"}" failed in ${hook}:`, e); }
     });
+    // Folds and other plugins have now applied their final visibility.
+    if (activation === version && (hook === "enter" || hook === "step" || hook === "unstep")) syncMedia(deck.active);
   }
 
   function current() { return deck.visible[deck.index]; }
@@ -298,7 +319,12 @@
     syncPicker();
     syncArrows();
     if (before !== active) {
-      if (before) emit("leave", before);
+      if (before) {
+        before.querySelectorAll("video").forEach(v => {
+          if (!v.paused && !v.closest(".player,.video")) v.pause();
+        });
+        emit("leave", before);
+      }
       if (version === activation) emit("enter", active);
     }
     if (version === activation && updateHash && active.id) {
@@ -757,7 +783,17 @@
     pendingControls.splice(0).forEach(mountControl);
     sizeButtons();
     decorate();
-    deck.all.forEach(slide => emit("init", slide));
+    deck.all.forEach(slide => {
+      emit("init", slide);
+      // Native playback can begin asynchronously after a rapid Back or jump.
+      slide.addEventListener("play", e => {
+        const v = e.target;
+        if (v instanceof HTMLVideoElement && !v.closest(".player,.video") && !mediaVisible(v)) v.pause();
+      }, true);
+      slide.querySelectorAll("details").forEach(fold => fold.addEventListener("toggle", () => {
+        if (slide === deck.active) syncMedia(slide);
+      }));
+    });
     deck.all.forEach(rise);
     wire();
     toggleNotes(false);

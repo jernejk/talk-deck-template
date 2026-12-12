@@ -706,6 +706,26 @@ test("preflight rejects empty, remote and escaping dependencies and points to th
   assert.ok(problems.some(p => p.slide === "story" && p.message.includes("scene-poster")));
 });
 
+test("preflight preserves the reviewed poster pair for lazy clips and flags a changed recording", async t => {
+  const dir = await demoFixture(t), site = join(dir, "site"), baseline = join(dir, "reviewed.json");
+  const write = attr => writeFile(join(site, "index.html"), `<section class="slide" id="clip">
+    <video ${attr}="demo.mp4" poster="screen.svg" preload="none"></video></section>`);
+  await cp(join(ROOT, "slides/assets/sample/demo.mp4"), join(site, "demo.mp4"));
+  await write("src");
+  const original = await author("preflight", dir, "--json");
+  assert.equal(original.status, 0);
+  await writeFile(baseline, original.stdout);
+  await write("data-src");
+  const lazy = await author("preflight", dir, "--baseline", baseline, "--json");
+  assert.equal(lazy.status, 0, lazy.stdout);
+  assert.equal(JSON.parse(lazy.stdout).pairs[0].kind, "video");
+  assert.deepEqual(JSON.parse(lazy.stdout).pairs, JSON.parse(original.stdout).pairs);
+  await writeFile(join(site, "demo.mp4"), "Changed recording");
+  const changed = await author("preflight", dir, "--baseline", baseline, "--json");
+  assert.equal(changed.status, 1);
+  assert.deepEqual(JSON.parse(changed.stdout).problems.map(p => p.check), ["fallback-review"]);
+});
+
 test("preflight checks video sources, eager loading and fallback data within each slide", async t => {
   const dir = await demoFixture(t), site = join(dir, "site");
   await writeFile(join(site, "index.html"), `
@@ -1016,6 +1036,19 @@ test("inline rejects browser-supported local refresh variants without replacing 
   }
 });
 
+test("route reads and preserves Windows line endings when refreshing speaker cues", async t => {
+  const dir = await authoringFixture(t), presenter = join(dir, "PRESENTER.md");
+  await writeFile(join(dir, "index.html"), '<section class="slide" id="alpha" data-title="Alpha"><aside class="notes"><p><b>0:00–1:00.</b> Test</p></aside></section>');
+  await writeFile(presenter, "| # | Slide | Clock | Kind | Cue |\r\n|---|---|---|---|---|\r\n| 1 | Alpha | | Slide | My cue |\r\n");
+  const result = await author("route", dir);
+  assert.equal(result.status, 0, result.stderr);
+  const text = await readFile(presenter, "utf8");
+  assert.match(text, /My cue/);
+  assert.match(text, /0:00–1:00/);
+  assert.doesNotMatch(text, /(?<!\r)\n/);
+  assert.equal((await author("route", dir, "--check")).status, 0);
+});
+
 test("route only pads an omitted cue when clock or Kind identifies the generated cells", async t => {
   const dir = await authoringFixture(t), index = join(dir, "index.html"), presenter = join(dir, "PRESENTER.md");
   const header = "| # | Slide | Clock | Kind | Cue |\n|---|---|---|---|---|\n";
@@ -1054,23 +1087,30 @@ test("video lifecycle revokes pending play on leave/unstep and preserves manual 
   const source=await readFile(join(ROOT,'components/video/video.js'),'utf8');
   let plugin, pending=[], playing=false, resting=false, reduced=false;
   const slide={querySelectorAll:()=>[v]}, other={querySelectorAll:()=>[]};
-  let current=slide,hidden=false;
+  let current=slide,hidden=false,holdPause=false;
   const listeners={};
   const v={muted:true,loop:true,currentTime:5,controls:false,
     get paused(){return !playing;},
     matches:()=>true,closest:s=>s==='.slide'?slide:hidden?{}:null,
     addEventListener:(e,fn)=>listeners[e]=fn,
     play(){playing=true;listeners.play?.();return new Promise((resolve,reject)=>pending.push({resolve,reject}));},
-    pause(){if(playing){playing=false;listeners.pause?.();}}
+    pause(){if(playing){playing=false;if(!holdPause)listeners.pause?.();}}
   };
-  const deck={current:()=>current,reducedMotion:()=>reduced};
+  const deck={current:()=>current,reducedMotion:()=>reduced,mediaVisible:el=>el===v && current===slide && !hidden};
   runInNewContext(source,{Deck:{use:p=>plugin=p},document:{documentElement:{classList:{contains:()=>resting}}},console});
   const flush=async()=>{await new Promise(r=>setImmediate(r));};
-  plugin.enter(slide,deck); current=other;plugin.leave(slide);pending.shift().resolve();await flush();
+  plugin.media(slide,deck); current=other;plugin.leave(slide);pending.shift().resolve();await flush();
   assert.equal(playing,false);assert.equal(v.currentTime,0);
-  current=slide;plugin.enter(slide,deck);hidden=true;plugin.unstep([v]);pending.shift().resolve();await flush();
+  // A late frame can land between the stop and resolution of the pending play.
+  holdPause=true;
+  current=slide; plugin.media(slide,deck); current=other; plugin.leave(slide);
+  v.currentTime=0.25; listeners.pause(); holdPause=false;
+  assert.equal(v.currentTime,0);
+  pending.shift().resolve(); await flush();
+  assert.equal(v.currentTime,0);
+  current=slide;plugin.media(slide,deck);hidden=true;plugin.media(slide,deck);pending.shift().resolve();await flush();
   assert.equal(playing,false);
-  hidden=false;plugin.enter(slide,deck);pending.shift().reject({name:'NotAllowedError'});await flush();
+  hidden=false;plugin.media(slide,deck);pending.shift().reject({name:'NotAllowedError'});await flush();
   assert.equal(v.controls,true);
   // A manual start after refusal must survive rest and reduced motion.
   playing=true;listeners.play();resting=true;plugin.rest(slide,deck);reduced=true;plugin.motion();

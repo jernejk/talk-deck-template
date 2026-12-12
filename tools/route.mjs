@@ -19,7 +19,9 @@ const index = await deckIndex(positionals[0] ?? REPO);
 const html = await readFile(index, "utf8");
 const presenter = [join(dirname(index), "PRESENTER.md"), join(dirname(index), "../PRESENTER.md")];
 const file = (await exists(presenter[0])) ? presenter[0] : (await exists(presenter[1])) ? presenter[1] : fail(`No PRESENTER.md next to ${index}.`);
-const before = await readFile(file, "utf8");
+const source = await readFile(file, "utf8");
+// Windows checkouts can use CRLF. Parse LF tables, then keep the file's line endings.
+const before = source.replaceAll("\r\n", "\n");
 
 const marker = / <!-- deck-slide:([^ ]+) -->\s*$/;
 function tableRow(line, width, titleCol) {
@@ -165,6 +167,6 @@ if (md === before) console.log(`${file} is up to date.`);
 else if (o.check) fail(`${file} is stale: run npm run route${positionals.length ? ` -- ${positionals[0]}` : ""}`);
 else {
   migrations.forEach(message => console.error(message));
-  await writeFile(file, md);
+  await writeFile(file, source.includes("\r\n") ? md.replaceAll("\n", "\r\n") : md);
   console.log(`Updated ${file}.`);
 }
