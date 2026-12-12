@@ -46,6 +46,7 @@
     "upgrade": "node tools/upgrade.mjs",
     "showcase": "node tools/showcase.mjs",
     "inline": "node tools/inline.mjs",
+    "preflight": "node tools/preflight.mjs",
     "route": "node tools/route.mjs",
     "rehearse": "node tools/rehearse.mjs"
   },

@@ -44,7 +44,7 @@ export async function snapshot(paths, { examples } = {}) {
       files.push({ path: label + "/", directory: true });
       for (const name of (await readdir(path)).sort()) {
         if ([".git", "node_modules", ".DS_Store"].includes(name)) continue;
-        await walk(join(path, name), `${label}/${name}`, ancestors);
+        await walk(join(path, name), join(label, name), ancestors);
       }
     } else if (info.isFile()) {
       const bytes = await readFile(path);

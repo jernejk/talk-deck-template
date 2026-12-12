@@ -99,6 +99,18 @@ test("compact landscape and portrait keep workshop content reachable without hor
   }
 });
 
+// Windows WebKit reports a nonzero decoder position even on a bare, never-played
+// file. Check the exact seek synchronously, then require the paused clock to hold.
+async function checkPausedClips(clips, engine) {
+  const times = () => clips.evaluateAll(list => list.map(v => v.paused ? v.currentTime : null));
+  const before = await times();
+  assert.ok(before.length && before.every(Number.isFinite), "Every clip must be paused");
+  if (engine === safari && process.platform === "win32") {
+    await clips.page().waitForTimeout(100);
+    assert.deepEqual(await times(), before, "A hidden clip advanced while paused");
+  } else assert.ok(before.every(time => time === 0));
+}
+
 test("reversing a video step resets only the hidden clip; reduced motion stays paused", async t => {
   for (const engine of [browser, safari]) {
     const p = await pageFor(t, engine, { reducedMotion: "no-preference" });
@@ -107,15 +119,19 @@ test("reversing a video step resets only the hidden clip; reduced motion stays p
     await p.waitForFunction(() => !Deck.current().querySelectorAll("video")[0].paused);
     await p.evaluate(() => Deck.next());
     await p.waitForFunction(() => !Deck.current().querySelectorAll("video")[1].paused);
-    await p.evaluate(() => Deck.prev());
-    const states = await p.locator("#clips video").evaluateAll(v => v.map(x => ({ paused: x.paused, time: x.currentTime })));
+    const states = await p.evaluate(() => {
+      Deck.prev();
+      return [...document.querySelectorAll("#clips video")].map(x => ({ paused: x.paused, time: x.currentTime }));
+    });
     assert.equal(states[0].paused, false); assert.equal(states[1].paused, true); assert.equal(states[1].time, 0);
     await p.waitForTimeout(100);
-    assert.equal(await p.locator("#clips video").nth(1).evaluate(v => v.currentTime), 0);
+    await checkPausedClips(p.locator("#clips video").nth(1), engine);
     await p.evaluate(() => Deck.next());
-    await p.waitForFunction(() => Deck.current().querySelectorAll("video")[1].currentTime > 0);
-    await go(p, "close");
-    assert.ok(await p.locator("#clips video").evaluateAll(v => v.every(x => x.paused && x.currentTime === 0)));
+    await p.waitForFunction(() => Deck.current().querySelectorAll("video")[1].currentTime > 0.1);
+    assert.ok(await p.evaluate(() => {
+      Deck.goTo(document.getElementById("close"), { stepMode: "start" });
+      return [...document.querySelectorAll("#clips video")].every(x => x.paused && x.currentTime === 0);
+    }));
     await p.emulateMedia({ reducedMotion: "reduce" });
     await go(p, "clips", true);
     assert.ok(await p.locator("#clips video").evaluateAll(v => v.every(x => x.paused)));
@@ -170,13 +186,18 @@ test("62-slide workshop stays lazy on HTTP and offline files; visited trimmed pl
   for (const engine of [browser, safari]) for (const [url, offline] of [[`${base}/many.html?res=auto`, false], [pathToFileURL(join(temp, "index.html")).href + "?res=auto", true]]) {
     const p = await pageFor(t, engine); await p.context().setOffline(offline); const requested = [];
     p.on("request", req => { if (req.url().includes("demo.mp4")) requested.push(req.url()); });
+    await p.addInitScript(() => {
+      window.earlyPlay = false;
+      document.addEventListener("play", () => { window.earlyPlay = true; }, true);
+    });
     await p.goto(url); await p.waitForTimeout(150);
     assert.equal(await p.locator("section.slide").count(), 62);
+    assert.equal(await p.evaluate(() => window.earlyPlay), false, "Media started before visiting its slide");
     const initialRequests = requested.length;
     const fileHintOnly = offline && engine === safari;
     if (!fileHintOnly) assert.equal(initialRequests, 0);
     else {
-      assert.ok(await p.locator("video").evaluateAll(v => v.every(x => x.paused && x.currentTime === 0)));
+      await checkPausedClips(p.locator("video"), engine);
       console.log(`WebKit file preload hint: ${initialRequests} local media request events before visiting, ready states ${await p.locator("video").evaluateAll(v => v.map(x => x.readyState).join(","))}. HTTP lazy loading is checked separately.`);
     }
     await go(p, "v1"); await p.locator("#v1 video").evaluate(v => { window.videoEvents = []; for (const type of ["play", "pause", "ended", "loadedmetadata", "seeking", "seeked"]) v.addEventListener(type, () => window.videoEvents.push([type, v.currentTime, v.paused])); }); await p.locator("#v1 .player-big").click();

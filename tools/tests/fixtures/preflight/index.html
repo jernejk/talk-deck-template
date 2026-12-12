@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Demo preflight fixture</title>
+<script>const example = '<img src="ignored.png">'</script>
+<template><iframe src="inert.html"></iframe></template>
+<section class="slide" id="walkthrough" data-live="Queue">
+  <figure class="embed" data-cap="20" data-step>
+    <div class="embed-bar"></div>
+    <div class="embed-view">
+      <img class="embed-shot" src="screen.svg" alt="Drawn queue">
+      <iframe title="Queue > details" class='embed-frame' data-src='demo/panel.html?mode=small#queue'></iframe>
+    </div>
+  </figure>
+  <aside class="notes"><p class="live">Try it for 20 seconds.</p></aside>
+</section>
+<section class="slide" id="extra" data-hidden>
+  <figure class="embed">
+    <div class="embed-bar"></div>
+    <iframe class="embed-frame" data-src="demo/panel.html" title="Try it"></iframe>
+  </figure>
+</section>
