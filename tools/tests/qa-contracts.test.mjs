@@ -1087,23 +1087,30 @@ test("video lifecycle revokes pending play on leave/unstep and preserves manual 
   const source=await readFile(join(ROOT,'components/video/video.js'),'utf8');
   let plugin, pending=[], playing=false, resting=false, reduced=false;
   const slide={querySelectorAll:()=>[v]}, other={querySelectorAll:()=>[]};
-  let current=slide,hidden=false;
+  let current=slide,hidden=false,holdPause=false;
   const listeners={};
   const v={muted:true,loop:true,currentTime:5,controls:false,
     get paused(){return !playing;},
     matches:()=>true,closest:s=>s==='.slide'?slide:hidden?{}:null,
     addEventListener:(e,fn)=>listeners[e]=fn,
     play(){playing=true;listeners.play?.();return new Promise((resolve,reject)=>pending.push({resolve,reject}));},
-    pause(){if(playing){playing=false;listeners.pause?.();}}
+    pause(){if(playing){playing=false;if(!holdPause)listeners.pause?.();}}
   };
-  const deck={current:()=>current,reducedMotion:()=>reduced};
+  const deck={current:()=>current,reducedMotion:()=>reduced,mediaVisible:el=>el===v && current===slide && !hidden};
   runInNewContext(source,{Deck:{use:p=>plugin=p},document:{documentElement:{classList:{contains:()=>resting}}},console});
   const flush=async()=>{await new Promise(r=>setImmediate(r));};
-  plugin.enter(slide,deck); current=other;plugin.leave(slide);pending.shift().resolve();await flush();
+  plugin.media(slide,deck); current=other;plugin.leave(slide);pending.shift().resolve();await flush();
   assert.equal(playing,false);assert.equal(v.currentTime,0);
-  current=slide;plugin.enter(slide,deck);hidden=true;plugin.unstep([v]);pending.shift().resolve();await flush();
+  // A late frame can land between the stop and resolution of the pending play.
+  holdPause=true;
+  current=slide; plugin.media(slide,deck); current=other; plugin.leave(slide);
+  v.currentTime=0.25; listeners.pause(); holdPause=false;
+  assert.equal(v.currentTime,0);
+  pending.shift().resolve(); await flush();
+  assert.equal(v.currentTime,0);
+  current=slide;plugin.media(slide,deck);hidden=true;plugin.media(slide,deck);pending.shift().resolve();await flush();
   assert.equal(playing,false);
-  hidden=false;plugin.enter(slide,deck);pending.shift().reject({name:'NotAllowedError'});await flush();
+  hidden=false;plugin.media(slide,deck);pending.shift().reject({name:'NotAllowedError'});await flush();
   assert.equal(v.controls,true);
   // A manual start after refusal must survive rest and reduced motion.
   playing=true;listeners.play();resting=true;plugin.rest(slide,deck);reduced=true;plugin.motion();

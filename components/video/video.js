@@ -8,7 +8,12 @@ function stateFor(v) {
   const s = { owned: false, suspended: false, pending: false, version: 0, pauses: 0 };
   states.set(v, s);
   v.addEventListener("pause", () => {
-    if (s.pauses) { s.pauses--; return; }
+    if (s.pauses) {
+      s.pauses--;
+      // A decoder can deliver its last frame after the synchronous rewind.
+      if (!s.visible && v.paused && v.currentTime !== 0) v.currentTime = 0;
+      return;
+    }
     s.owned = s.suspended = false;
     s.version++;
   });

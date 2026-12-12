@@ -899,6 +899,7 @@ function buildVideo(fig, slide) {
   }
 
   function play() {
+    if (stage.inert || !slide.classList.contains("is-active")) return;
     if (v.readyState < 1) seekOnMetadata = true;
     if (v.currentTime >= endAt() - 0.05 || v.currentTime < start - 0.05) v.currentTime = start;
     v.play().catch(swallow);
@@ -931,7 +932,12 @@ function buildVideo(fig, slide) {
   };
   players.set(fig, api);
 
-  v.addEventListener("play", () => { started = true; if (!raf) raf = requestAnimationFrame(tick); paint(); });
+  v.addEventListener("play", () => {
+    if (stage.inert || !slide.classList.contains("is-active")) return v.pause();
+    started = true;
+    if (!raf) raf = requestAnimationFrame(tick);
+    paint();
+  });
   ["pause", "ended", "seeked", "volumechange", "durationchange"].forEach(t => v.addEventListener(t, paint));
   v.addEventListener("loadedmetadata", () => {
     if (!started || seekOnMetadata) v.currentTime = start;
@@ -1014,7 +1020,15 @@ Deck.use({
   media(slide, deck) {
     slide.querySelectorAll(".player").forEach(fig => {
       const p = players.get(fig);
-      if (!deck.mediaVisible(fig)) {
+      // A step can be on the clip itself. Its generated sibling controls
+      // have to follow the same reveal, including a manual fold toggle.
+      const clip = fig.querySelector("video");
+      const shown = deck.mediaVisible(clip || fig);
+      if (clip) {
+        clip.parentElement.inert = !shown;
+        clip.parentElement.style.visibility = shown ? "" : "hidden";
+      }
+      if (!shown) {
         if (visible.delete(fig)) p?.pause();
         return;
       }
@@ -1679,7 +1693,12 @@ function stateFor(v) {
   const s = { owned: false, suspended: false, pending: false, version: 0, pauses: 0 };
   states.set(v, s);
   v.addEventListener("pause", () => {
-    if (s.pauses) { s.pauses--; return; }
+    if (s.pauses) {
+      s.pauses--;
+      // A decoder can deliver its last frame after the synchronous rewind.
+      if (!s.visible && v.paused && v.currentTime !== 0) v.currentTime = 0;
+      return;
+    }
     s.owned = s.suspended = false;
     s.version++;
   });

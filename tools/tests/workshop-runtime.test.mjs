@@ -503,6 +503,28 @@ test("a step on the video element itself starts and stops on reveal and reverse"
   assert.equal(await p.locator("#clips video").nth(1).evaluate(v => v.paused && v.currentTime === 0), true);
 });
 
+test("direct steps on custom and standalone video respect reveal, reverse and departure", async t => {
+  for (const engine of [browser, safari]) {
+    const p = await pageFor(t, engine, { reducedMotion: "no-preference" });
+    const movie = '<video data-step="clips" muted loop playsinline preload="none" data-src="/slides/assets/sample/demo.mp4"></video>';
+    const body = html(slide("movies", '<figure class="player" data-autoplay>' + movie + '</figure>' + movie)
+      + slide("close", ""));
+    await p.route("**/direct.html*", r => r.fulfill({ contentType: "text/html", body }));
+    await p.goto(`${base}/direct.html?res=auto#movies`);
+    assert.equal(await p.locator("video[src]").count(), 0);
+    assert.equal(await p.locator(".player-toggle").isVisible(), false);
+    for (const exit of ["reverse", "leave"]) {
+      await p.evaluate(() => Deck.next());
+      await p.waitForFunction(() => document.querySelector(".player video").currentTime > 0);
+      await p.locator("#movies > video").evaluate(v => v.play());
+      assert.ok(await p.locator("#movies video").evaluateAll(vs => vs.length === 2 && vs.every(v => !v.paused)));
+      if (exit === "reverse") await p.evaluate(() => Deck.prev());
+      else await go(p, "close");
+      assert.ok(await p.locator("#movies video").evaluateAll(vs => vs.every(v => v.paused)));
+    }
+  }
+});
+
 test("a refused autoplay leaves native play controls available", async t => {
   const p = await pageFor(t, browser, { reducedMotion: "no-preference" });
   await p.goto(`${base}/fixture.html?res=auto#clips`);

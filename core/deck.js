@@ -86,8 +86,10 @@
   }
 
   function syncMedia(slide) {
-    slide.querySelectorAll("video[data-src]:not([src])").forEach(v => {
-      if (v.dataset.src && mediaVisible(v)) v.setAttribute("src", v.dataset.src);
+    slide.querySelectorAll("video").forEach(v => {
+      if (!mediaVisible(v)) {
+        if (!v.paused && !v.closest(".player,.video")) v.pause();
+      } else if (v.dataset.src && !v.hasAttribute("src")) v.setAttribute("src", v.dataset.src);
     });
     emit("media", slide);
   }
@@ -317,7 +319,12 @@
     syncPicker();
     syncArrows();
     if (before !== active) {
-      if (before) emit("leave", before);
+      if (before) {
+        before.querySelectorAll("video").forEach(v => {
+          if (!v.paused && !v.closest(".player,.video")) v.pause();
+        });
+        emit("leave", before);
+      }
       if (version === activation) emit("enter", active);
     }
     if (version === activation && updateHash && active.id) {
@@ -778,6 +785,11 @@
     decorate();
     deck.all.forEach(slide => {
       emit("init", slide);
+      // Native playback can begin asynchronously after a rapid Back or jump.
+      slide.addEventListener("play", e => {
+        const v = e.target;
+        if (v instanceof HTMLVideoElement && !v.closest(".player,.video") && !mediaVisible(v)) v.pause();
+      }, true);
       slide.querySelectorAll("details").forEach(fold => fold.addEventListener("toggle", () => {
         if (slide === deck.active) syncMedia(slide);
       }));
