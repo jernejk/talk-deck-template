@@ -72,27 +72,37 @@
     goTo: (slide, opts) => goTo(slide, opts),
     openDialog: (dialog, invoker) => openDialog(dialog, invoker),
     control: opts => control(opts),
-    reducedMotion
+    reducedMotion,
+    mediaVisible
   };
 
   // preload="none" is only a hint. Keep URLs out of reach of the parser
   // until the first reveal, then let native controls and plugins share one load.
-  function revealVideos(slide) {
+  function mediaVisible(el) {
+    // A fold also has a manual reveal path. Its toggle handler removes inert
+    // without advancing the slide, while step-hide always takes precedence.
+    return el.closest(".slide") === deck.active &&
+      !el.closest(".is-step-hidden, details:not([open]), [data-step]:not(.is-shown)[inert]");
+  }
+
+  function syncMedia(slide) {
     slide.querySelectorAll("video[data-src]:not([src])").forEach(v => {
-      if (v.dataset.src && !v.closest("[data-step]:not(.is-shown)")) v.setAttribute("src", v.dataset.src);
+      if (v.dataset.src && mediaVisible(v)) v.setAttribute("src", v.dataset.src);
     });
+    emit("media", slide);
   }
 
   let activation = 0;
   function emit(hook, ...args) {
     const version = activation;
-    if (hook === "enter" || hook === "step") revealVideos(deck.active);
     plugins.forEach(p => {
       if (hook === "enter" && activation !== version ||
           hook === "rest" && (!resting || activation !== version) ||
           hook === "wake" && (resting || activation !== version)) return;
       try { p[hook]?.(...args, api); } catch (e) { console.error(`Deck plugin "${p.name || "?"}" failed in ${hook}:`, e); }
     });
+    // Folds and other plugins have now applied their final visibility.
+    if (activation === version && (hook === "enter" || hook === "step" || hook === "unstep")) syncMedia(deck.active);
   }
 
   function current() { return deck.visible[deck.index]; }
@@ -766,7 +776,12 @@
     pendingControls.splice(0).forEach(mountControl);
     sizeButtons();
     decorate();
-    deck.all.forEach(slide => emit("init", slide));
+    deck.all.forEach(slide => {
+      emit("init", slide);
+      slide.querySelectorAll("details").forEach(fold => fold.addEventListener("toggle", () => {
+        if (slide === deck.active) syncMedia(slide);
+      }));
+    });
     deck.all.forEach(rise);
     wire();
     toggleNotes(false);

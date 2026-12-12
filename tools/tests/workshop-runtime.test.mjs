@@ -210,6 +210,35 @@ test("lazy video URLs attach on the first visible step and survive reverse and r
   }
 });
 
+test("lazy video follows reverse reveals and manually opened folds", async t => {
+  for (const engine of [browser, safari]) {
+    const p = await pageFor(t, engine);
+    const player = clip(3).replace('class="video"', 'class="player"');
+    const body = html(slide("first", "") + slide("back", '<div data-step data-step-hide="result">' + clip(1)
+      + player.replace('class="player"', 'class="player" data-autoplay') + '</div><p data-step="result">Done</p>')
+      + slide("fold", '<details class="fold"><summary>Watch</summary><div data-step class="fold-body">' + player + '</div></details>'))
+      .replaceAll(' src="/slides/assets/sample/demo.mp4', ' data-src="/slides/assets/sample/demo.mp4');
+    await p.route("**/back.html*", r => r.fulfill({ contentType: "text/html", body }));
+    await p.goto(`${base}/back.html?res=auto#first`);
+    await p.emulateMedia({ reducedMotion: "no-preference" });
+    await go(p, "back", true);
+    assert.equal(await p.locator("video[src]").count(), 0);
+    await p.evaluate(() => Deck.prev());
+    await p.waitForFunction(() => [...document.querySelectorAll("#back video")].every(v => !v.paused && v.currentTime > 0));
+    assert.equal(await p.locator("#back video[src]").count(), 2);
+    await p.evaluate(() => Deck.next());
+    await p.waitForFunction(() => [...document.querySelectorAll("#back video")].every(v => v.paused));
+    await go(p, "fold");
+    assert.equal(await p.locator("#fold video[src]").count(), 0);
+    await p.click("#fold summary");
+    await p.waitForSelector("#fold video[src]", { state: "attached" });
+    await p.click("#fold .player-big");
+    await p.waitForFunction(() => document.querySelector("#fold video").currentTime > 0);
+    await p.click("#fold summary");
+    await p.waitForFunction(() => document.querySelector("#fold video").paused);
+  }
+});
+
 test("cancelled media requires decoded metadata in the owner or its exact resolution preview", async t => {
   for (const engine of [browser, safari]) {
     const p = await pageFor(t, engine);

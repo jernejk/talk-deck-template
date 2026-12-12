@@ -1036,6 +1036,19 @@ test("inline rejects browser-supported local refresh variants without replacing 
   }
 });
 
+test("route reads and preserves Windows line endings when refreshing speaker cues", async t => {
+  const dir = await authoringFixture(t), presenter = join(dir, "PRESENTER.md");
+  await writeFile(join(dir, "index.html"), '<section class="slide" id="alpha" data-title="Alpha"><aside class="notes"><p><b>0:00–1:00.</b> Test</p></aside></section>');
+  await writeFile(presenter, "| # | Slide | Clock | Kind | Cue |\r\n|---|---|---|---|---|\r\n| 1 | Alpha | | Slide | My cue |\r\n");
+  const result = await author("route", dir);
+  assert.equal(result.status, 0, result.stderr);
+  const text = await readFile(presenter, "utf8");
+  assert.match(text, /My cue/);
+  assert.match(text, /0:00–1:00/);
+  assert.doesNotMatch(text, /(?<!\r)\n/);
+  assert.equal((await author("route", dir, "--check")).status, 0);
+});
+
 test("route only pads an omitted cue when clock or Kind identifies the generated cells", async t => {
   const dir = await authoringFixture(t), index = join(dir, "index.html"), presenter = join(dir, "PRESENTER.md");
   const header = "| # | Slide | Clock | Kind | Cue |\n|---|---|---|---|---|\n";

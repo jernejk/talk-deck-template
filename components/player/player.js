@@ -12,7 +12,7 @@ const el = (tag, cls, attrs = {}) => Object.assign(document.createElement(tag), 
 const button = (cls, label) => el("button", cls, { type: "button", ariaLabel: label });
 const swallow = e => { if (e.name !== "AbortError" && e.name !== "NotAllowedError") console.error(`Video didn't start: ${e.message}`); };
 const players = new WeakMap();
-const within = root => root.matches(".player") ? [root] : [...root.querySelectorAll(".player")];
+const visible = new WeakSet();
 
 function buildVideo(fig, slide) {
   const v = fig.querySelector("video");
@@ -184,22 +184,25 @@ Deck.use({
       });
     });
   },
-  enter(slide, deck) {
+  enter(slide) {
+    slide.querySelectorAll(".player").forEach(fig => players.get(fig)?.reset());
+  },
+  media(slide, deck) {
     slide.querySelectorAll(".player").forEach(fig => {
       const p = players.get(fig);
-      p?.reset();
-      if (p && fig.hasAttribute("data-autoplay") && !fig.dataset.youtube && !deck.reducedMotion() && !fig.closest("[data-step]:not(.is-shown)")) p.play();
+      if (!deck.mediaVisible(fig)) {
+        if (visible.delete(fig)) p?.pause();
+        return;
+      }
+      if (visible.has(fig)) return;
+      visible.add(fig);
+      if (fig.hasAttribute("data-autoplay") && !fig.dataset.youtube && !deck.reducedMotion()) p?.play();
     });
-  },
-  step(els, slide, deck) {
-    els.flatMap(within).forEach(fig => {
-      if (fig.hasAttribute("data-autoplay") && !fig.dataset.youtube && !deck.reducedMotion()) players.get(fig)?.play();
-    });
-  },
-  unstep(els) {
-    els.flatMap(within).forEach(fig => players.get(fig)?.pause());
   },
   leave(slide) {
-    slide.querySelectorAll(".player").forEach(fig => players.get(fig)?.reset());
+    slide.querySelectorAll(".player").forEach(fig => {
+      visible.delete(fig);
+      players.get(fig)?.reset();
+    });
   }
 });
