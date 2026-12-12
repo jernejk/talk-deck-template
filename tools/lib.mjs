@@ -245,7 +245,7 @@ async function writeSkills(root, docs) {
 export async function writeTooling(root, name) {
   await mkdir(join(root, "tools"), { recursive: true });
   // inline.mjs and route.mjs import lib.mjs, so it comes too. Its REPO is then the deck folder.
-  for (const f of ["tools/qa.mjs", "tools/qa-features.mjs", "tools/qa-scenes.mjs", "tools/stills.mjs", "tools/qa-lock.mjs", "tools/qa-receipt.mjs", "tools/qa-scope.mjs", "tools/accept.mjs", "tools/perf.mjs", "tools/lint.mjs", "tools/numbers.mjs", "tools/numbers-lib.mjs", "tools/checks-lib.mjs", "tools/words.mjs", "tools/contrast.mjs", "tools/textsize.mjs", "tools/inline.mjs", "tools/route.mjs", "tools/lib.mjs", "tools/qr.swift", "package-lock.json"]) await cp(join(REPO, f), join(root, f));
+  for (const f of ["tools/qa.mjs", "tools/qa-features.mjs", "tools/qa-scenes.mjs", "tools/stills.mjs", "tools/qa-lock.mjs", "tools/qa-receipt.mjs", "tools/qa-scope.mjs", "tools/accept.mjs", "tools/perf.mjs", "tools/lint.mjs", "tools/numbers.mjs", "tools/numbers-lib.mjs", "tools/checks-lib.mjs", "tools/words.mjs", "tools/contrast.mjs", "tools/textsize.mjs", "tools/inline.mjs", "tools/resource-refs.mjs", "tools/preflight.mjs", "tools/route.mjs", "tools/lib.mjs", "tools/qr.swift", "package-lock.json"]) await cp(join(REPO, f), join(root, f));
   for (const f of ["rehearse.mjs", "rehearse-script.mjs", "rehearse-audio.mjs", "rehearse-video.mjs", "rehearse-mux.swift"]) {
     await cp(join(REPO, "tools", f), join(root, "tools", f));
   }
@@ -254,7 +254,7 @@ export async function writeTooling(root, name) {
   await symlink("AGENTS.md", join(root, "CLAUDE.md"));
   await writeSkills(root, docs);
   const { type, scripts, devDependencies } = JSON.parse(await readFile(join(REPO, "package.json"), "utf8"));
-  const pkg = { name: name.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "talk-deck", private: true, type, scripts: { qa: scripts.qa, stills: scripts.stills, accept: scripts.accept, perf: scripts.perf, lint: scripts.lint, numbers: scripts.numbers, words: scripts.words, contrast: scripts.contrast, textsize: scripts.textsize, inline: scripts.inline, route: scripts.route, rehearse: scripts.rehearse }, devDependencies };
+  const pkg = { name: name.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "talk-deck", private: true, type, scripts: { qa: scripts.qa, stills: scripts.stills, accept: scripts.accept, perf: scripts.perf, lint: scripts.lint, numbers: scripts.numbers, words: scripts.words, contrast: scripts.contrast, textsize: scripts.textsize, inline: scripts.inline, preflight: scripts.preflight, route: scripts.route, rehearse: scripts.rehearse }, devDependencies };
   await writeFile(join(root, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
   await writeFile(join(root, ".gitignore"), "node_modules/\nqa/\nrehearsal/\n.DS_Store\nstandalone.html\nPENDING.json\n**/__pycache__/\n");
 }

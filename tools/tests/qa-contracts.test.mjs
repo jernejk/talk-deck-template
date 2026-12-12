@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { cp, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { join, resolve, dirname } from "node:path";
 import { tmpdir } from "node:os";
-import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { spawn, spawnSync } from "node:child_process";
 import { selectSlides, slideSections, outsideSlides, insertFragment } from "../qa-scope.mjs";
 import { acquireOutputLock, acquireResourceLock } from "../qa-lock.mjs";
 import { nativeWebkitControlDiagnostic } from "../qa-features.mjs";
-import { assertDeckInput, assertOutputBoundary, fingerprint, fingerprintPlan, snapshot } from "../qa-receipt.mjs";
+import { assertDeckInput, assertOutputBoundary, fingerprint, fingerprintPlan, hash, matchesSnapshot, snapshot } from "../qa-receipt.mjs";
 import { lint } from "../lint.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -41,7 +41,8 @@ async function fixture(t, { missingWebkit = false } = {}) {
     await symlink(join(ROOT, "node_modules/playwright-core"), join(root, "node_modules/playwright-core"));
     const pkg = JSON.parse(await readFile(join(ROOT, "node_modules/playwright/package.json"), "utf8"));
     await writeFile(join(root, "node_modules/playwright/package.json"), JSON.stringify({ type: "module", version: pkg.version, exports: { ".": "./index.mjs", "./package.json": "./package.json" } }));
-    await writeFile(join(root, "node_modules/playwright/index.mjs"), `import { chromium, webkit as real } from ${JSON.stringify(join(ROOT, "node_modules/playwright/index.mjs"))}; export { chromium }; export const webkit = { executablePath: () => real.executablePath(), launch: async () => { throw new Error("seeded WebKit unavailable"); } };`);
+    const playwrightURL = pathToFileURL(join(ROOT, "node_modules/playwright/index.mjs")).href;
+    await writeFile(join(root, "node_modules/playwright/index.mjs"), `import { chromium, webkit as real } from ${JSON.stringify(playwrightURL)}; export { chromium }; export const webkit = { executablePath: () => real.executablePath(), launch: async () => { throw new Error("seeded WebKit unavailable"); } };`);
   }
   return root;
 }
@@ -360,7 +361,6 @@ async function authoringFixture(t) {
 }
 
 async function author(tool, dir, ...args) {
-  const { spawnSync } = await import("node:child_process");
   const r = spawnSync(process.execPath, [join(ROOT, "tools", tool + ".mjs"), dir, ...args], { encoding: "utf8" });
   assert.ifError(r.error);
   return r;
@@ -491,6 +491,251 @@ test("strict scan and add preserve boundaries around SVG and MathML titles", asy
   assert.throws(() => slideSections(a + a), /unique id/);
 });
 
+test("QA inventory keys use the platform file paths served to offline demos", async t => {
+  const dir = await authoringFixture(t), nested = join(dir, "demo", "panel.html");
+  await mkdir(dirname(nested));
+  await writeFile(nested, "<p>Local page</p>");
+  const file = (await snapshot([dir])).files.find(f => f.sha256);
+  assert.equal(file.path, nested);
+  assert.equal(file.target, undefined);
+});
+
+test("Windows accepts frozen fragment paths without overlooking asset edits or alias changes", { skip: process.platform !== "win32" }, async t => {
+  const dir = await authoringFixture(t), index = join(dir, "index.html"), nested = join(dir, "demo/panel.html");
+  await mkdir(dirname(nested));
+  await writeFile(index, "before");
+  await writeFile(nested, "panel");
+  const files = [
+    { path: dir + "/", directory: true },
+    { path: dir + "/demo/", directory: true },
+    { path: dir + "/demo/panel.html", target: nested, bytes: 5, sha256: hash("panel") },
+    { path: dir + "/index.html", target: index, bytes: 6, sha256: hash("before") }
+  ];
+  const frozen = { digest: hash(files), files };
+  const current = await snapshot([dir]);
+  assert.ok(matchesSnapshot(current, frozen));
+  const assets = { digest: hash(current.files.filter(f => f.path !== index)) };
+  assert.ok(matchesSnapshot(assets, frozen, index));
+  const alias = files.with(2, { ...files[2], target: join(dir, "other.html") });
+  assert.ok(!matchesSnapshot(assets, { files: alias, digest: hash(alias) }, index));
+  await writeFile(nested, "updated");
+  assert.ok(!matchesSnapshot(await snapshot([dir]), frozen));
+});
+
+async function demoFixture(t) {
+  const dir = await authoringFixture(t);
+  await cp(join(ROOT, "tools/tests/fixtures/preflight"), join(dir, "site"), { recursive: true });
+  return dir;
+}
+
+test("preflight follows inline SVG styles in frames and fingerprints their imports", async t => {
+  const dir = await demoFixture(t), demo = join(dir, "site/demo"), baseline = join(dir, "reviewed.json");
+  await writeFile(join(demo, "panel.html"), `<svg><style/><style>@import /* theme */ "theme.css";</style>
+    <style>rect { fill: url(missing.svg) }</style></svg>
+    <template><svg><style>@import "inert.css";</style></svg></template>`);
+  const missing = await author("preflight", dir, "--json");
+  assert.equal(missing.status, 1);
+  const { problems } = JSON.parse(missing.stdout);
+  for (const slide of ["walkthrough", "extra"]) {
+    const rows = problems.filter(p => p.slide === slide);
+    assert.equal(rows.length, 2);
+    assert.ok(rows.every(p => p.file === "demo/panel.html" && p.check === "missing-asset"));
+    assert.match(rows[0].message, /@import .*demo\/theme\.css/);
+    assert.match(rows[1].message, /CSS url\(\) .*demo\/missing\.svg/);
+  }
+  await writeFile(join(demo, "theme.css"), '@import "layout.css";');
+  await writeFile(join(demo, "missing.svg"), "<svg/>");
+  const clean = await author("preflight", dir, "--json");
+  assert.equal(clean.status, 0, clean.stdout);
+  assert.equal(JSON.parse(clean.stdout).files, 5);
+  await writeFile(baseline, clean.stdout);
+  await writeFile(join(demo, "layout.css"), "rect { fill: teal }");
+  const stale = await author("preflight", dir, "--baseline", baseline);
+  assert.equal(stale.status, 1);
+  assert.match(stale.stdout, /#walkthrough .*fallback-review.*panel\.html/);
+});
+
+test("preflight skips malformed imports promptly and still reads commented imports", async t => {
+  const dir = await demoFixture(t);
+  await writeFile(join(dir, "site/demo/layout.css"), '@import' + " ".repeat(1000) + '; @import' + "/* gap */ ".repeat(40) +
+    '; @import /* a */  /* b */ url("lost.css" /* c */); /* @import "ignored.css"; */');
+  const result = spawnSync(process.execPath, [join(ROOT, "tools/preflight.mjs"), dir, "--json"], { encoding: "utf8", timeout: 5000 });
+  assert.ifError(result.error);
+  assert.equal(result.status, 1);
+  const { problems } = JSON.parse(result.stdout);
+  assert.equal(problems.length, 2);
+  assert.ok(problems.every(p => p.file === "demo/layout.css" && p.message.includes("demo/lost.css")));
+});
+
+test("preflight reports reviewed pairs even when their slide was deleted", async t => {
+  const dir = await demoFixture(t), index = join(dir, "site/index.html"), baseline = join(dir, "reviewed.json");
+  await writeFile(baseline, (await author("preflight", dir, "--json")).stdout);
+  await writeFile(index, '<section class="slide" id="extra"></section>');
+  const lost = await author("preflight", dir, "--baseline", baseline, "--json");
+  assert.equal(lost.status, 1);
+  const { problems } = JSON.parse(lost.stdout);
+  assert.deepEqual(problems.map(p => [p.slide, p.file, p.check]), [["walkthrough", "index.html", "fallback-review"]]);
+  assert.match(problems[0].message, /embed 1/);
+});
+
+test("preflight keeps the second pair in its reviewed slot when the first goes missing", async t => {
+  const dir = await demoFixture(t), site = join(dir, "site"), baseline = join(dir, "reviewed.json");
+  const embed = (page, shot = "screen.svg") => `<figure class="embed" data-cap="20"><div class="embed-bar"></div>
+    <img class="embed-shot" src="${shot}"><iframe class="embed-frame" data-src="${page}"></iframe></figure>`;
+  const write = first => writeFile(join(site, "index.html"), `<section class="slide" id="two">${first}${embed("demo/panel.html")}</section>`);
+  await writeFile(join(site, "first.html"), "<p>First</p>");
+  await write(embed("first.html"));
+  const clean = await author("preflight", dir, "--json");
+  assert.equal(clean.status, 0);
+  const second = JSON.parse(clean.stdout).pairs[1];
+  await writeFile(baseline, clean.stdout);
+  for (const first of [embed("missing.html"), embed("first.html", "missing.svg"), embed("first.html", ""), embed("https://example.invalid"), ""]) {
+    await write(first);
+    const lost = await author("preflight", dir, "--baseline", baseline, "--json");
+    assert.equal(lost.status, 1);
+    const { pairs, problems } = JSON.parse(lost.stdout);
+    assert.deepEqual(pairs, [second]);
+    const reviews = problems.filter(p => p.check === "fallback-review");
+    assert.equal(reviews.length, 1);
+    assert.match(reviews[0].message, /embed 1 .*no longer paired/);
+  }
+  await write(embed("missing.html"));
+  assert.deepEqual(JSON.parse((await author("preflight", dir, "--json")).stdout).pairs, [second]);
+  await writeFile(join(site, "first.svg"), "<svg/>");
+  await write(embed("first.html", "first.svg"));
+  await writeFile(baseline, (await author("preflight", dir, "--json")).stdout);
+  await write("");
+  await writeFile(join(site, "demo/layout.css"), "p { color: blue }");
+  const stale = await author("preflight", dir, "--baseline", baseline);
+  assert.match(stale.stdout, /embed 1 .*no longer paired/);
+  assert.match(stale.stdout, /panel\.html .*unchanged screen\.svg/);
+});
+
+test("preflight is read-only and compares portable hashes across nested CSS, demo and poster edits", async t => {
+  const dir = await demoFixture(t), site = join(dir, "site"), baseline = join(dir, "reviewed.json");
+  const before = await snapshot([dir]);
+  const result = await author("preflight", dir, "--json");
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal((await snapshot([dir])).digest, before.digest);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.slides, 2);
+  assert.equal(report.files, 3);
+  assert.deepEqual(report.pairs.map(p => [p.slide, p.kind]), [["walkthrough", "embed"]]);
+  assert.ok(!result.stdout.includes(dir) && !result.stdout.includes("small"));
+  await writeFile(baseline, result.stdout);
+  const moved = join(dir, "new folder");
+  await rename(site, moved);
+  const check = () => author("preflight", join(moved, "index.html"), "--baseline", baseline);
+  assert.equal((await check()).status, 0);
+  await writeFile(join(moved, "demo/layout.css"), "#queue { color: teal }");
+  const stale = await check();
+  assert.equal(stale.status, 1);
+  assert.match(stale.stdout, /#walkthrough .*fallback-review.*demo\/panel\.html.*screen\.svg/);
+  await writeFile(join(moved, "screen.svg"), '<svg xmlns="http://www.w3.org/2000/svg"><text>New queue</text></svg>');
+  assert.equal((await check()).status, 0);
+  const index = join(moved, "index.html");
+  const original = await readFile(index, "utf8");
+  await writeFile(index, original.replace('data-live="Queue"', "").replace('data-cap="20"', "").replace('class="embed-shot"', ""));
+  const lost = await check();
+  assert.equal(lost.status, 1);
+  assert.match(lost.stdout, /#walkthrough .*fallback-review.*no longer paired/);
+  const reduced = await author("preflight", moved, "--json");
+  await writeFile(baseline, reduced.stdout);
+  await writeFile(index, original);
+  assert.match((await check()).stdout, /#walkthrough .*fallback-review.*new embed/);
+  await writeFile(baseline, "{}");
+  assert.match((await check()).stderr, /reviewed preflight/);
+});
+
+test("preflight traces broken nested dependencies back to each slide, including extras", async t => {
+  const dir = await demoFixture(t), demo = join(dir, "site/demo");
+  await writeFile(join(demo, "layout.css"), '@import "layout.css"; div { background: url("art%20work.png?v=2#x") }');
+  await writeFile(join(demo, "panel.html"), '<link rel="stylesheet" href="layout.css"><iframe src="child.html"></iframe>');
+  await writeFile(join(demo, "child.html"), '<script src="missing.js"></script><iframe src="panel.html"></iframe>');
+  const result = await author("preflight", join(dir, "site"), "--json");
+  assert.equal(result.status, 1);
+  const { problems } = JSON.parse(result.stdout);
+  for (const slide of ["walkthrough", "extra"]) {
+    const rows = problems.filter(p => p.slide === slide);
+    assert.equal(rows.length, 3);
+    assert.ok(rows.some(p => p.file === "demo/layout.css" && p.message.includes("demo/art work.png")));
+    assert.ok(rows.some(p => p.file === "demo/child.html" && p.message.includes("demo/missing.js")));
+    assert.ok(rows.some(p => p.check === "recursive-frame"));
+  }
+});
+
+test("preflight ties each optional live page to its own screenshot without disclosing online URLs", async t => {
+  const dir = await demoFixture(t), index = join(dir, "site/index.html");
+  const live = (await readFile(index, "utf8")).replace(/demo\/panel\.html\?[^']+/, "https://example.invalid/online?mode=test");
+  await writeFile(index, live);
+  const optional = await author("preflight", dir, "--json");
+  assert.equal(optional.status, 0);
+  assert.equal(JSON.parse(optional.stdout).warnings[0].check, "online-demo");
+  assert.doesNotMatch(optional.stdout, /example\.invalid|mode=test/);
+  await writeFile(index, live.replace('class="embed-shot"', 'class="logo"').replace("<aside", '<img src="screen.svg"><aside'));
+  const missing = await author("preflight", dir);
+  assert.equal(missing.status, 1);
+  assert.match(missing.stdout, /#walkthrough .*missing-fallback.*embed-shot/);
+  assert.match(missing.stdout, /online-asset/);
+  assert.doesNotMatch(missing.stdout, /example\.invalid|mode=test/);
+});
+
+test("preflight rejects empty, remote and escaping dependencies and points to the broken controls", async t => {
+  const dir = await demoFixture(t), site = join(dir, "site");
+  await writeFile(join(site, "empty.js"), "");
+  await writeFile(join(dir, "outside.html"), "<p>Outside the site</p>");
+  await writeFile(join(site, "index.html"), `
+    <script src="empty.js"></script><link rel="stylesheet" href="//example.invalid/font.css">
+    <section class="slide" id="door" data-live="Demo" data-deck-interactive>
+      <figure class="embed"><iframe class="embed-frame" src="../outside.html"></iframe></figure>
+      <a href="missing.html">Try it</a><video src="missing.mp4"></video>
+      <aside class="notes"><img class="embed-shot" src="screen.svg"></aside>
+    </section>
+    <section class="slide" id="story">
+      <figure class="scene"><iframe class="scene-frame" data-src=""></iframe></figure>
+    </section>`);
+  const result = await author("preflight", dir, "--json");
+  assert.equal(result.status, 1);
+  const { problems } = JSON.parse(result.stdout);
+  const checks = id => problems.filter(p => p.slide === id).map(p => p.check);
+  assert.deepEqual(checks(null), ["invalid-asset", "online-asset"]);
+  for (const code of ["slide-keys", "embed-controls", "nonportable-path", "demo-path", "missing-fallback", "missing-asset"]) {
+    assert.ok(checks("door").includes(code), code);
+  }
+  assert.ok(checks("story").includes("empty-path"));
+  assert.ok(problems.some(p => p.slide === "story" && p.message.includes("scene-poster")));
+});
+
+test("preflight checks video sources, eager loading and fallback data within each slide", async t => {
+  const dir = await demoFixture(t), site = join(dir, "site");
+  await writeFile(join(site, "index.html"), `
+    <section class="slide" id="clip"><video poster="screen.svg"></video></section>
+    <section class="slide" id="recording"><video poster="screen.svg"><source src="clip.webm"></video></section>
+    <section class="slide" id="backup" data-live="Queue">
+      <figure class="embed">
+        <div class="embed-bar"></div>
+        <img class="embed-shot" src="data:,">
+        <iframe class="embed-frame" src="demo/panel.html" data-src="demo/panel.html"></iframe>
+      </figure>
+    </section>`);
+  const result = await author("preflight", dir, "--json");
+  assert.equal(result.status, 1);
+  const { problems } = JSON.parse(result.stdout);
+  assert.deepEqual(problems.map(p => [p.slide, p.check]), [
+    ["clip", "demo-path"], ["recording", "missing-asset"], ["backup", "eager-demo"], ["backup", "invalid-asset"]
+  ]);
+});
+
+test("preflight refuses a demo folder redirected outside the published tree", async t => {
+  const dir = await demoFixture(t), site = join(dir, "site");
+  await rename(join(site, "demo"), join(dir, "elsewhere"));
+  await symlink(join(dir, "elsewhere"), join(site, "demo"), "junction");
+  const result = await author("preflight", dir, "--json");
+  assert.equal(result.status, 1);
+  assert.deepEqual(JSON.parse(result.stdout).problems.map(p => p.check), ["nonportable-path", "nonportable-path"]);
+  assert.doesNotMatch(result.stdout, /elsewhere/);
+});
+
 test("inline resolves static resources per iframe document and fails before overwriting output on cycles", async t => {
   const dir = await authoringFixture(t), out = join(dir, "standalone.html");
   await mkdir(join(dir, "demo/nested"), { recursive: true });
@@ -586,7 +831,8 @@ test("QA refuses uncovered resources through HTTP and reports file requests, inc
   const result = await qa(root, "outside-resources", [deck], { code: 1 });
   assert.equal(result.json.scope, "full");
   for (const where of ["QA HTTP server", "workshop file://"]) {
-    const denied = result.json.problems.filter(p => p.where === where && p.check === "resource-input-scope").flatMap(p => p.errors);
+    const denied = result.json.problems.filter(p => p.where === where && p.check === "resource-input-scope")
+      .flatMap(p => p.errors).map(message => message.replaceAll("\\", "/"));
     assert.ok(denied.some(message => message.endsWith("/docs/x.png")) && denied.some(message => message.endsWith("/docs/absent.png")), JSON.stringify(result.json.problems));
     assert.ok(denied.some(message => message.endsWith("/workshop/alias.png")), JSON.stringify(result.json.problems));
     assert.ok(denied.every(message => !message.endsWith("/covered-alias.png")), JSON.stringify(denied));

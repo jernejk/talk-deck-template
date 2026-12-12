@@ -10,6 +10,26 @@ npm run rehearse -- examples/keynote-launch --tts system
 
 Pass your own deck folder or HTML file in place of the example. From a standalone deck created or upgraded with this engine, run `npm run rehearse` in the deck folder. The output goes to `<deck>/rehearsal/<timestamp>/`, alongside `site/` in a standalone deck. Exporting an example skips its rehearsal folder.
 
+## Check the offline demo before rehearsal
+
+Run `npm run preflight -- examples/catalog` from the template repo. Replace the example with a draft folder, a standalone root containing `site/index.html`, or an HTML file. In a new or upgraded standalone deck, run `npm run preflight`. You can also use `node tools/preflight.mjs "path to draft"` directly with Node 20 or later. The check reads local files, runs no deck code, makes no network requests and writes nothing.
+
+An error names the slide, the file containing the reference and a fix. For example, a missing image in an embedded page’s stylesheet points back to the slide that opens the page. Shared files appear under `deck`. A problem exits with code 1. A warning about an optional online demo leaves the exit code at 0.
+
+- Preflight checks all slides, including extras. It follows local iframe pages, scripts, stylesheets, CSS imports and URLs, media and posters. It checks local link targets for existence. Keep paths relative to each document and files inside the deck folder. Repo examples can also use the shared core, components and templates.
+- A live or capped `figure.embed` needs its own `img.embed-shot`, an `.embed-bar` for Back and an `iframe.embed-frame` with `data-src`. A lazy online frame with a local screenshot gets a warning. A local `try-it` can open directly. Preflight also checks scene and YouTube posters, video posters and a `data-deck-interactive` marker that would take over the whole slide.
+
+After reviewing the screenshots against a working demo, save a clean report outside the published folder. Compare the draft with it before the talk.
+
+```sh
+node tools/preflight.mjs examples/catalog --json > reviewed.json
+node tools/preflight.mjs examples/catalog --baseline reviewed.json
+```
+
+The report pairs each local embed or scene with its image and each direct `video[src]` with its poster, by slide ID, kind and order. The comparison asks for review when a pair appears or disappears on a slide, or when the demo or its static dependencies change while the fallback bytes stay the same. It uses SHA-256, so copying files to another laptop preserves the comparison. Check the flagged pair and recapture if needed before replacing the reviewed report.
+
+This is a static check. It flags unsupported forms such as `srcdoc`, `srcset`, `<base href>` and string options in `image-set()`. It cannot see requests made by scripts, decode media or tell whether a screenshot matches the result. Run full QA as well. With the network off, rehearse the reveal, Go live, Back and the next slide key. While the app has focus, use Back to return to the slide.
+
 ## Write the notes
 
 ```html
