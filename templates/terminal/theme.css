@@ -69,7 +69,8 @@ body::after{
   content:"";position:fixed;inset:0;z-index:30;pointer-events:none;
   background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px),radial-gradient(120% 90% at 50% 50%,transparent 60%,rgba(0,0,0,.45));
 }
-body:has(.slide--close.is-active)::after{opacity:0}
+/* Keep the scanlines off QR codes and code panels so they keep their measured contrast. */
+body:has(.slide--close.is-active, .slide.is-active :is(.code,.diff,.hl-on))::after{opacity:0}
 
 .title,.ask,.about-name,.stat strong,.counters strong,.recipe-row strong,.pillar strong,.ladder strong,.qr-label{text-shadow:0 0 .4em color-mix(in srgb,var(--accent) 40%,transparent)}
 .eyebrow::before{content:"$ ";opacity:.55}

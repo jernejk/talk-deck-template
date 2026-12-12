@@ -31,10 +31,17 @@
   const set = theme => {
     const next = pick(theme) || "dark";
     root.dataset.codeTheme = next;
-    try { localStorage.setItem(KEY, next); } catch {}
+    let stored = false;
+    try { localStorage.setItem(KEY, next); stored = true; } catch {}
     for (const w of [window, wrapper()]) {
       if (!w) continue;
-      try { const u = new URL(w.location.href); if (u.searchParams.has("code")) { u.searchParams.delete("code"); w.history.replaceState(w.history.state, "", u); } } catch {}
+      try {
+        const u = new URL(w.location.href);
+        if (stored && !u.searchParams.has("code")) continue;
+        if (stored) u.searchParams.delete("code");
+        else u.searchParams.set("code", next); // Keep the choice across reloads when storage is blocked.
+        if (u.href !== w.location.href) w.history.replaceState(w.history.state, "", u);
+      } catch {}
     }
     return next;
   };

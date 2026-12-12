@@ -18,6 +18,35 @@ test("C#: keywords, calls, strings, numbers, types and comments", () => {
   assert.ok(!out.includes('<span class="k">Orders</span>'), "a member is never a keyword");
 });
 
+test("a block comment opener cannot overlap its closer", () => {
+  for (const lang of ["csharp", "js", "sql"]) {
+    const keyword = lang === "sql" ? "SELECT" : "return";
+    const out = html("/*/ note */ " + keyword + " 1;", lang);
+    has(out, "c", "/*/ note */");
+    has(out, "k", keyword);
+  }
+});
+
+test("C# verbatim strings take literal backslashes and doubled quotes", () => {
+  for (const prefix of ["@", "$@", "@$"]) {
+    const path = prefix + '"C:\\"';
+    const quoted = prefix + '"a ""quote"" in text"';
+    const out = html('var path = ' + path + '; Use("x"); Print(' + quoted + ');', "cs");
+    has(out, "s", path); has(out, "f", "Use"); has(out, "s", '"x"'); has(out, "s", quoted);
+  }
+});
+
+test("a long comparison chain stays fast and nested generic calls still highlight", () => {
+  const text = "const check = " + "value < ".repeat(20000) + "value;";
+  const start = performance.now();
+  const out = html(text, "ts");
+  const ms = performance.now() - start;
+  assert.ok(ms < 1000, "20,000 comparisons took " + Math.round(ms) + " ms");
+  assert.ok(!out.includes('class="f"'));
+  has(html("Load <List<Order>, string[]> (1)", "cs"), "f", "Load");
+  has(html("Get<Outer<Inner<T>>>()", "ts"), "f", "Get");
+});
+
 test("C#: an unmatched quote stays plain and the text survives", () => {
   const text = 'Console.WriteLine("half … ';
   const out = html(text, "csharp");
@@ -38,6 +67,13 @@ test("shell, JSON and JS", () => {
   has(json, "s", '"a"'); has(json, "n", "1"); has(json, "k", "true");
   const js = html("const x = `t`; // c", "js");
   has(js, "k", "const"); has(js, "s", "`t`"); has(js, "c", "// c");
+});
+
+test("shell command colouring survives indentation, prompts and line breaks", () => {
+  const out = html("  npm test\n$ node app.js # ok\n  git log | grep ref && echo ok", "sh");
+  for (const cmd of ["npm", "node", "git", "grep", "echo"]) has(out, "f", cmd);
+  for (const arg of ["test", "app.js", "log", "ref", "ok"]) assert.ok(!out.includes('<span class="f">' + arg + '</span>'));
+  has(html("$ npm test"), "f", "npm");
 });
 
 test("auto picks the language from the first line", () => {

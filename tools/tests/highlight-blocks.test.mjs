@@ -33,6 +33,33 @@ async function colour(body, lang = "csharp") {
 }
 const classes = li => li.spans.map(([c]) => c);
 
+test("each diff file starts with fresh comment state on both sides, even when collapsed", async () => {
+  const lines = await colour(`<figure class="diff">
+    <details class="diff-file" open><ol>
+      <li class="del">/* old excerpt</li><li class="add">/* new excerpt</li>
+      <li class="diff-fold"><details><ol><li>still a comment</li></ol></details></li>
+    </ol></details>
+    <details class="diff-file"><ol>
+      <li class="del">return 1;</li><li class="add">return 2;</li>
+    </ol></details>
+  </figure>`, "ts");
+  assert.deepEqual(lines.map(classes), [["c"], ["c"], ["c"], ["k", "n"], ["k", "n"]]);
+});
+
+test("hand-coloured spans share the current line's comment state without changing their markup", async () => {
+  for (const [lang, marker, code] of [["ts", "//", "return 1;"], ["sql", "--", "SELECT 1"], ["sh", "#", "return 1"]]) {
+    const lines = await colour(`<figure class="code"><ol>
+      <li><span class="c">${marker} note</span> ${code}</li>
+      <li>${marker} note <span class="pin">/*</span> ${code}</li>
+      <li>${code}</li>
+    </ol></figure>`, lang);
+    assert.deepEqual(classes(lines[0]), ["c", "c"], lang);
+    assert.deepEqual(classes(lines[1]), ["c", "pin", "c"], lang);
+    assert.equal(lines[1].spans[1][1], "/*");
+    assert.deepEqual(classes(lines[2]), ["k", "n"], lang);
+  }
+});
+
 test("a block comment that spans list items stays a comment on every line, and code resumes after */", async () => {
   const lines = await colour(`<figure class="code"><ol>
     <li>var a = 1;</li>
@@ -136,6 +163,48 @@ async function styled(body, read) {
   } finally { await context.close(); }
 }
 const CLEAR = "rgba(0, 0, 0, 0)";
+
+test("Light code appears once for eligible standalone pre blocks and stays off plain decks", async () => {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    for (const [sample, count] of [
+      ['<pre data-lang="ts">return 1;</pre><pre data-lang="sql">SELECT 1</pre>', 1],
+      ['<div data-lang="auto"><pre>return 1;</pre></div>', 1],
+      ['<pre class="hl-on">manual</pre>', 1],
+      ['<div data-lang="ts"><pre data-lang="OFF">plain</pre><pre data-lang="none">plain</pre></div>', 0],
+      ['<pre>plain</pre>', 0]
+    ]) {
+      await page.setContent('<section class="slide">' + sample + '</section>');
+      await page.evaluate(() => {
+        window.labels = [];
+        window.Deck = { control: opts => labels.push(opts.label) };
+        window.DeckCodeTheme = { get: () => "dark" };
+      });
+      await page.addScriptTag({ path: resolve(ROOT, "components/codetheme/codetheme.js") });
+      assert.deepEqual(await page.evaluate(() => labels), count ? ["Light code"] : [], sample);
+    }
+  } finally { await context.close(); }
+});
+
+test("nested opt-outs protect raw blocks, subtrees and list items without disabling siblings", async () => {
+  const got = await styled(`
+    <figure class="code" data-lang="ts"><pre data-lang="OFF">return 1;</pre><pre>return 2;</pre></figure>
+    <figure class="diff" data-lang="ts"><details class="diff-file" open>
+      <ol data-lang="None"><li>return 3;</li></ol>
+      <ol><li data-lang="off">/* return 4;</li>
+        <li><code><b data-lang="none">/* return 5;</b> return 6;</code></li>
+        <li class="del">return 7;</li></ol>
+    </details></figure>`, () => {
+    DeckHighlight.run(document);
+    return {
+      raw: [...document.querySelectorAll("pre:first-child,ol[data-lang] li,li[data-lang],b")].map(n => n.innerHTML),
+      keywords: [...document.querySelectorAll("span.k")].map(n => n.textContent)
+    };
+  });
+  assert.deepEqual(got.raw, ["return 1;", "return 3;", "/* return 4;", "/* return 5;"]);
+  assert.deepEqual(got.keywords, ["return", "return", "return"]);
+});
 
 test("a pre nested in a card has no panel, so the tint of a highlighted or added row shows through", async () => {
   const got = await styled(`

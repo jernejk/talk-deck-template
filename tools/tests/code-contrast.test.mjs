@@ -34,6 +34,11 @@ async function open(template, code) {
 
 /** Every rendered text run (and generated gutter, marker or number) with its computed ratio against the painted backdrop. */
 function measure() {
+  // A foreground texture can darken ink and paper together. Ancestor colours alone cannot prove contrast under it.
+  const overlay = getComputedStyle(document.body, "::after");
+  if (!["none", "normal"].includes(overlay.content) && overlay.display !== "none" && Number(overlay.opacity) > 0 && overlay.backgroundImage !== "none") {
+    throw new Error("A template overlay covers the code samples. The contrast calculation would miss it.");
+  }
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
   const g = canvas.getContext("2d", { willReadFrequently: true });
@@ -113,6 +118,46 @@ function wiring() {
 
 const setAccent = (page, value) => page.evaluate(v => (v ? document.documentElement.style.setProperty("--accent", v) : document.documentElement.style.removeProperty("--accent")), value);
 const SLOTS = [0, 1, 2, 3, 4, 5, 6].map(n => `var(--a${n})`);
+
+test("Terminal scanlines stay off code slides and return on ordinary slides", async () => {
+  const { page, close } = await open("terminal", "dark");
+  try {
+    const states = await page.evaluate(() => {
+      const slide = document.querySelector(".slide");
+      const opacity = () => Number(getComputedStyle(document.body, "::after").opacity);
+      const values = [opacity()];
+      slide.classList.remove("is-active");
+      values.push(opacity());
+      slide.classList.add("is-active");
+      for (const cls of ["code", "diff", "hl-on", "ordinary"]) {
+        slide.innerHTML = '<pre class="' + cls + '">sample</pre>';
+        values.push(opacity());
+      }
+      return values;
+    });
+    assert.deepEqual(states, [0, 1, 0, 0, 0, 1]);
+  } finally { await close(); }
+});
+
+test("light code replaces a dark template's custom comment colour on both cards and the whole deck", async () => {
+  const { page, close } = await open("none", "dark");
+  try {
+    await page.addStyleTag({ content: ":root { --code-c: #9aa1ab }" });
+    const sample = page.locator('[data-case="code"] li.c').first();
+    const comment = () => sample.evaluate(el => getComputedStyle(el).color);
+    assert.equal(await comment(), "rgb(154, 161, 171)");
+    await page.locator('[data-case="code"] .code').evaluate(el => el.dataset.codeTheme = "light");
+    assert.equal(await comment(), "rgb(86, 92, 100)");
+    await page.evaluate(() => {
+      document.querySelector('[data-case="code"] .code').removeAttribute("data-code-theme");
+      document.documentElement.dataset.codeTheme = "light";
+    });
+    assert.equal(await comment(), "rgb(86, 92, 100)");
+    const runs = await page.evaluate(measure);
+    assert.ok(runs.length > 60);
+    assert.deepEqual(runs.filter(r => r.ratio < AA), []);
+  } finally { await close(); }
+});
 
 for (const template of templates) {
   for (const code of ["dark", "light"]) {

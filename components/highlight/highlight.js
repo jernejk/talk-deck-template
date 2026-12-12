@@ -28,13 +28,27 @@ function guess(text) {
 const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const span = (cls, t) => `<span class="${cls}">${esc(t)}</span>`;
 
+// Pair generic angle brackets once per run. Looking for a closing ">" after every comparison rescans the same suffix.
+function genericCalls(text) {
+  const opens = [], calls = new Set();
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "<") opens.push(i);
+    else if (c === ">" && opens.length) {
+      const start = opens.pop();
+      if (i > start + 1 && /^\s*\(/.test(text.slice(i + 1))) calls.add(start);
+    } else if (!/[\w\s,?.[\]…]/.test(c)) opens.length = 0;
+  }
+  return calls;
+}
+
 /* One pass over a run of text. state.comment carries a line comment across the text nodes of one line. */
-function tokens(text, lang, state = {}) {
+function tokens(text, lang, state = {}, paint = true) {
   const out = [];
-  const push = (cls, t) => { if (t) out.push(cls ? span(cls, t) : esc(t)); };
+  const push = (cls, t) => { if (paint && t) out.push(cls ? span(cls, t) : esc(t)); };
   const kw = SETS[lang] || SETS.csharp;
   const sql = lang === "sql", sh = lang === "sh";
-  let i = 0;
+  let i = 0, generics;
   while (i < text.length) {
     const rest = text.slice(i);
     let m;
@@ -43,21 +57,24 @@ function tokens(text, lang, state = {}) {
       if (nl < 0) { push("c", rest); break; }
       push("c", rest.slice(0, nl)); push("", "\n"); state.comment = false; i += nl + 1; continue;
     }
-    if (state.block) {
-      const end = rest.indexOf("*/");
+    if (state.block || (!sh && rest.startsWith("/*"))) {
+      const end = rest.indexOf("*/", state.block ? 0 : 2);
+      state.block = end < 0;
       if (end < 0) { push("c", rest); break; }
-      push("c", rest.slice(0, end + 2)); state.block = false; i += end + 2; continue;
+      push("c", rest.slice(0, end + 2)); i += end + 2; continue;
     }
     const lineStart = i === 0 ? !state.mid : text[i - 1] === "\n";
     if ((sql && rest.startsWith("--")) || (!sql && !sh && lang !== "json" && rest.startsWith("//")) ||
         (sh && rest[0] === "#" && (i === 0 ? !state.mid || /\s/.test((state.prev || "").slice(-1)) : /\s/.test(text[i - 1])))) {
       state.comment = true; continue;
     }
-    if (!sh && rest.startsWith("/*")) { state.block = true; continue; }
+    const command = sh && (lineStart || state.cmd);
+    if (sh) state.cmd = /[|;&]/.test(rest[0]) || (command && /^(?:\s|\$\s)/.test(rest));
     // Strings must close on the same line; an unmatched quote stays plain (a "…" trim can cut one in half).
     const str = (sql ? rest.match(/^N?'(?:[^'\n]|'')*'/) :
       sh ? rest.match(/^"(?:[^"\\\n]|\\.)*"|^'[^'\n]*'/) :
-      rest.match(/^(?:\$@|@\$|[@$])?"""[\s\S]*?"""|^(?:\$@|@\$|[@$])?"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)*'|^`(?:[^`\\]|\\.)*`/))?.[0];
+      lang === "csharp" && /^(?:\$?@|@\$)"/.test(rest) ? rest.match(/^(?:\$?@|@\$)"(?:[^"]|"")*"/) :
+      rest.match(/^\$?"""[\s\S]*?"""|^\$?"(?:[^"\\\n]|\\.)*"|^'(?:[^'\\\n]|\\.)*'|^`(?:[^`\\]|\\.)*`/))?.[0];
     if (str) { push("s", str); i += str.length; continue; }
     if ((sql && (m = rest.match(/^@@?\w+/))) || (sh && (m = rest.match(/^\$\{[^}]*\}?|^\$\w+/)))) { push("n", m[0]); i += m[0].length; continue; }
     // [bracketed] names may hold "]]" (an escaped bracket) and "--", so they are one plain token.
@@ -70,22 +87,20 @@ function tokens(text, lang, state = {}) {
       const w = m[0], before = text.slice(0, i).trimEnd(), after = text.slice(i + w.length);
       const member = before.endsWith(".") && !sql;
       // SQL calls hug their paren (COUNT(…)); "dbo.Orders (Id, …)" is a column list. After new, a call is a type.
-      // The whitespace run after the word is skipped once, so a long run of spaces is never rescanned by a regex that can backtrack.
-      const call = sql ? after.startsWith("(") : /^(?:<[\w\s,<>?.[\]…]*>)?\s*\(/.test(after.slice(after.length - after.trimStart().length));
+      const next = sql ? after : after.trimStart();
+      const call = next.startsWith("(") || (!sql && !sh && next.startsWith("<") && (generics ??= genericCalls(text)).has(text.length - next.length));
       const ctor = lang === "csharp" && before.endsWith("new") && !/\w/.test(before.charAt(before.length - 4));
       let cls = "";
-      if (sh) cls = (lineStart || state.cmd) && !kw.has(w) ? "f" : kw.has(w) ? "k" : "";
+      if (sh) cls = command && !kw.has(w) ? "f" : kw.has(w) ? "k" : "";
       else if (!member && kw.has(sql ? w.toLowerCase() : w)) cls = "k";
       else if (ctor) cls = "t";
       else if (call) cls = "f";
       else if (lang === "csharp" && !member && /^[A-Z]/.test(w) && /[a-z]/.test(w) && /^\s*(?:<|\[\]|\?|\s[a-z_@]\w*\s*(?:[=;,)]|$)|>)/.test(after)) cls = "t";
-      if (sh) state.cmd = false;
       push(cls, w); i += w.length; continue;
     }
-    if (sh && /[|;&]/.test(rest[0])) state.cmd = true;
     push("", rest[0]); i += 1;
   }
-  state.mid = true;
+  state.mid = !text.endsWith("\n");
   state.prev = text;
   return out.join("");
 }
@@ -101,35 +116,29 @@ function html(text, lang = "auto") {
 
 const BLOCKS = ".code, .diff, pre";
 const SKIP_LINE = /(^|\s)(c|cm)(\s|$)/;
-
-/* Does a block comment stay open after this text? The text is scanned, never recoloured, so a line the author coloured by
-   hand (a span with a class) or a whole-line comment still opens and closes comments for the lines around it. */
-function scan(text, lang, carry) {
-  const state = { block: !!carry.block };
-  tokens(text, lang, state);
-  carry.block = state.block;
-}
+const DISABLED = '[data-lang="off" i], [data-lang="none" i]';
 
 /* One line of a block. `carry` is the state the block hands from line to line: only an open /* comment travels on;
    a // or -- or # comment, a shell command position and "after the previous element" all end with their own line. */
-function colourLine(line, lang, carry = {}) {
+function colourLine(line, lang, carry, paint = true) {
   const state = { block: !!carry.block };
-  const walk = node => {
+  // Hand-coloured spans share the line's state but keep their markup. Disabled scopes are opaque.
+  const walk = (node, colour) => {
     for (const child of [...node.childNodes]) {
       if (child.nodeType === 3) {
         if (!child.data) continue;
+        const markup = tokens(child.data, lang, state, colour);
+        if (!colour) continue;
         const tpl = document.createElement("template");
-        tpl.innerHTML = tokens(child.data, lang, state);
+        tpl.innerHTML = markup;
         child.replaceWith(tpl.content);
       } else if (child.nodeType === 1) {
-        const plain = !/^(svg|script|style)$/i.test(child.tagName);
-        if (plain && !child.classList.length) { walk(child); continue; }
-        state.mid = true;
-        if (plain) scan(child.textContent, lang, state);
+        if (child.matches(DISABLED) || /^(svg|script|style)$/i.test(child.tagName)) continue;
+        walk(child, colour && !child.classList.length);
       }
     }
   };
-  walk(line);
+  walk(line, paint && !SKIP_LINE.test(line.className));
   carry.block = state.block;
 }
 
@@ -139,17 +148,30 @@ function colourLine(line, lang, carry = {}) {
 function colourBlock(block, lang) {
   if (block.dataset.hlDone !== undefined) return;
   const lines = [...block.querySelectorAll("li")].filter(li => !li.querySelector("li"));
-  const units = lines.length ? lines : [block];
-  const l = ALIAS[lang] || guess(units.map(u => u.textContent).join("\n"));
+  const units = lines.length ? lines.filter(li => !block.contains(li.closest(DISABLED))) : [block];
+  if (!units.length) return;
+  const l = ALIAS[lang] || guess(units.map(u => {
+    if (!u.querySelector(DISABLED)) return u.textContent;
+    const copy = u.cloneNode(true);
+    copy.querySelectorAll(DISABLED).forEach(el => el.remove());
+    return copy.textContent;
+  }).join("\n"));
   const diff = block.matches(".diff");
-  const oldSide = {}, newSide = {};
+  let file = null, oldSide = {}, newSide = {};
   units.forEach(u => {
+    const nextFile = diff ? u.closest(".diff-file") : null;
+    if (nextFile !== file) {
+      file = nextFile;
+      oldSide = {};
+      newSide = {};
+    }
     const old = diff && u.classList.contains("del");
     const both = diff && !old && !u.classList.contains("add");
-    const carry = old ? oldSide : newSide;
-    if (SKIP_LINE.test(u.className)) scan(u.textContent, l, carry);
-    else colourLine(u, l, carry);
-    if (both) scan(u.textContent, l, oldSide);
+    // A context line only needs two scans if the two sides entered it in different states.
+    const shared = both && !!oldSide.block === !!newSide.block;
+    if (both && !shared) colourLine(u, l, oldSide, false);
+    colourLine(u, l, old ? oldSide : newSide);
+    if (shared) oldSide.block = newSide.block;
   });
   block.dataset.hlDone = l;
   block.classList.add("hl-on");

@@ -12,7 +12,7 @@
   --code-add:#4cc16d;--code-del:#ff8478
 }
 :root[data-code-theme="light"],[data-code-theme="light"]{
-  --code-bg:#fafafa;--code-ink:#1f1f1f;--code-muted:#565c64;--code-border:#c9ced6;
+  --code-bg:#fafafa;--code-ink:#1f1f1f;--code-muted:#565c64;--code-c:var(--code-muted);--code-border:#c9ced6;
   --code-k:#1d4ed8;--code-s:#9a3412;--code-f:#7a5a12;--code-n:#066248;--code-t:#0b6579;
   --code-add:#166534;--code-del:#b42318
 }
