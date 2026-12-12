@@ -281,7 +281,7 @@
 <section class="slide" id="agenda-list" data-layout="list" data-section="Welcome" data-title="Tonight, in five parts">
   <div class="eyebrow">Agenda</div>
   <h2 class="title title--wide">Tonight, in <em>five parts.</em></h2>
-  <ol class="agenda" data-auto>
+  <ol class="agenda" data-auto data-jump>
     <li><b class="agenda-num">01</b><strong class="agenda-title">Part name</strong><span class="agenda-note">Filled from the deck’s sections.</span></li>
   </ol>
   <aside class="notes">
@@ -1239,14 +1239,14 @@
       <h2 class="title">The one line <em>that matters.</em></h2>
       <div class="callout" data-step><b>The rule</b><p>Planning never changes stock. Eating does, once.</p></div>
     </div>
-    <figure class="code">
+    <figure class="code" data-lang="ts">
       <figcaption>src/pantry.ts</figcaption>
       <ol>
-        <li><span class="k">export function</span> <span class="f">apply</span>(stock, e) {</li>
-        <li class="c">  // planned events never touch stock</li>
-        <li class="hl">  <span class="k">if</span> (e.kind === <span class="s">"planned"</span>) <span class="k">return</span> stock</li>
-        <li>  <span class="k">const</span> qty = stock[e.item] ?? <span class="n">0</span></li>
-        <li>  <span class="k">return</span> { ...stock, [e.item]: qty - e.qty }</li>
+        <li>export function apply(stock, e) {</li>
+        <li>  // planned events never touch stock</li>
+        <li class="hl">  if (e.kind === "planned") return stock</li>
+        <li>  const qty = stock[e.item] ?? 0</li>
+        <li>  return { ...stock, [e.item]: qty - e.qty }</li>
         <li>}</li>
       </ol>
     </figure>
@@ -1254,7 +1254,7 @@
   <aside class="notes">
     <p class="src">Pattern <code>code</code>: A code card with the line that matters highlighted. Add it with <code>npm run add -- &lt;deck&gt; code</code>.</p>
     <p><b>8:20–9:00.</b> Point at the highlighted line, read it, and stop. Nobody reads code on a slide past the first line.</p>
-    <p class="src">Six lines at most. Wrap tokens in <code>.k</code>, <code>.s</code>, <code>.f</code>, <code>.n</code>; mark comment lines <code>.c</code> and the key line <code>.hl</code>.</p>
+    <p class="src">Six lines at most. <code>data-lang</code> (<code>csharp</code>, <code>sql</code>, <code>js</code>/<code>ts</code>, <code>json</code>, <code>sh</code> or <code>auto</code>) colours the code for you; put it on <code>&lt;body&gt;</code> to colour every block, or leave it off and wrap tokens by hand in <code>.k</code>, <code>.s</code>, <code>.f</code>, <code>.n</code>, <code>.t</code>. Mark the key line <code>.hl</code>.</p>
   </aside>
 </section>
 
@@ -1265,7 +1265,7 @@
       <h2 class="title">The agent changed <em>four&nbsp;lines.</em></h2>
       <p class="sub">One guard in <code>reserve()</code>, plus a test. The rest is context you can expand.</p>
     </div>
-    <figure class="diff">
+    <figure class="diff" data-lang="ts">
       <details class="diff-file" open>
         <summary><b>src/stock.ts</b><span class="diff-stat"><ins>+3</ins><del>−1</del></span></summary>
         <div class="diff-hunk">@@ -12,4 +12,6 @@ export function reserve</div>
@@ -1312,7 +1312,7 @@
   <aside class="notes">
     <p class="src">Pattern <code>diff</code>: What changed: added and removed lines, with the context folded. Add it with <code>npm run add -- &lt;deck&gt; diff</code>.</p>
     <p><b>2:20–3:00.</b> “That’s the whole change.” Press Space to add the guard, then the line that uses it. Click “8 unchanged lines” only if someone asks what’s around it.</p>
-    <p class="src">The diff is a drawn sample; draw yours from a real PR and trim it. Each line is <code>li.add</code>, <code>li.del</code> or plain context, with <code>data-o</code> and <code>data-n</code> for the old and new line numbers; give added lines <code>data-step</code> to reveal them on Space. A <code>li.diff-fold</code> holds a nested <code>details</code> of unchanged lines, and a second <code>details.diff-file</code> without <code>open</code> starts collapsed.</p>
+    <p class="src">The diff is a drawn sample; draw yours from a real PR and trim it. Each line is <code>li.add</code>, <code>li.del</code> or plain context, with <code>data-o</code> and <code>data-n</code> for the old and new line numbers; give added lines <code>data-step</code> to reveal them on Space. With <code>data-lang</code> on the figure, plain text is coloured for you and the <code>.k</code>/<code>.s</code>/<code>.f</code>/<code>.n</code> spans you wrote stay as they are. A <code>li.diff-fold</code> holds a nested <code>details</code> of unchanged lines, and a second <code>details.diff-file</code> without <code>open</code> starts collapsed.</p>
   </aside>
 </section>
 
@@ -1367,11 +1367,11 @@
 <section class="slide" id="make-room" data-layout="list" data-section="How it works" data-title="Make room for the answer" data-chrome-off="last">
   <div class="eyebrow">How it works · make room</div>
   <h2 class="title title--wide">Set it up. <em>Then make room for the answer.</em></h2>
-  <figure class="code" data-step-hide="results">
+  <figure class="code" data-lang="ts" data-step-hide="results">
     <figcaption>The setup · leaves when the results arrive</figcaption>
     <ol>
-      <li><span class="k">const</span> checks = [<span class="s">"stock"</span>, <span class="s">"locks"</span>, <span class="s">"contrast"</span>]</li>
-      <li><span class="k">for</span> (<span class="k">const</span> check <span class="k">of</span> checks) <span class="f">run</span>(check)</li>
+      <li>const checks = ["stock", "locks", "contrast"]</li>
+      <li>for (const check of checks) run(check)</li>
     </ol>
   </figure>
   <ul class="findings" data-step="results">

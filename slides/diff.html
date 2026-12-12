@@ -5,7 +5,7 @@
       <h2 class="title">The agent changed <em>four&nbsp;lines.</em></h2>
       <p class="sub">One guard in <code>reserve()</code>, plus a test. The rest is context you can expand.</p>
     </div>
-    <figure class="diff">
+    <figure class="diff" data-lang="ts">
       <details class="diff-file" open>
         <summary><b>src/stock.ts</b><span class="diff-stat"><ins>+3</ins><del>−1</del></span></summary>
         <div class="diff-hunk">@@ -12,4 +12,6 @@ export function reserve</div>
@@ -51,6 +51,6 @@
   </div>
   <aside class="notes">
     <p><b>2:20–3:00.</b> “That’s the whole change.” Press Space to add the guard, then the line that uses it. Click “8 unchanged lines” only if someone asks what’s around it.</p>
-    <p class="src">The diff is a drawn sample; draw yours from a real PR and trim it. Each line is <code>li.add</code>, <code>li.del</code> or plain context, with <code>data-o</code> and <code>data-n</code> for the old and new line numbers; give added lines <code>data-step</code> to reveal them on Space. A <code>li.diff-fold</code> holds a nested <code>details</code> of unchanged lines, and a second <code>details.diff-file</code> without <code>open</code> starts collapsed.</p>
+    <p class="src">The diff is a drawn sample; draw yours from a real PR and trim it. Each line is <code>li.add</code>, <code>li.del</code> or plain context, with <code>data-o</code> and <code>data-n</code> for the old and new line numbers; give added lines <code>data-step</code> to reveal them on Space. With <code>data-lang</code> on the figure, plain text is coloured for you and the <code>.k</code>/<code>.s</code>/<code>.f</code>/<code>.n</code> spans you wrote stay as they are. A <code>li.diff-fold</code> holds a nested <code>details</code> of unchanged lines, and a second <code>details.diff-file</code> without <code>open</code> starts collapsed.</p>
   </aside>
 </section>

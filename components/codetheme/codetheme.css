@@ -1,0 +1,20 @@
+/* Code theme: one token set for every code panel (.code, .diff and the colours highlight adds), dark by default.
+   A template overrides any token on :root (they win over the defaults below, in any load order); the light set replaces
+   all of them when data-code-theme="light" is on <html> (the deck's switch: ?code=, Options, the codeTheme config key)
+   or on any element, to light a single slide or card. The terminal card (.cli) ignores it and keeps its template's --cli-* colours (dark in most templates, pale in Paper).
+   Every text run in a code card is 4.5:1 or better against what is painted behind it: token colours, the line numbers
+   (solid --code-muted, no opacity), the +/− markers and stats, hunk headers and captions, on the panel and on the tinted
+   added, removed and highlighted lines. tools/tests/code-contrast.test.mjs measures the computed styles in a browser, in
+   every template and both themes, so a template that overrides a token or a tint is held to it too. */
+:where(:root){
+  --code-bg:#0d0f12;--code-ink:#e6e6e6;--code-muted:#9aa1ab;--code-border:#2a2d33;
+  --code-k:#79b8ff;--code-s:#f0a98a;--code-f:#e2d596;--code-n:#b5cea8;--code-t:#4ec9b0;
+  --code-add:#4cc16d;--code-del:#ff8478
+}
+:root[data-code-theme="light"],[data-code-theme="light"]{
+  --code-bg:#fafafa;--code-ink:#1f1f1f;--code-muted:#565c64;--code-c:var(--code-muted);--code-border:#c9ced6;
+  --code-k:#1d4ed8;--code-s:#9a3412;--code-f:#7a5a12;--code-n:#066248;--code-t:#0b6579;
+  --code-add:#166534;--code-del:#b42318
+}
+[data-code-theme="light"] .code,.code[data-code-theme="light"]{--code-accent:color-mix(in srgb,var(--accent) 70%,#000)}
+[data-code-theme="light"] .diff,.diff[data-code-theme="light"]{--diff-accent:color-mix(in srgb,var(--accent) 30%,var(--code-ink))}

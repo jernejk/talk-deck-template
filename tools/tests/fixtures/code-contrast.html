@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Code contrast fixture</title>
+<!-- Loaded by tools/tests/code-contrast.test.mjs with ?theme=<template>&code=light|dark. Synthetic sample code only.
+     ?theme=none loads no template at all, so the card runs on the component defaults alone. -->
+<link rel="stylesheet" href="../../../core/deck.css">
+<link rel="stylesheet" href="../../../components/components.css">
+<link id="theme" rel="stylesheet" href="../../../templates/community/theme.css">
+<script>if (new URLSearchParams(location.search).get("theme") === "none") document.getElementById("theme").remove();</script>
+<script src="../../../core/theme.js"></script>
+<body>
+<main id="stage" style="padding:16px;display:grid;gap:16px;width:1100px">
+<section class="slide is-active" style="display:contents">
+
+  <div class="case" data-case="code">
+    <figure class="code" data-lang="ts">
+      <figcaption>src/sample.ts</figcaption>
+      <ol>
+        <li>export function apply(stock, e) {</li>
+        <li class="c">  // a whole-line comment</li>
+        <li class="hl">  const total = new Total(42, "units")  // key line</li>
+        <li class="hl c">  // a highlighted comment line</li>
+        <li class="hl">  if (e.kind === "planned") return stock</li>
+        <li>  return { ...stock, count: 7 }</li>
+        <li>}</li>
+      </ol>
+    </figure>
+  </div>
+
+  <div class="case" data-case="diff">
+    <figure class="diff" data-lang="ts">
+      <details class="diff-file" open>
+        <summary><b>src/sample.ts</b><span class="diff-stat"><ins>+3</ins><del>−1</del></span></summary>
+        <div class="diff-hunk">@@ -12,4 +12,6 @@ export function reserve</div>
+        <ol>
+          <li data-o="12" data-n="12"><code>export function reserve(item: Item) {  // context</code></li>
+          <li class="del" data-o="13"><code>  return stock.take(item, 1)</code></li>
+          <li class="add" data-n="13"><code>  const left = stock.take(item, 1)  // new</code></li>
+          <li class="add" data-n="14"><code>  return new Result("ok", left)</code></li>
+          <li class="diff-fold">
+            <details>
+              <summary>2 unchanged lines</summary>
+              <ol>
+                <li data-o="14" data-n="15"><code>  // folded</code></li>
+                <li data-o="15" data-n="16"><code>}</code></li>
+              </ol>
+            </details>
+          </li>
+        </ol>
+      </details>
+      <figcaption><b>Drawn sample</b>synthetic code for the contrast check</figcaption>
+    </figure>
+  </div>
+
+  <!-- C#, the language that emits the type token (.t) next to .k .f .s .n .c: a plain card, a highlighted row and a diff -->
+  <div class="case" data-case="csharp-code">
+    <figure class="code" data-lang="cs">
+      <figcaption>Sample.cs</figcaption>
+      <ol>
+        <li>public Result Reserve(Stock stock, int count) {</li>
+        <li class="c">  // a whole-line comment</li>
+        <li>  Total total = new Total(42, "units");  // note</li>
+        <li class="hl">  Total left = new Total(7, "units");  // key line</li>
+        <li>  return new Result("ok", left);</li>
+        <li>}</li>
+      </ol>
+    </figure>
+  </div>
+  <div class="case" data-case="csharp-diff">
+    <figure class="diff" data-lang="cs">
+      <details class="diff-file" open>
+        <summary><b>Sample.cs</b><span class="diff-stat"><ins>+1</ins><del>−1</del></span></summary>
+        <ol>
+          <li class="del" data-o="1"><code>  Total left = new Total(1, "old");  // old</code></li>
+          <li class="add" data-n="1"><code>  Total left = new Total(2, "new");  // new</code></li>
+          <li data-o="2" data-n="2"><code>  var kept = stock.Take(left, 1);</code></li>
+        </ol>
+      </details>
+      <figcaption><b>Drawn sample</b>synthetic code for the contrast check</figcaption>
+    </figure>
+  </div>
+
+  <!-- the light theme set on an ancestor, and on the card itself -->
+  <div class="case" data-case="light-ancestor" data-code-theme="light">
+    <figure class="code" data-lang="ts">
+      <figcaption>src/sample.ts</figcaption>
+      <ol>
+        <li class="hl">  const total = new Total(42, "units")  // key line</li>
+        <li>  return total</li>
+      </ol>
+    </figure>
+    <figure class="diff" data-lang="ts">
+      <details class="diff-file" open>
+        <summary><b>src/sample.ts</b><span class="diff-stat"><ins>+1</ins><del>−1</del></span></summary>
+        <ol>
+          <li class="del" data-o="1"><code>  return old(1)</code></li>
+          <li class="add" data-n="1"><code>  return next("a", 2)</code></li>
+        </ol>
+      </details>
+      <figcaption><b>Drawn sample</b>caption</figcaption>
+    </figure>
+  </div>
+  <div class="case" data-case="light-card">
+    <figure class="code" data-lang="ts" data-code-theme="light">
+      <figcaption>src/sample.ts</figcaption>
+      <ol>
+        <li class="hl">  const total = new Total(42, "units")  // key line</li>
+        <li>  return total</li>
+      </ol>
+    </figure>
+    <figure class="diff" data-lang="ts" data-code-theme="light">
+      <details class="diff-file" open>
+        <summary><b>src/sample.ts</b><span class="diff-stat"><ins>+1</ins><del>−1</del></span></summary>
+        <ol>
+          <li class="del" data-o="1"><code>  return old(1)</code></li>
+          <li class="add" data-n="1"><code>  return next("a", 2)</code></li>
+        </ol>
+      </details>
+      <figcaption><b>Drawn sample</b>caption</figcaption>
+    </figure>
+  </div>
+
+  <!-- tokens you coloured by hand, one of each class the highlighter emits (.k .f .s .n .t .c), in a card, a highlighted row and a diff -->
+  <div class="case" data-case="hand-tokens">
+    <figure class="code">
+      <figcaption>src/hand.ts</figcaption>
+      <ol>
+        <li><span class="k">const</span> <span class="t">Total</span> x = <span class="f">make</span>(<span class="n">1</span>, <span class="s">"a"</span>) <span class="c">// note</span></li>
+        <li class="hl"><span class="k">const</span> <span class="t">Total</span> y = <span class="f">make</span>(<span class="n">2</span>, <span class="s">"b"</span>) <span class="c">// key line</span></li>
+      </ol>
+    </figure>
+    <figure class="diff">
+      <details class="diff-file" open>
+        <summary><b>src/hand.ts</b><span class="diff-stat"><ins>+1</ins><del>−1</del></span></summary>
+        <ol>
+          <li class="del" data-o="1"><code><span class="k">const</span> <span class="t">Total</span> x = <span class="f">make</span>(<span class="n">1</span>, <span class="s">"a"</span>) <span class="c">// old</span></code></li>
+          <li class="add" data-n="1"><code><span class="k">const</span> <span class="t">Total</span> x = <span class="f">make</span>(<span class="n">2</span>, <span class="s">"b"</span>) <span class="c">// new</span></code></li>
+        </ol>
+      </details>
+      <figcaption><b>Drawn sample</b>caption</figcaption>
+    </figure>
+  </div>
+
+  <!-- a bare pre, as on a standalone page: it must bring its own code background -->
+  <div class="case" data-case="bare-pre">
+    <pre data-lang="ts"><code>const total = new Total(42, "units")  // key line
+if (total.count > 7) return true</code></pre>
+  </div>
+
+</section>
+</main>
+<script src="../../../components/highlight/highlight.js"></script>
+<script>DeckHighlight.run(document);</script>
+</body>
+</html>

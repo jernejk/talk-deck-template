@@ -10,13 +10,20 @@ In the end I was copy-pasting whole old decks and remixing them, because startin
 
 Now I work AI-first. I tell a coding agent what I know and what I want to say, and it builds the slides, notes and demo fallbacks while I steer the story. I often get only a few hours' heads-up before a talk, and I still walk in with something I'm happy to put my name on.
 
-This template is the setup behind that. Decks are plain HTML and CSS with a small engine: no build step to present, no CDN, no web fonts, and every deck runs offline from `file://`. `AGENTS.md` teaches your agent the rules, `npm run new` scaffolds a talk, `npm run add` drops in any of 68 slide patterns, and `npm run qa` renders every slide and fails on overflow, broken media and console errors.
+This template is the setup behind that. Decks are plain HTML and CSS with a small engine: no build step to present, no CDN, no web fonts, and every deck runs offline from `file://`. `AGENTS.md` teaches your agent the rules, `npm run new` scaffolds a talk, `npm run add` drops in any of 71 slide patterns, and `npm run qa` renders every slide and fails on overflow, broken media and console errors.
 
 People at my talks kept asking about the slides more than the content, so here it is, for anyone presenting ideas, products or demos.
 
-https://github.com/user-attachments/assets/ad6484c9-9126-4f3a-be60-9d4764f5c0e8
+**[▶ Watch the film · 1:07](https://talk-deck-template.surge.sh/watch/?play)** · [Short cut · 0:34](https://talk-deck-template.surge.sh/watch/?cut=short&play) · [Download both MP4s](https://github.com/jernejk/talk-deck-template/releases/tag/encore)
 
-**Figure: A minute of templates, slide patterns, live demos and presenter tools, with slides from my own talks. The opening is illustrated, and the scooter scene was generated with gpt-image-2.**
+<a href="https://talk-deck-template.surge.sh/watch/?play">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="https://talk-deck-template.surge.sh/watch/poster.jpg">
+    <img src="https://talk-deck-template.surge.sh/watch/preview.webp" width="864" alt="Play the 67-second film. A speaker asks a coding agent to open with the receipt, then lets the audience choose how many people to feed.">
+  </picture>
+</a>
+
+“Open with the receipt.” Watch the first slide change, try seven looks for the same talk, then let the room decide how many wraps to make. The prompts are illustrated. The slides and presenter controls are real. The scooter artwork was generated with gpt-image-2.
 
 You can click through every example deck, and every pattern in all seven templates, in the [live gallery](https://talk-deck-template.surge.sh).
 
@@ -83,6 +90,14 @@ Open `examples/index.html`. It shows every example deck and the slide catalog in
 
 Click a screenshot to enlarge it. Swipe on touch screens. `#slide-id` or `#5` deep-links a slide, and `?theme=paper` previews any deck in another template.
 
+Code cards are dark by default. For a washed-out projector, choose Options → **Light code**. It also works on standalone highlighted `pre` blocks. The browser remembers your choice for this deck on this device. If browser storage is blocked, the switch keeps the choice in the URL so it survives a reload.
+
+Use `?code=light` or `?code=dark` to override the saved choice for one visit. Set `"codeTheme": "light"` in the config block to change the deck’s default. The URL wins over the saved choice, which wins over the config.
+
+Both palettes keep text, line numbers, +/− markers and captions at WCAG AA (4.5:1) on the panel and on highlighted, added and removed lines. Terminal hides its scanlines on code slides to preserve contrast. `tools/tests/code-contrast.test.mjs` checks both palettes in every template in a browser.
+
+Paper's own code colours are already pale, so with Light code on, Paper switches to the shared light palette (a close match), and with it off Paper keeps its own. The `.cli` terminal card ignores the code theme and keeps its template styling: a dark drawn terminal in most templates, but `.cli` is pale in Paper. **Migrating from an earlier version:** Community, Community Codex and Terminal define no token colours of their own, so the `.k` `.s` `.f` `.n` `.t` spans you coloured by hand inside `.code` and `.diff` now use the shared editor colours and follow Light code. To keep a template-specific look, set `--code-k`, `--code-s`, `--code-f`, `--code-n`, `--code-t`, `--code-c`, `--code-add` and `--code-del` on `:root` in the template's `theme.css` (or `--hl-k` … `--hl-c` on one block or slide), and keep each at 4.5:1 on the panel and on the tinted lines.
+
 ## Make a talk
 
 ```sh
@@ -145,6 +160,8 @@ List the parts once in `#deck-config`:
 ```
 
 Every `ol.agenda[data-auto]` fills from that list, with past parts done and the current one lit, and each footer gets a dot per part (`"agendaDots": false` hides them). Without `agenda`, the parts are the deck's sections in slide order. T opens a rehearsal timer that compares your pace with each slide's clock in its notes and with `duration`. `examples/workshop/` uses all of it.
+
+Add `data-jump` to a generated agenda to let the audience choose a section. For example, `<ol class="agenda" data-auto data-jump></ol>` makes each available section title a keyboard and touch target. Swipe across a title to turn the page. It opens the first main slide in that section. An extra, a missing destination or the agenda slide itself never becomes a shortcut.
 
 ## Templates
 
@@ -276,7 +293,7 @@ MAINTAINING.md reviewing, merging, device testing and harvesting from decks
 - **Big Buck Bunny** (the `youtube` pattern's sample) © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). It plays from YouTube; the poster is drawn.
 - **`docs/generated-example.jpg`** was generated with gpt-image-2; the prompt is in `docs/images.md`.
 - **`docs/scooter.jpg`:** the rider and city were generated with gpt-image-2. The hero image is a render of `docs/hero/index.html`, which shows the example decks live.
-- **"Laserpack"** (the teaser video's music) by Kevin MacLeod ([incompetech.com](https://incompetech.com)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), trimmed to fit.
+- **“Laserpack”** by Kevin MacLeod ([incompetech.com](https://incompetech.com)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), trimmed, faded and levelled for both films.
 - **Playwright** ([Apache-2.0](https://github.com/microsoft/playwright/blob/main/LICENSE)) runs QA and the showcase as a dev dependency.
 - **Codex pets:** this repo doesn't bundle other people's pets from Codex or community galleries such as [Petdex](https://petdex.crafter.run), because their artwork isn't licensed for redistribution. Make your own in the Codex app and add its spritesheet to your template (`docs/styles.md`, "The pet").
 

@@ -64,7 +64,7 @@
   --code-radius:18px;
   --code-bg:#1c1c1e;
   --code-ink:#f2f2f7;
-  --code-muted:#98989f;
+  --code-muted:#a8a8b0;
   --code-border:#3a3a3c;
   --code-k:#6cb4ff;
   --code-s:#5fd68a;
@@ -107,7 +107,6 @@
 .cli{--cli-accent:color-mix(in srgb,var(--accent) 45%,#fff)}
 .code{--code-accent:color-mix(in srgb,var(--accent) 45%,#fff)}
 .cli-ok::before,.cli-line ins{color:#5fd68a}
-.code li.hl{background:color-mix(in srgb,var(--accent) 28%,transparent);box-shadow:inset 3px 0 0 color-mix(in srgb,var(--accent) 45%,#fff)}
 
 /* Stickers become a pill label */
 .sticker{rotate:0deg;border-radius:999px;padding:.6em 1.1em;font-weight:600;font-size:clamp(.95rem,1.35vw,1.5rem);box-shadow:0 10px 24px -12px color-mix(in srgb,var(--sticker) 60%,transparent)}

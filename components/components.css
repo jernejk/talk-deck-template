@@ -9,6 +9,7 @@
 @import url("cli/cli.css");
 @import url("close/close.css");
 @import url("code/code.css");
+@import url("codetheme/codetheme.css");
 @import url("compare/compare.css");
 @import url("composer/composer.css");
 @import url("cover/cover.css");
@@ -21,6 +22,7 @@
 @import url("fold/fold.css");
 @import url("fx/fx.css");
 @import url("ghost/ghost.css");
+@import url("highlight/highlight.css");
 @import url("kpis/kpis.css");
 @import url("ladder/ladder.css");
 @import url("ledger/ledger.css");

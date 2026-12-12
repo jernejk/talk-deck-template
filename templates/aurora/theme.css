@@ -91,8 +91,8 @@ html,body{background:linear-gradient(150deg,#070b22 0%,#0b1026 45%,#141a52 100%)
   left:calc(18% - 33.28vw);top:calc(84% - 29.44vw);width:66.56vw;height:58.88vw;
   background:radial-gradient(closest-side,color-mix(in srgb,var(--a2) 24%,transparent),transparent);
 }
-.slide.is-active .slide-glow::before{animation:aurora-g 48s ease-in-out infinite alternate}
-.slide.is-active .slide-glow::after{animation:aurora-a 48s ease-in-out infinite alternate}
+.slide.is-active .slide-glow::before{animation:var(--glow-entrance,aurora-g 48s ease-in-out infinite alternate)}
+.slide.is-active .slide-glow::after{animation:var(--glow-entrance,aurora-a 48s ease-in-out infinite alternate)}
 @keyframes aurora-g{33%{transform:translate(-12vw,10vh)}66%{transform:translate(-4vw,-10vh)}100%{transform:translate(-18vw,16vh)}}
 @keyframes aurora-a{33%{transform:translate(8vw,-14vh)}66%{transform:translate(-6vw,8vh)}100%{transform:translate(12vw,-6vh)}}
 

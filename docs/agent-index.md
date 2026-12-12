@@ -51,8 +51,8 @@ Pick patterns here, then open only the files you need: `slides/<name>.html`, and
 - `exercise`: A workshop task with a countdown timer. Uses facts, timer.
 - `quote`: A real quote, with the chat that followed. Uses bubbles, quote.
 - `transcript`: A voice-note transcript with its mistakes annotated. Uses memo.
-- `code`: A code card with the line that matters highlighted. Uses callout, code.
-- `diff`: What changed: added and removed lines, with the context folded. Uses diff.
+- `code`: A code card with the line that matters highlighted. Uses callout, code, codetheme, highlight.
+- `diff`: What changed: added and removed lines, with the context folded. Uses codetheme, diff, highlight.
 - `fold`: Long output folded away, opened on Space. Uses fold.
 - `questions`: A prompt question, a QR to the slides and links. Uses close, qr.
 - `close`: The key line, links and a QR code to the slides. Uses close, fx, mascots, pet, qr, sticker.
@@ -84,7 +84,7 @@ Pick patterns here, then open only the files you need: `slides/<name>.html`, and
 - `agenda-list`: The numbered-parts agenda, filled from the deck’s sections. Uses agenda.
 - `measured`: Bars and figures read from the deck's number ledger, one batch per chart. Uses numbers.
 - `findings`: Review findings with coloured severity dots, building up. Uses findings.
-- `make-room`: Results take the setup card’s place on Space, then the footer steps aside for a last line. Uses code, findings.
+- `make-room`: Results take the setup card’s place on Space, then the footer steps aside for a last line. Uses code, codetheme, findings, highlight.
 - `takeaways`: The recipe: five coloured rows people photograph. Uses mascots, recipe.
 
 ### table: The title above a table of rows and columns
@@ -107,12 +107,12 @@ Pick patterns here, then open only the files you need: `slides/<name>.html`, and
 - `motion`: A small drawn diagram that moves: dots travel and orbit, a node pulses, lines draw in on Space. Uses motion.
 - `scene`: A step-driven animation page in a frame that plays one step per Space: the mechanism, then the fix. Uses scene.
 
-## 66 components
+## 68 components
 
 Name, root selector from `docs/components.md`, then what it is.
 
 - `about` `.slide--about`: Speaker slide layout
-- `agenda` `ol.agenda[data-auto]`: Numbered parts that fill from the config or the deck's sections, plus a dot per part in each footer
+- `agenda` `ol.agenda[data-auto]`: Numbered parts from config or sections, plus footer dots. Add `data-jump` for buttons to the first main slide of each section
 - `agents` `ol.agents`: Agent cards with a pet each, whose state and pose change on Space
 - `bleed` `.slide--bleed`: Full-bleed image with the title on a scrim
 - `bubbles` `.bubbles`: Chat exchange
@@ -121,6 +121,7 @@ Name, root selector from `docs/components.md`, then what it is.
 - `cli` `figure.cli`: Drawn terminal session whose lines stream in
 - `close` `.slide--close`: Closing slide with links and a QR code
 - `code` `figure.code`: Code card with a highlighted line
+- `codetheme` `data-code-theme="light"\|"dark"`: Dark or light colours for every code card (`code`, `diff`, `highlight`), switched on the page; every text run, line numbers included (solid `--code-muted`, no opacity), is AA on the panel and on added, removed and highlighted lines; Paper's own colours are pale, and with Light code Paper switches to the shared light palette; `.cli` ignores the code theme and keeps its template styling
 - `compare` `table.compare`: Comparison table
 - `composer` `.composer`: Drawn prompt box that types itself
 - `count` `[data-count="83"]`: Numbers that count up when the slide opens
@@ -134,6 +135,7 @@ Name, root selector from `docs/components.md`, then what it is.
 - `fold` `.folds`: Collapsible block for long output that opens on click or on Space
 - `fx` `.fx`: Orbs and rising sparks
 - `ghost` on every slide, no markup: Faint outline of the slide's slot shape
+- `highlight` `data-lang`: Opt-in syntax colours for `.code`, `.diff` and `pre` blocks
 - `kpis` `.kpis`: Boxed KPI cards
 - `ladder` `ol.ladder`: Approaches as columns
 - `ledger` `.ledger`: Grid table whose columns reveal by step

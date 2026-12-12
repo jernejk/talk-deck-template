@@ -85,7 +85,10 @@ a{color:inherit}
   left:calc(88% - 28.5vw);top:calc(6% - 28.5vw);width:57vw;height:57vw;
   background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) var(--glow-1),transparent),transparent);
 }
-.slide.is-active .slide-glow::before{animation:glow-drift 26s ease-in-out infinite alternate}
+/* Let the background settle while people read. Full-bleed slides keep the continuous drift. */
+.slide:where(:not([data-chrome="off"],[data-glow="drift"],.slide--cover,.slide--cover-split,.slide--close)) .slide-glow{--glow-entrance:glow-arrive .9s ease-out}
+.slide.is-active .slide-glow::before{animation:var(--glow-entrance,glow-drift 26s ease-in-out infinite alternate)}
+@keyframes glow-arrive{from{transform:translate(3vw,-3vh);opacity:.65}}
 .slide:not(.is-active),.slide:not(.is-active) *,.slide:not(.is-active)::before,.slide:not(.is-active) *::before,.slide:not(.is-active) *::after{animation-play-state:paused!important}
 :root.is-resting .slide.is-active,:root.is-resting .slide.is-active *,:root.is-resting .slide.is-active::before,:root.is-resting .slide.is-active *::before,:root.is-resting .slide.is-active *::after{animation-play-state:paused!important}
 @keyframes glow-drift{50%{transform:translate(-16vw,12vh)}100%{transform:translate(6vw,-8vh)}}
@@ -118,10 +121,10 @@ a{color:inherit}
 
 .deck-nav{
   position:fixed;top:calc(1.4vh + env(safe-area-inset-top,0px));right:calc(1.2vw + env(safe-area-inset-right,0px));z-index:20;display:flex;gap:2px;padding:3px;
-  border:1px solid var(--rule);border-radius:12px;background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:blur(6px);
+  border:1px solid var(--rule);border-radius:12px;background:color-mix(in srgb,var(--bg) 80%,transparent);
   opacity:.3;transition:opacity .2s ease;
 }
-.deck-nav:hover,.deck-nav:focus-within,.deck-nav.is-open{opacity:1}
+.deck-nav:hover,.deck-nav:focus-within,.deck-nav.is-open{opacity:1;backdrop-filter:blur(6px)}
 .deck-nav button{border:0;border-radius:9px;background:transparent;color:var(--ink);cursor:pointer;padding:.5rem .7rem;font:500 .74rem/1 var(--sans)}
 .deck-nav button:hover:not(:disabled),.deck-nav button[aria-pressed="true"]{background:var(--panel-2)}
 .deck-nav button:disabled{opacity:.3;cursor:default}

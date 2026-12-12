@@ -96,7 +96,7 @@ It warns, but still writes, when two neighbouring slides share a layout, when th
 | `speaker-facts` | media | Portrait and three fact bubbles revealed on Space | pet, presenter |
 | `speakers` | columns | Two or three co-presenters as cards | presenter |
 | `agenda` | columns | Three numbered parts with their clock times | pillars |
-| `agenda-list` | list | The numbered-parts agenda, filled from the deck’s sections | agenda |
+| `agenda-list` | list | The numbered agenda links to each section’s first main slide. Remove `data-jump` for a static list | agenda |
 | `agenda-schedule` | columns | The day as time blocks, with the current block lit | schedule |
 | `chapter` | statement | A part divider with a huge outlined number | chapter |
 | `chapter-agenda` | split | Up next: a part divider with the code path and the agenda sidebar | agenda |
