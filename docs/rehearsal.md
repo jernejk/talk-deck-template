@@ -26,7 +26,7 @@ node tools/preflight.mjs examples/catalog --json > reviewed.json
 node tools/preflight.mjs examples/catalog --baseline reviewed.json
 ```
 
-The report pairs each local embed or scene with its image and each direct `video[src]` with its poster, by slide ID, kind and order. The comparison asks for review when a pair appears or disappears on a slide, or when the demo or its static dependencies change while the fallback bytes stay the same. It uses SHA-256, so copying files to another laptop preserves the comparison. Check the flagged pair and recapture if needed before replacing the reviewed report.
+The report pairs each local embed or scene with its image and each direct `video[src]` or `video[data-src]` with its poster, by slide ID, kind and order. The comparison asks for review when a pair appears or disappears on a slide, or when the demo or its static dependencies change while the fallback bytes stay the same. It uses SHA-256, so copying files to another laptop preserves the comparison. Check the flagged pair and recapture if needed before replacing the reviewed report.
 
 This is a static check. It flags unsupported forms such as `srcdoc`, `srcset`, `<base href>` and string options in `image-set()`. It cannot see requests made by scripts, decode media or tell whether a screenshot matches the result. Run full QA as well. With the network off, rehearse the reveal, Go live, Back and the next slide key. While the app has focus, use Back to return to the slide.
 

@@ -706,6 +706,26 @@ test("preflight rejects empty, remote and escaping dependencies and points to th
   assert.ok(problems.some(p => p.slide === "story" && p.message.includes("scene-poster")));
 });
 
+test("preflight preserves the reviewed poster pair for lazy clips and flags a changed recording", async t => {
+  const dir = await demoFixture(t), site = join(dir, "site"), baseline = join(dir, "reviewed.json");
+  const write = attr => writeFile(join(site, "index.html"), `<section class="slide" id="clip">
+    <video ${attr}="demo.mp4" poster="screen.svg" preload="none"></video></section>`);
+  await cp(join(ROOT, "slides/assets/sample/demo.mp4"), join(site, "demo.mp4"));
+  await write("src");
+  const original = await author("preflight", dir, "--json");
+  assert.equal(original.status, 0);
+  await writeFile(baseline, original.stdout);
+  await write("data-src");
+  const lazy = await author("preflight", dir, "--baseline", baseline, "--json");
+  assert.equal(lazy.status, 0, lazy.stdout);
+  assert.equal(JSON.parse(lazy.stdout).pairs[0].kind, "video");
+  assert.deepEqual(JSON.parse(lazy.stdout).pairs, JSON.parse(original.stdout).pairs);
+  await writeFile(join(site, "demo.mp4"), "Changed recording");
+  const changed = await author("preflight", dir, "--baseline", baseline, "--json");
+  assert.equal(changed.status, 1);
+  assert.deepEqual(JSON.parse(changed.stdout).problems.map(p => p.check), ["fallback-review"]);
+});
+
 test("preflight checks video sources, eager loading and fallback data within each slide", async t => {
   const dir = await demoFixture(t), site = join(dir, "site");
   await writeFile(join(site, "index.html"), `

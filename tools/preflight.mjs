@@ -43,7 +43,7 @@ function resources(html, slide, issue) {
       if (name === "figure") figures.pop();
       if (name === "aside") notes = false;
       if (name === "video") {
-        if (video && !video.source) issue("demo-path", "Set video[src] or supply a local source[src] inside the video.");
+        if (video && !video.source) issue("demo-path", "Set video[src] or video[data-src], or supply a local source[src] inside the video.");
         video = null;
       }
       continue;
@@ -84,14 +84,15 @@ function resources(html, slide, issue) {
     if (name === "object" && a.has("data")) add("data");
     if (["img", "audio", "video", "source", "track"].includes(name)) {
       const src = a.has("src") ? add("src") : null;
-      if (a.has("data-src")) add("data-src");
+      const lazy = a.has("data-src") ? add("data-src") : null;
       if (name === "source" && video && src) video.source = true;
       const poster = name === "video" && a.has("poster") && add("poster");
       if (name === "video" && slide && !notes) {
-        video = { source: !!src };
+        const source = src ?? lazy;
+        video = { source: !!source };
         if (!poster) issue("missing-fallback", "Add a local poster to the video for a cold start.");
         else fallback = true;
-        if (src) pair("video", src, poster);
+        if (source) pair("video", source, poster);
       }
       if (name === "img" && !notes && !a.has("hidden")) {
         if (src?.value) fallback = true;

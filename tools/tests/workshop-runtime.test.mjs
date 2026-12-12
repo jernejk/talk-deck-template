@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import { EventEmitter } from "node:events";
 import { readFile, mkdtemp, writeFile, rm } from "node:fs/promises";
 import { resolve, dirname, extname, join, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -177,6 +178,72 @@ test("readiness waits only for revealed embeds, then checks live children on eve
   assert.ok(problems.some(x => JSON.stringify(x).includes("404")), JSON.stringify(problems));
 });
 
+test("lazy video URLs attach on the first visible step and survive reverse and re-entry", async t => {
+  for (const engine of [browser, safari]) {
+    const p = await pageFor(t, engine);
+    const body = html(slide("first", "") + slide("steps", `<div data-step>${clip(1)}<div data-step>${clip(2)}</div></div>`)
+      + slide("close", "")).replaceAll(' src="/slides/assets/sample/demo.mp4', ' data-src="/slides/assets/sample/demo.mp4');
+    await p.route("**/lazy.html*", r => r.fulfill({ contentType: "text/html", body }));
+    await p.goto(`${base}/lazy.html?res=auto#steps`);
+    await p.evaluate(() => {
+      window.sourceWrites = 0;
+      new MutationObserver(records => { window.sourceWrites += records.length; })
+        .observe(Deck.current(), { attributes: true, subtree: true, attributeFilter: ["src"] });
+    });
+    const sources = () => p.locator("video[src]").evaluateAll(list => list.map(v => new URL(v.src).searchParams.get("clip")));
+    assert.deepEqual(await sources(), []);
+    await p.evaluate(() => Deck.next());
+    assert.deepEqual(await sources(), ["1"]);
+    await readySlide(p, "steps");
+    await p.evaluate(() => { Deck.prev(); Deck.next(); Deck.next(); });
+    assert.deepEqual(await sources(), ["1", "2"]);
+    await readySlide(p, "steps");
+    await go(p, "close");
+    await go(p, "steps", true);
+    assert.deepEqual(await sources(), ["1", "2"]);
+    assert.ok(await p.locator("video").evaluateAll(list => list.every(v => v.paused && v.readyState >= 1)));
+    assert.equal(await p.evaluate(() => window.sourceWrites), 2);
+    await p.emulateMedia({ reducedMotion: "no-preference" });
+    await p.waitForFunction(() => [...document.querySelectorAll("video")].every(v => !v.paused && v.currentTime > 0));
+    await go(p, "close");
+    assert.ok(await p.locator("video").evaluateAll(list => list.every(v => v.paused)));
+  }
+});
+
+test("cancelled media requires decoded metadata in the owner or its exact resolution preview", async t => {
+  for (const engine of [browser, safari]) {
+    const p = await pageFor(t, engine);
+    await p.goto(`${base}/lifecycle.html?res=1920x1080`);
+    const frame = await (await p.$(".res-frame")).contentFrame();
+    const url = `${base}/slides/assets/sample/demo.mp4`;
+    // Windows WebKit need not emit requestfailed for a native media request.
+    // Inject only the events. Both documents and the decoded clip are real.
+    const events = new EventEmitter(), problems = [], warnings = [];
+    const flush = watchPage(events, "forced preview", problems, warnings);
+    const fail = (type, target, errorText = "cancelled") => events.emit("requestfailed", {
+      frame: () => p.mainFrame(), url: () => target, resourceType: () => type, failure: () => ({ errorText })
+    });
+    const media = engine === safari ? "other" : "media";
+    fail(media, url);
+    await flush();
+    assert.deepEqual(problems.pop()?.errors, [`failed: ${url} (cancelled)`], "Undecoded media must fail");
+    assert.equal(warnings.length, 0);
+    fail(media, url);
+    fail(media, url + "?missing");
+    fail("fetch", url);
+    fail(media, url, "connection reset");
+    await go(frame, "scrub");
+    await readySlide(frame, "scrub");
+    await flush();
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0].message, /decoded video metadata in resolution preview/);
+    assert.equal(problems.length, 1);
+    assert.deepEqual(problems[0].errors.sort(), [
+      `failed: ${url}?missing (cancelled)`, `failed: ${url} (cancelled)`, `failed: ${url} (connection reset)`
+    ].sort());
+  }
+});
+
 test("62-slide workshop stays lazy on HTTP and offline files; visited trimmed players and embeds still work", async t => {
   for (const name of ["video", "player"]) assert.match(await readFile(join(ROOT, `slides/${name}.html`), "utf8"), /preload="none"/);
   const temp = await mkdtemp(join(tmpdir(), "workshop-offline-")); t.after(() => rm(temp, { recursive: true, force: true }));
@@ -194,12 +261,12 @@ test("62-slide workshop stays lazy on HTTP and offline files; visited trimmed pl
     assert.equal(await p.locator("section.slide").count(), 62);
     assert.equal(await p.evaluate(() => window.earlyPlay), false, "Media started before visiting its slide");
     const initialRequests = requested.length;
-    const fileHintOnly = offline && engine === safari;
-    if (!fileHintOnly) assert.equal(initialRequests, 0);
-    else {
-      await checkPausedClips(p.locator("video"), engine);
-      console.log(`WebKit file preload hint: ${initialRequests} local media request events before visiting, ready states ${await p.locator("video").evaluateAll(v => v.map(x => x.readyState).join(","))}. HTTP lazy loading is checked separately.`);
-    }
+    assert.equal(initialRequests, 0);
+    // Some WebKit ports decode local files without emitting a Playwright request.
+    const cold = p.locator("video[data-src]:not([src])");
+    assert.equal(await cold.count(), 12);
+    await checkPausedClips(cold, engine);
+    assert.ok(await cold.evaluateAll(list => list.every(v => !v.currentSrc && v.readyState === v.HAVE_NOTHING)));
     await go(p, "v1"); await p.locator("#v1 video").evaluate(v => { window.videoEvents = []; for (const type of ["play", "pause", "ended", "loadedmetadata", "seeking", "seeked"]) v.addEventListener(type, () => window.videoEvents.push([type, v.currentTime, v.paused])); }); await p.locator("#v1 .player-big").click();
     await p.waitForFunction(() => document.querySelector("#v1 video").currentTime >= 1.05);
     await p.waitForFunction(() => { const v = document.querySelector("#v1 video"); return v.paused && v.currentTime >= 3.9 && v.currentTime <= 4.1; }, null, { timeout: 6000 }).catch(async e => { throw new Error(e.message + JSON.stringify(await p.locator("#v1 video").evaluate(v => ({ time: v.currentTime, paused: v.paused, duration: v.duration, error: v.error?.message, hidden: document.hidden, url: location.href, events: window.videoEvents })))); });
@@ -208,6 +275,8 @@ test("62-slide workshop stays lazy on HTTP and offline files; visited trimmed pl
     assert.equal(await p.locator("#overview-list button").count(), 62); await p.keyboard.press("Escape");
     await go(p, "intro"); assert.equal(await p.locator('iframe[data-state="on"]').count(), 0);
     assert.ok(await p.locator("video").evaluateAll(v => v.every(x => x.paused)));
+    assert.equal(await cold.count(), 11);
+    assert.ok(requested.every(url => new URL(url).searchParams.get("clip") === "1"));
     assert.ok(requested.length <= initialRequests + 2, `${requested.length} unexpected video requests`);
     console.log(`Many-media ${offline ? "offline file" : "HTTP"}: 62 slides, ${initialRequests} initial local/media request events, ${requested.length - initialRequests} more for the one visited clip, zero loaded embeds after departure.`);
   }
@@ -361,16 +430,35 @@ test("YouTube Play creates an HTTP embed and opens a file fallback without scrip
   await writeFile(join(temp, "index.html"), youtube.replaceAll('="/', `="${pathToFileURL(ROOT + sep).href}`));
   for (const engine of [browser, safari]) for (const [url, disk] of [[`${base}/youtube.html?res=auto`, false], [pathToFileURL(join(temp, "index.html")).href + "?res=auto", true]]) {
     const p = await pageFor(t, engine); const errors = [];
-    await p.context().route("https://**/*", route => route.abort());
+    // Aborting the first navigation can destroy a WebKit tab before it commits.
+    const requests = [];
+    await p.context().route("https://**/*", route => {
+      requests.push(route.request().url());
+      return route.fulfill({ contentType: "text/html", body: "<title>Local video fixture</title>" });
+    });
     p.on("pageerror", e => errors.push(e.message)); await p.goto(url);
+    assert.deepEqual(requests, []);
     if (disk) {
-      const popup = p.waitForEvent("popup", { timeout: 3000 });
-      await p.locator("#youtube .player-big").click();
-      await (await popup).close();
+      const watch = "https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=0s";
+      // A noopener tab may have no opener relation in the automation protocol.
+      const [popup] = await Promise.all([
+        p.context().waitForEvent("page", { timeout: 3000 }),
+        p.locator("#youtube .player-big").click()
+      ]);
+      await popup.waitForLoadState("load");
+      assert.equal(popup.url(), watch);
+      assert.equal(await popup.title(), "Local video fixture");
+      assert.equal(await popup.evaluate(() => window.opener), null);
+      assert.deepEqual(requests, [watch]);
+      await popup.close();
       assert.equal(await p.locator("#youtube iframe").count(), 0);
     } else {
       await p.locator("#youtube .player-big").click();
       assert.equal(await p.locator('#youtube iframe[src^="https://www.youtube-nocookie.com/embed/"]').count(), 1);
+      assert.equal(await p.frameLocator("#youtube iframe").locator("title").textContent(), "Local video fixture");
+      assert.deepEqual(requests, ["https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?autoplay=1&start=0&rel=0"]);
+      await go(p, "close");
+      assert.equal(await p.locator("#youtube iframe").count(), 0);
     }
     assert.deepEqual(errors, []);
   }

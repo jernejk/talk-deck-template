@@ -34,6 +34,30 @@ export function nativeWebkitControlDiagnostic(message) {
     /^Button failed to load, iconName = (invalid|pip|airplay)-placard, layoutTraits = \[MacOSLayoutTraits Inline\], src = blob:https?:\/\/\S+$/.test(message.text());
 }
 
+// WebKit reports media as "other". A deferred preview can discard the host's
+// speculative load before the framed deck has decoded the same video. Require
+// positive evidence in the owner or its exact resolution preview, never a URL
+// suffix, an arbitrary child frame or merely a successful HTTP response.
+async function decodedVideo(request) {
+  const owner = request.frame();
+  if (owner.isDetached()) return false;
+  const type = request.resourceType();
+  if (type !== "media" && !(type === "other" && owner.page().context().browser()?.browserType().name() === "webkit")) return false;
+  let timer;
+  try {
+    return await Promise.race([owner.evaluate(url => {
+      const decoded = doc => [...doc.querySelectorAll("video")].some(v => v.currentSrc === url && v.readyState >= 1 && !v.error);
+      if (decoded(document)) return "decoded video metadata";
+      const preview = document.querySelector("body > iframe.res-frame:only-child")?.contentDocument;
+      if (window !== window.top || !preview?.defaultView?.Deck?.current()) return false;
+      const expected = new URL(location.href), actual = new URL(preview.URL);
+      expected.searchParams.set("framed", "1");
+      expected.hash = actual.hash = "";
+      return expected.href === actual.href && decoded(preview) && "decoded video metadata in resolution preview";
+    }, request.url()), new Promise(r => { timer = setTimeout(() => r(false), 1000); })]);
+  } finally { clearTimeout(timer); }
+}
+
 export function watchPage(page, where, problems, warnings = [], nativeWebkitControls = false) {
   const errors = [], requests = [];
   page.on("pageerror", e => errors.push(e.message));
@@ -43,22 +67,22 @@ export function watchPage(page, where, problems, warnings = [], nativeWebkitCont
   });
   page.on("requestfailed", request => {
     const error = request.failure()?.errorText ?? "unknown failure";
-    const cancelled = /^(?:net::)?ERR_ABORTED$|^cancelled$/i.test(error);
-    const expected = async () => {
-      if (!cancelled) return false;
-      const owner = request.frame();
-      if (request.resourceType() === "media" && !owner.isDetached() && await owner.evaluate(url => [...document.querySelectorAll("video")].some(v => v.currentSrc === url && v.readyState >= 1 && !v.error), request.url())) return "decoded video metadata";
-      return false;
-    };
-    let timer;
-    requests.push(Promise.race([expected().catch(() => false), new Promise(r => { timer = setTimeout(() => r(false), 1000); })]).then(isExpected => {
-      clearTimeout(timer);
-      if (isExpected) warnings.push({ where, check: "expected-request-cancellation", message: `${isExpected}: cancelled ${request.url()} (${error})` });
+    const cancelled = /^(?:net::)?ERR_ABORTED$|^(?:Load request )?cancelled$/i.test(error);
+    if (!cancelled) return errors.push(`failed: ${request.url()} (${error})`);
+    // Preserve evidence if a later navigation replaces the document. Retry at
+    // flush only when the cancellation raced ahead of metadata readiness.
+    const early = decodedVideo(request).catch(() => false);
+    requests.push(async () => {
+      const reason = await early || await decodedVideo(request).catch(() => false);
+      if (reason) warnings.push({ where, check: "expected-request-cancellation", message: `${reason}: cancelled ${request.url()} (${error})` });
       else errors.push(`failed: ${request.url()} (${error})`);
-    }));
+    });
   });
   page.on("response", r => { if (r.status() >= 400) errors.push(`${r.status()}: ${r.url()}`); });
-  return async () => { await Promise.all(requests); if (errors.length) problems.push({ where, errors: [...new Set(errors.splice(0))] }); };
+  return async () => {
+    while (requests.length) await Promise.all(requests.splice(0).map(check => check()));
+    if (errors.length) problems.push({ where, errors: [...new Set(errors.splice(0))] });
+  };
 }
 
 // Waits until no request from the page or its frames has been in flight for idleMs. Playwright's "networkidle" can

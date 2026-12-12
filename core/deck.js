@@ -75,9 +75,18 @@
     reducedMotion
   };
 
+  // preload="none" is only a hint. Keep URLs out of reach of the parser
+  // until the first reveal, then let native controls and plugins share one load.
+  function revealVideos(slide) {
+    slide.querySelectorAll("video[data-src]:not([src])").forEach(v => {
+      if (v.dataset.src && !v.closest("[data-step]:not(.is-shown)")) v.setAttribute("src", v.dataset.src);
+    });
+  }
+
   let activation = 0;
   function emit(hook, ...args) {
     const version = activation;
+    if (hook === "enter" || hook === "step") revealVideos(deck.active);
     plugins.forEach(p => {
       if (hook === "enter" && activation !== version ||
           hook === "rest" && (!resting || activation !== version) ||
