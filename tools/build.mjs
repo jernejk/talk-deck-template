@@ -2,6 +2,7 @@ import { readdir, readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { LAYOUTS, REPO, USED_BY, assetRefs, assetSource, assetTree, copyAssets, deckHtml, esc, exists, patterns, readDeck, templates } from "./lib.mjs";
+import { guideProblems, lintCatalog } from "./guide-check.mjs";
 import { mirrorText, patternSample, usesNumbers } from "./numbers-lib.mjs";
 
 const { values: opt } = parseArgs({ options: { check: { type: "boolean", default: false } } });
@@ -153,6 +154,22 @@ for (const name of names) if (!componentsDoc.includes(`| \`${name}\` |`)) proble
 const slidesDoc = await readFile(join(REPO, "docs/slides.md"), "utf8");
 for (const p of list) if (!slidesDoc.includes(`| \`${p.name}\` |`)) problems.push(`slides/${p.name}.html has no row in docs/slides.md.`);
 for (const [name, shape] of Object.entries(LAYOUTS)) if (!slidesDoc.includes(`| \`${name}\` | ${shape} |`)) problems.push(`The ${name} layout has no row in docs/slides.md, or its definition differs from tools/lib.mjs.`);
+const { checks, drawn } = lintCatalog(await readFile(join(REPO, "tools/lint.mjs"), "utf8"));
+const skillBodies = [];
+for (const dir of (await readdir(join(REPO, "skills"))).sort()) {
+  const file = join(REPO, "skills", dir, "SKILL.md");
+  if (await exists(file)) skillBodies.push([`skills/${dir}/SKILL.md`, await readFile(file, "utf8")]);
+}
+problems.push(...guideProblems({
+  readme: await readFile(join(REPO, "README.md"), "utf8"),
+  agents: await readFile(join(REPO, "AGENTS.md"), "utf8"),
+  mediaSkill: await readFile(join(REPO, "skills/deck-media/SKILL.md"), "utf8"),
+  checkSkill: await readFile(join(REPO, "skills/deck-check/SKILL.md"), "utf8"),
+  skillBodies,
+  patternNames: list.map(p => p.name),
+  checks,
+  drawn
+}));
 
 if (opt.check) {
   for (const [path, body] of outputs) {

@@ -18,8 +18,8 @@ For people who review and merge changes to this repo. `CONTRIBUTING.md` covers h
 
 - Run `npm run build -- --check`, `npm run qa` and `npm run lint`. QA must report no problems.
 - Read the catalog screenshots of the slides that changed, in a light and a dark template, at 1920×1080 and 390×844.
-- A new pattern needs a `data-layout` that matches `slides/index.json`, a row in `docs/slides.md` and the README pattern count.
-- A new drawn component goes into the drawn lists in `tools/lint.mjs`, `tools/qa.mjs` and the docs. Search for `.composer` to find them.
+- A new pattern needs a `data-layout` that matches `slides/index.json`, a row in `docs/slides.md` and a backtick in the README pattern table. `npm run build` fails when the count, the table or a lint-check row is wrong.
+- A new drawn component is a class in `DRAWN_CLASSES` in `tools/lint.mjs`. `npm run build` fails until `README.md`, `AGENTS.md` and `skills/deck-media` name that class.
 - A change to `core/`, `tools/qa.mjs` or a standalone tool: make a deck with `npm run new` in a scratch folder, then run its `qa`, `lint`, `inline` and `route`.
 - A change to the agent guide or a skill: read it as an agent would. Each skill points to the docs and does not copy them.
 - For a large change, ask a reviewer, or a model from a different lab than the one that wrote it.

@@ -5,7 +5,7 @@ description: Add, change, reorder or remove slides in a talk deck from this repo
 
 # Add and change slides
 
-In the template repo, run the `npm run` commands from the repo root. `<deck>` is a deck folder in `examples/` or anywhere else. In a standalone deck, run them in the deck folder and leave out `<deck>`: it has `qa`, `perf`, `lint`, `inline` and `route`. `add`, `new`, `outline` and `export` need the template repo.
+In the template repo, run the `npm run` commands from the repo root. `<deck>` is a deck folder in `examples/` or anywhere else. In a standalone deck, run them in the deck folder and leave out `<deck>`: the scripts in its `package.json` are the commands it has. `add`, `new`, `outline` and `export` need the template repo.
 
 ## Read first
 

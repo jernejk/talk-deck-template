@@ -10,7 +10,7 @@ In the end I was copy-pasting whole old decks and remixing them, because startin
 
 Now I work AI-first. I tell a coding agent what I know and what I want to say, and it builds the slides, notes and demo fallbacks while I steer the story. I often get only a few hours' heads-up before a talk, and I still walk in with something I'm happy to put my name on.
 
-This template is the setup behind that. Decks are plain HTML and CSS with a small engine: no build step to present, no CDN, no web fonts, and every deck runs offline from `file://`. `AGENTS.md` teaches your agent the rules, `npm run new` scaffolds a talk, `npm run add` drops in any of 68 slide patterns, and `npm run qa` renders every slide and fails on overflow, broken media and console errors.
+This template is the setup behind that. Decks are plain HTML and CSS with a small engine: no build step to present, no CDN, no web fonts, and every deck runs offline from `file://`. `AGENTS.md` teaches your agent the rules, `npm run new` scaffolds a talk, `npm run add` drops in any of 71 slide patterns, and `npm run qa` renders every slide and fails on overflow, broken media and console errors.
 
 People at my talks kept asking about the slides more than the content, so here it is, for anyone presenting ideas, products or demos.
 
@@ -126,7 +126,7 @@ Route refresh records slide IDs for repeated titles in Markdown comments. For a 
 | [Hook](docs/showcase/README.md#hooks) | `statement`, `opener`, `photo`, `question`, `pets` |
 | [Demo](docs/showcase/README.md#demos) | `prompt`, `cli-run`, `demo-map`, `before-after`, `zoom`, `video`, `versus`, `get-the-code` |
 | [Live and interactive](docs/showcase/README.md#live-and-interactive) | `try-it`, `live-demo`, `player`, `youtube`, `exercise` |
-| [How it works](docs/showcase/README.md#how-it-works) | `pipeline`, `agents`, `delegation`, `how-its-made`, `code`, `diff`, `fold`, `long-page`, `transcript`, `rule` |
+| [How it works](docs/showcase/README.md#how-it-works) | `pipeline`, `agents`, `delegation`, `how-its-made`, `code`, `diff`, `fold`, `long-page`, `transcript`, `rule`, `motion`, `scene`, `measured`, `make-room` |
 | [Evidence](docs/showcase/README.md#evidence) | `numbers`, `at-a-glance`, `poll`, `quote`, `findings`, `log-trace`, `matrix`, `sourced-table`, `question-map`, `blind-test`, `milestones`, `photo-strip`, `iterations` |
 | [Wrap-up](docs/showcase/README.md#summaries-and-wrap-ups) | `options`, `takeaways`, `questions`, `follow-up`, `close` |
 | [Extras](docs/showcase/README.md#presenter-extras) | `x-timeline`, `x-compare`, `x-ladder`, `x-limits`, `x-cost` |
@@ -246,10 +246,11 @@ npm run lint -- <deck> --slides cover --baseline /tmp/deck-lint-before.json --ch
 | `one-em` | A `.title` has more than one `<em>` |
 | `curly-quotes` | Visible slide text has a straight `'` or `"`. Attributes, notes, `code`, `pre`, `kbd`, `samp`, `.cli`, `.code`, `.diff` and `.log` are skipped, because they often quote code |
 | `private-data` | Notes, or links in them, have an email, `localhost` or a private IP address, a URL with a `token=`, `key=` or similar parameter, an API key, a UUID or a hex ID of 24 characters or more. Reserved example domains such as `example.com` are fine |
-| `drawn-disclosure` | A slide has a `.mock`, `.composer`, `.memo`, `.cli` or `.threads`, but no caption or note on it says “drawn” or “illustration”. Or a caption says **Generated**, but the notes have no prompt |
+| `drawn-disclosure` | A slide has a `.mock`, `.composer`, `.memo`, `.cli`, `.threads` or `.scene`, but no caption or note on it says “drawn” or “illustration”. Or a caption says **Generated**, but the notes have no prompt |
 | `fixed-colour` | An inline `style` on a slide has a hex, `rgb()`, `hsl()` or similar colour outside a drawn mock-up. Named colours are not checked |
 | `layout-variety` | Two main slides in a row have the same `data-layout`. Slides without one are skipped |
 | `step-refs` | A `data-step-hide` or a slide's `data-chrome-off` names a step that isn't on its slide, or a step number past the slide's last step, so it would never fire |
+| `scene-poster` | A scene has no `img.scene-poster`, so print and a failed load show a blank frame |
 
 The catalog lists patterns, not a talk, so it skips `clock-order` and `layout-variety`.
 

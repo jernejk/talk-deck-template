@@ -5,7 +5,7 @@ description: Put screenshots, photos, videos, generated images and live demos in
 
 # Screenshots, images and live demos
 
-In the template repo, run the `npm run` commands from the repo root. `<deck>` is a deck folder in `examples/` or anywhere else. In a standalone deck, run them in the deck folder and leave out `<deck>`: it has `qa`, `perf`, `lint`, `inline` and `route`. `add`, `new`, `outline` and `export` need the template repo.
+In the template repo, run the `npm run` commands from the repo root. `<deck>` is a deck folder in `examples/` or anywhere else. In a standalone deck, run them in the deck folder and leave out `<deck>`: the scripts in its `package.json` are the commands it has. `add`, `new`, `outline` and `export` need the template repo.
 
 ## Read first
 
@@ -22,7 +22,7 @@ In the template repo, run the `npm run` commands from the repo root. `<deck>` is
 
 ## Drawn illustrations
 
-`.mock`, `.composer`, `.memo`, `.cli` and `.threads` are drawn. Put "drawn" or "illustration" in the caption or the notes. Fixed colours are permitted only inside these mock-ups.
+`.mock`, `.composer`, `.memo`, `.cli`, `.threads` and `.scene` are drawn. Put "drawn" or "illustration" in the caption or the notes. Fixed colours are permitted only inside these mock-ups.
 
 ## Live demos
 
