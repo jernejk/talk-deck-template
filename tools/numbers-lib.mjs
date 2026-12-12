@@ -59,6 +59,9 @@ export function scanBindings(html) {
   const out = [], stack = [];
   let groups = 0;
   for (const token of htmlTags(html, { strict: false })) {
+    // A <template> is a draft. Skip it before recording a binding or pushing the stack: its closing tags are
+    // inert, and popping them would close an element of the same name outside the template.
+    if (token.inert || token.name === "template") continue;
     if (token.closing) {
       const at = stack.findLastIndex(e => e.name === token.name);
       if (at >= 0) stack.length = at;
