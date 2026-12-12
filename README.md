@@ -14,9 +14,16 @@ This template is the setup behind that. Decks are plain HTML and CSS with a smal
 
 People at my talks kept asking about the slides more than the content, so here it is, for anyone presenting ideas, products or demos.
 
-https://github.com/user-attachments/assets/ad6484c9-9126-4f3a-be60-9d4764f5c0e8
+**[▶ Watch the film · 1:07](https://talk-deck-template.surge.sh/watch/?play)** · [Short cut · 0:34](https://talk-deck-template.surge.sh/watch/?cut=short&play) · [Download both MP4s](https://github.com/jernejk/talk-deck-template/releases/tag/encore)
 
-**Figure: A minute of templates, slide patterns, live demos and presenter tools, with slides from my own talks. The opening is illustrated, and the scooter scene was generated with gpt-image-2.**
+<a href="https://talk-deck-template.surge.sh/watch/?play">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="https://talk-deck-template.surge.sh/watch/poster.jpg">
+    <img src="https://talk-deck-template.surge.sh/watch/preview.webp" width="864" alt="Play the 67-second film. A speaker asks a coding agent to open with the receipt, then lets the audience choose how many people to feed.">
+  </picture>
+</a>
+
+“Open with the receipt.” Watch the first slide change, try seven looks for the same talk, then let the room decide how many wraps to make. The prompts are illustrated. The slides and presenter controls are real. The scooter artwork was generated with gpt-image-2.
 
 You can click through every example deck, and every pattern in all seven templates, in the [live gallery](https://talk-deck-template.surge.sh).
 
@@ -282,7 +289,7 @@ MAINTAINING.md reviewing, merging, device testing and harvesting from decks
 - **Big Buck Bunny** (the `youtube` pattern's sample) © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). It plays from YouTube; the poster is drawn.
 - **`docs/generated-example.jpg`** was generated with gpt-image-2; the prompt is in `docs/images.md`.
 - **`docs/scooter.jpg`:** the rider and city were generated with gpt-image-2. The hero image is a render of `docs/hero/index.html`, which shows the example decks live.
-- **"Laserpack"** (the teaser video's music) by Kevin MacLeod ([incompetech.com](https://incompetech.com)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), trimmed to fit.
+- **“Laserpack”** by Kevin MacLeod ([incompetech.com](https://incompetech.com)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), trimmed, faded and levelled for both films.
 - **Playwright** ([Apache-2.0](https://github.com/microsoft/playwright/blob/main/LICENSE)) runs QA and the showcase as a dev dependency.
 - **Codex pets:** this repo doesn't bundle other people's pets from Codex or community galleries such as [Petdex](https://petdex.crafter.run), because their artwork isn't licensed for redistribution. Make your own in the Codex app and add its spritesheet to your template (`docs/styles.md`, "The pet").
 
