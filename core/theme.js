@@ -6,9 +6,9 @@
   const link = document.getElementById("theme");
   if (link && /^[\w-]+$/.test(name || "")) link.href = link.getAttribute("href").replace(/templates\/[\w-]+\//, `templates/${name}/`);
 
-  // Code theme: ?code=light|dark, then the choice saved on this device, then the config's "codeTheme", then dark.
+  // Code theme: ?code=light|dark, then the choice saved for this deck, then the config's "codeTheme", then dark.
   // Set on <html> here, before the first paint; deck.js applies the config default once it has read the config.
-  const KEY = "deck-code";
+  const KEY = "deck-code:" + location.pathname;
   const pick = v => v === "light" || v === "dark" ? v : null;
   const resolve = (url, saved, config) => pick(url) || pick(saved) || pick(config) || "dark";
   const saved = () => { try { return localStorage.getItem(KEY); } catch { return null; } };

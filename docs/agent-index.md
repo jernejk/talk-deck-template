@@ -112,7 +112,7 @@ Pick patterns here, then open only the files you need: `slides/<name>.html`, and
 Name, root selector from `docs/components.md`, then what it is.
 
 - `about` `.slide--about`: Speaker slide layout
-- `agenda` `ol.agenda[data-auto]`: Numbered parts that fill from the config or the deck's sections, plus a dot per part in each footer
+- `agenda` `ol.agenda[data-auto]`: Numbered parts from config or sections, plus footer dots. Add `data-jump` for buttons to the first main slide of each section
 - `agents` `ol.agents`: Agent cards with a pet each, whose state and pose change on Space
 - `bleed` `.slide--bleed`: Full-bleed image with the title on a scrim
 - `bubbles` `.bubbles`: Chat exchange

@@ -78,6 +78,100 @@ async function pageFor(t, engine = browser, options = {}) {
 }
 const go = async (p, id, end = false) => p.evaluate(([id, end]) => Deck.goTo(document.getElementById(id), { stepMode: end ? "end" : "start" }), [id, end]);
 
+test("background glow settles on content, keeps drifting on covers and respects reduced motion", async t => {
+  const p = await pageFor(t, browser, { reducedMotion: "no-preference" });
+  const glow = () => p.evaluate(() => ["::before", "::after"].map(pseudo => {
+    const css = getComputedStyle(Deck.current().querySelector(".slide-glow"), pseudo);
+    return css.animationName === "none" ? "off" : css.animationIterationCount;
+  }));
+  for (const theme of ["community", "aurora"]) {
+    await p.goto(base + "/examples/catalog/index.html?theme=" + theme);
+    const drift = ["infinite", theme === "aurora" ? "infinite" : "off"];
+    assert.deepEqual(await glow(), drift);
+    await go(p, "agenda-list");
+    assert.deepEqual(await glow(), ["1", theme === "aurora" ? "1" : "off"]);
+    await p.evaluate(() => Deck.current().dataset.glow = "drift");
+    assert.deepEqual(await glow(), drift);
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    assert.deepEqual(await glow(), ["off", "off"]);
+    await p.emulateMedia({ reducedMotion: "no-preference" });
+  }
+});
+
+test("a jump writes active state only on the two slides involved", async t => {
+  const p = await pageFor(t);
+  await p.goto(base + "/many.html");
+  const result = await p.evaluate(() => {
+    const all = [...document.querySelectorAll("section.slide")];
+    const observer = new MutationObserver(() => {});
+    for (const s of all) observer.observe(s, { attributes: true, attributeFilter: ["aria-hidden", "inert", "class"] });
+    const touched = () => [...new Set(observer.takeRecords().map(r => r.target.id))].sort();
+    Deck.goTo(document.getElementById("s34"));
+    const jump = touched();
+    Deck.goTo(Deck.current());
+    return { jump, repeat: touched(), correct: all.every(s => {
+      const on = s === Deck.current();
+      return s.classList.contains("is-active") === on && s.inert === !on && s.getAttribute("aria-hidden") === String(!on);
+    }) };
+  });
+  assert.deepEqual(result, { jump: ["intro", "s34"], repeat: [], correct: true });
+  await go(p, "s35");
+  assert.equal(await p.locator(".nav-picker select").inputValue(), "60");
+  await p.keyboard.press("h");
+  assert.equal(await p.evaluate(() => Deck.current().id), "close");
+  assert.equal(await p.locator("#s35").getAttribute("aria-hidden"), "true");
+  assert.equal(await p.locator(".nav-picker select").inputValue(), "61");
+});
+
+test("generated agenda jumps skip extras, retain order and work with keys and touch", async t => {
+  const part = (id, section, content, attrs) => slide(id, content, attrs).replace('data-section="Test"', 'data-section="' + section + '"');
+  const menu = '<ol class="agenda" data-auto data-jump></ol>';
+  const markup = html(
+    part("index", "Index", menu) + part("extra", "Demo", "", "data-hidden") +
+    part("demo", "Demo", '<div class="sub"><b>one entrance</b></div><p class="sub" data-step>reveal</p>') +
+    part("again", "Demo", "") + part("interlude", "Break", menu.replace(" data-jump", "")) +
+    part("close", "End", menu, 'data-agenda-current="Demo"')
+  ).replace('"sections":{"Test":1}', '"picker":"none","disableEndArrows":true,"agenda":[{"section":"Index"},{"section":"Demo","title":"Run it"},{"section":"End"},{"section":"Missing"}]');
+  for (const engine of [browser, safari]) {
+    const p = await pageFor(t, engine, { hasTouch: true, viewport: { width: 390, height: 844 } });
+    await p.route("**/agenda.html", route => route.fulfill({ contentType: "text/html", body: markup }));
+    await p.goto(base + "/agenda.html");
+    assert.deepEqual(await p.locator("#index button").allTextContents(), ["Run it", "End"]);
+    assert.equal(await p.locator("#interlude button").count(), 0);
+    for (const sel of ["#interlude", "#close"]) {
+      assert.equal(await p.locator(sel + " [aria-current] .agenda-title").textContent(), "Run it");
+    }
+    assert.equal(await p.locator("#demo .sub[data-r]").count(), 1);
+    assert.equal(await p.locator("#demo .sub b[data-r]").count(), 0);
+    assert.ok(await p.locator('[data-action="prev"]').isDisabled());
+    // The last agenda item jumps to close on tap. A drag on it should just go forward one.
+    await p.locator("#index button").last().evaluate(button => {
+      for (const [type, x] of [["touchstart", 220], ["touchend", 40]]) {
+        const point = { clientX: x, clientY: 100 };
+        button.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), {
+          touches: type === "touchstart" ? [point] : [], changedTouches: [point]
+        }));
+      }
+    });
+    assert.equal(await p.evaluate(() => Deck.current().id), "demo");
+    await go(p, "index");
+    await p.getByRole("button", { name: "Run it" }).press("Enter");
+    assert.equal(await p.evaluate(() => Deck.current().id), "demo");
+    assert.equal(await p.locator("#badge").isHidden(), true);
+    assert.equal(await p.locator("#demo").getAttribute("data-shown"), "0");
+    assert.equal(await p.evaluate(() => document.activeElement.id), "demo");
+    await p.keyboard.press("End");
+    assert.ok(await p.locator('[data-action="next"]').isDisabled());
+    await p.keyboard.press("Home");
+    await p.keyboard.press("c");
+    assert.equal(await p.evaluate(() => document.activeElement.id), "close");
+    await go(p, "index");
+    await p.locator("#index button").last().tap();
+    assert.equal(await p.evaluate(() => location.hash), "#close");
+    assert.equal(await p.locator(".nav-picker").count(), 0);
+  }
+});
+
 test("compact landscape and portrait keep workshop content reachable without horizontal clipping", async t => {
   for (const engine of [browser, safari]) {
     const p = await pageFor(t, engine);
@@ -654,24 +748,30 @@ test("travelling SVG dots suspend at idle, wake at the same phase, and park on r
   assert.equal(await dot.getAttribute("transform"), left);
 });
 
-test("navigation in enter, rest and wake hooks cannot revive stale motion or select a different index", { timeout: 30000 }, async t => {
+test("navigation from plugin hooks keeps exactly one active slide and does not revive stale motion", { timeout: 30000 }, async t => {
   const motion = '<svg viewBox="0 0 100 10"><g class="mx-travel"><path d="M0 5H100"/><circle r="2"/></g></svg>';
   const hooks = '<script>const mode = new URLSearchParams(location.search).get("mode"); Deck.use({ ' +
     'enter(slide, deck) { if (mode === "enter" && slide.id === "a") deck.goTo(document.getElementById("b")); },' +
+    'leave(slide, deck) { if (mode === "leave" && slide.id === "a") deck.goTo(document.getElementById("y")); },' +
+    'step(group, slide, deck) { if (mode === "step" && slide.id === "a") deck.goTo(document.getElementById("b")); },' +
     'rest(slide, deck) { if (mode === "rest" && slide.id === "a") deck.goTo(document.getElementById("b")); },' +
     'wake(slide, deck) { if (mode === "wake" && slide.id === "a") deck.goTo(document.getElementById("y")); }' +
     '});</script>';
-  const markup = html(slide("a", motion) + slide("x", "", "data-hidden") + slide("b", motion) + slide("y", "", "data-hidden"))
+  const markup = html(slide("a", motion + '<p data-step>Reveal</p>') + slide("x", "", "data-hidden") + slide("b", motion) + slide("y", "", "data-hidden"))
     .replace('"sections":{"Test":1}', '"sections":{"Test":1},"idle":1')
     .replace('<script src="/components/components.js">', hooks + '<script src="/components/components.js">');
-  for (const mode of ["enter", "rest", "wake", "ordinary"]) {
+  for (const mode of ["enter", "leave", "step", "rest", "wake", "ordinary"]) {
     const p = await pageFor(t, browser, { reducedMotion: "no-preference" });
     await p.route("**/reentry.html?*", route => route.fulfill({ contentType: "text/html", body: markup }));
     await p.clock.install();
     await p.goto(base + "/reentry.html?mode=" + mode);
-    if (mode !== "enter") await p.clock.fastForward(5000);
-    if (mode === "wake" || mode === "ordinary") await go(p, "b");
-    const expected = mode === "wake" ? "y" : "b";
+    if (["rest", "wake", "ordinary"].includes(mode)) await p.clock.fastForward(5000);
+    if (mode === "step") await p.evaluate(() => Deck.next());
+    if (["leave", "wake", "ordinary"].includes(mode)) await go(p, "b");
+    const expected = ["leave", "wake"].includes(mode) ? "y" : "b";
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll("section.slide")].filter(s =>
+      s.classList.contains("is-active") || !s.inert || s.getAttribute("aria-hidden") !== "true"
+    ).map(s => s.id)), [expected], mode);
     assert.equal(await p.evaluate(() => Deck.current().id), expected, mode);
     assert.equal(await p.evaluate(() => location.hash), "#" + expected, mode);
     if (expected === "b") {

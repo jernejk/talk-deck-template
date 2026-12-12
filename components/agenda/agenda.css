@@ -15,6 +15,15 @@
 .agenda li.is-current .agenda-title{color:var(--c)}
 .agenda li.is-current .agenda-note{color:var(--ink)}
 
+.agenda[data-jump] li:has(button){opacity:1}
+.agenda-title:has(button){position:relative;width:fit-content;max-width:100%}
+.agenda-title button{border:0;background:none;padding:0;min-width:0;min-height:24px;color:inherit;font:inherit;letter-spacing:inherit;text-align:inherit;cursor:pointer;overflow-wrap:anywhere}
+.agenda-title button::after{content:"";position:absolute;inset:0}
+.agenda-title:has(button)::after{content:"→";color:var(--c);transition:transform .2s ease}
+.agenda-title:has(button):is(:hover,:focus-within)::after{transform:translateX(.25em)}
+.agenda-title button:focus-visible::after{outline:2px solid currentColor;outline-offset:2px}
+@media print{.agenda-title:has(button)::after{display:none}}
+
 .agenda--side{margin-top:2vh;max-width:none;row-gap:1.2vh;column-gap:1vw;grid-template-columns:auto minmax(0,1fr) auto}
 .agenda--side li{padding:.9vh 0 .9vh 1vw;border:0;border-left:4px solid color-mix(in srgb,var(--c) 35%,transparent);opacity:.72}
 .agenda--side .agenda-title{font-size:clamp(1rem,1.55vw,1.7rem)}
@@ -60,7 +69,7 @@
 .cover-side .eyebrow{color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
 
 @media (prefers-reduced-motion:reduce){
-  .agenda li{transition:none}
+  .agenda li,.agenda-title:has(button)::after{transition:none}
 }
 @media screen and (max-aspect-ratio:1/1){
   .agenda{grid-template-columns:2.6em minmax(0,1fr) auto}

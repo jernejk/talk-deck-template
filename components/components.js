@@ -3,48 +3,48 @@
 // agenda
 (() => {
 let items = null;
+const positions = new Map();
+const targets = new Map();
+const indices = new Map();
 
 function agendaItems(deck) {
   if (items) return items;
   const config = deck.config;
   const slides = deck.slides();
-  const slotOf = section => {
-    const slide = slides.find(s => (s.dataset.section || "") === section);
-    return slide ? slide.dataset.slot : config.sections?.[section] ?? 1;
-  };
+  const slots = new Map();
+  for (const slide of slides) {
+    const section = slide.dataset.section || "";
+    if (!slots.has(section)) slots.set(section, slide.dataset.slot);
+    if (!slide.hasAttribute("data-hidden") && !targets.has(section)) targets.set(section, slide);
+  }
   let list = Array.isArray(config.agenda) ? config.agenda : null;
   if (!list) {
-    const seen = new Set();
-    list = [];
-    slides.forEach(s => {
-      const section = s.dataset.section || "";
-      if (!section || s.hasAttribute("data-hidden") || seen.has(section)) return;
-      seen.add(section);
-      if (section === "Welcome" || config.sections?.[section] === 0) return;
-      list.push({ section });
-    });
+    list = [...targets.keys()].filter(section => section && section !== "Welcome" && config.sections?.[section] !== 0)
+      .map(section => ({ section }));
   }
-  items = list.map(it => ({ ...it, title: it.title || it.section, slot: slotOf(it.section) }));
+  items = list.map((it, i) => {
+    if (!indices.has(it.section)) indices.set(it.section, i);
+    return { ...it, title: it.title || it.section, slot: slots.get(it.section) ?? config.sections?.[it.section] ?? 1 };
+  });
+  // A slide between listed sections inherits the last listed part. Resolve
+  // that once in talk order instead of rescanning the prefix for every footer.
+  let pos = -1;
+  for (const slide of slides) {
+    pos = indices.get(slide.dataset.section || "") ?? pos;
+    positions.set(slide, pos);
+  }
   return items;
 }
 
-function positionOf(slide, deck) {
-  const list = agendaItems(deck);
-  const find = section => list.findIndex(it => it.section === section);
-  if (slide.dataset.agendaCurrent !== undefined) return find(slide.dataset.agendaCurrent);
+function positionOf(slide) {
+  if (slide.dataset.agendaCurrent !== undefined) return indices.get(slide.dataset.agendaCurrent) ?? -1;
   if (slide.classList.contains("slide--cover") || slide.classList.contains("slide--cover-split")) return -1;
-  let pos = -1;
-  for (const s of deck.slides()) {
-    const i = find(s.dataset.section || "");
-    if (i >= 0) pos = i;
-    if (s === slide) break;
-  }
-  return pos;
+  return positions.get(slide) ?? -1;
 }
 
 const stateOf = (i, pos) => i < pos ? "is-done" : i === pos ? "is-current" : "is-upcoming";
 
-function fillList(ol, list, pos) {
+function fillList(ol, list, pos, slide, deck) {
   ol.replaceChildren(...list.map((it, i) => {
     const li = document.createElement("li");
     li.className = stateOf(i, pos);
@@ -56,7 +56,15 @@ function fillList(ol, list, pos) {
     parts.forEach(([tag, cls, text]) => {
       const el = document.createElement(tag);
       el.className = cls;
-      el.textContent = text;
+      const target = cls === "agenda-title" && ol.hasAttribute("data-jump") && targets.get(it.section);
+      if (target && target !== slide) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.deckSwipe = ""; // A tap jumps, a horizontal swipe still turns the page.
+        button.textContent = text;
+        button.addEventListener("click", () => deck.goTo(target));
+        el.append(button);
+      } else el.textContent = text;
       li.append(el);
     });
     return li;
@@ -84,8 +92,8 @@ Deck.use({
   init(slide, deck) {
     const list = agendaItems(deck);
     if (!list.length) return;
-    const pos = positionOf(slide, deck);
-    slide.querySelectorAll("ol.agenda[data-auto]").forEach(ol => fillList(ol, list, pos));
+    const pos = positionOf(slide);
+    slide.querySelectorAll("ol.agenda[data-auto]").forEach(ol => fillList(ol, list, pos, slide, deck));
     if (deck.config.agendaDots !== false) addDots(slide, list, pos);
   }
 });
@@ -144,7 +152,7 @@ Deck.use({
 // codetheme
 (() => {
 /* Options → Light code. The theme itself is set on <html> by core/theme.js (?code=, the saved choice, the "codeTheme"
-   config key); this adds the switch, only on a deck that has a code card, and remembers the choice on this device. */
+   config key); this adds the switch, only on a deck that has a code card, and remembers the choice for this deck on this device. */
 if (window.Deck?.control && window.DeckCodeTheme && document.querySelector(".code, .diff")) {
   Deck.control({
     label: "Light code",

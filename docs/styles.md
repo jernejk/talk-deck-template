@@ -54,7 +54,11 @@ The `@import` does the inheriting. `"extends": "community"` in `template.json` r
 
 `--accent` is not a theme token. The engine points it at the slide's slot colour, and components read it directly. Two tokens follow it per slide, so they are set on the component rather than on `:root`: `--cli-accent` and `--code-accent`. A light theme with dark accents needs lighter ones on the dark cards, for example `.cli{--cli-accent:color-mix(in srgb,var(--accent) 45%,#fff)}`.
 
+When upgrading a deck, check any custom template that sets `--code-bg` without setting the syntax colours. The shared defaults assume a dark panel. For a pale background use Light code, or copy the full set of code tokens from Paper. The upgrade command flags custom backgrounds under `site/lib/templates/` that inherit the default keyword colour.
+
 ## The background
+
+On ordinary content slides the background moves into place once. Covers, closers and slides with `data-chrome="off"` or `data-glow="drift"` keep drifting. For custom animations, use `var(--glow-entrance, your-animation 30s ease-in-out infinite alternate)` to follow that choice.
 
 Core draws three layers on every slide. The engine adds a `.slide-glow` element whose `::before` is the drifting glow (`--glow-1`): a blob drawn once and moved by `transform`, so the compositor animates it without repainting the slide. `.slide::before` holds the still corner glow (`--glow-2`) and `.slide::after` the dot grid (`--dots`). Set the tokens to `0%` and `transparent`, hide a layer with `display:none`, or restyle `.slide-glow::before`/`::after` to draw your own drifting light (animate only `transform` and `opacity`); `aurora` drifts two blobs this way. The dot grid is masked to one corner, so a full-stage pattern also resets `mask-image` on `::after`, as `blueprint` does for its drafting grid. Keep both layers inside the slide (`inset:0`), or every slide scrolls and QA fails. For a texture behind every slide, put it on `body`, as `paper` does with its grain.
 

@@ -12,6 +12,7 @@
 .agent-name{display:block;font:var(--title-weight) clamp(1.05rem,1.7vw,1.9rem)/1.05 var(--display);letter-spacing:-.025em;color:var(--accent)}
 .agent-model{display:inline-block;margin-top:.7vh;padding:.3em .6em;border-radius:999px;background:var(--panel-2);border:1px solid var(--rule);font:500 clamp(.62rem,.8vw,.86rem)/1 var(--mono);color:var(--muted);white-space:nowrap}
 .agent-state{position:absolute;top:0;right:.9vw;translate:0 -50%;display:inline-flex;align-items:center;gap:.4em;padding:.3em .6em;border-radius:999px;font:700 clamp(.56rem,.72vw,.78rem)/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--state);background:color-mix(in srgb,var(--state) 14%,var(--panel));border:1px solid color-mix(in srgb,var(--state) 55%,var(--panel));transition:color .45s var(--ease),background .45s var(--ease),border-color .45s var(--ease)}
+.slide:not(.is-active) :is(.agent,.agent-avatar,.agent-state){transition:none}
 .agent-state::before{content:"";width:.6em;height:.6em;border-radius:50%;background:currentColor}
 .agent[data-state="thinking"] .agent-state::before,.agent[data-state="coding"] .agent-state::before{animation:agent-pulse 1.2s ease-in-out infinite}
 @keyframes agent-pulse{50%{opacity:.25}}

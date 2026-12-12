@@ -53,6 +53,21 @@ async function upgrade(fresh) {
     await cp(join(REPO, "components/scene", SCENE_RUNTIME), join(fresh, rel));
   }
 
+  // Local themes survive an upgrade. The default syntax colours assume a dark code panel.
+  const themes = join(target, "site", "lib", "templates");
+  if (await exists(themes)) for (const entry of await readdir(themes, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const rel = join("site", "lib", "templates", entry.name, "theme.css");
+    const file = join(target, rel);
+    if (!await exists(file) || await isLink(file)) continue;
+    const css = (await readFile(file, "utf8")).replace(/\/\*[\s\S]*?\*\//g, "");
+    if (!/--code-bg\s*:/.test(css) || /--code-k\s*:/.test(css)) continue;
+    const shipped = join(fresh, rel);
+    const background = text => text.match(/--code-bg\s*:\s*([^;}]+)/)?.[1].trim();
+    if (await exists(shipped) && background(css) === background(await readFile(shipped, "utf8"))) continue;
+    console.warn(`Check ${rel} before presenting. It sets --code-bg and inherits dark-panel syntax colours. For a pale panel, set --code-k and the other code tokens or use Light code.`);
+  }
+
   const added = [], changed = [];
   for (const rel of await files(fresh)) {
     if (MERGED.includes(rel) || LINKS.some(l => rel === l || rel.startsWith(l + sep))) continue;

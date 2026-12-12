@@ -168,13 +168,18 @@
 
   function accentOf(slide) { return slide.style.getPropertyValue("--accent") || "var(--a1)"; }
 
-  function rise(slide) {
-    let i = 0;
-    slide.querySelectorAll("*").forEach(el => {
-      if (getComputedStyle(el).getPropertyValue("--rise").trim() !== "1") return;
-      if (el.closest("[data-step]") || el.parentElement.closest("[data-r]")) return;
-      el.dataset.r = "";
-      el.style.setProperty("--i", Math.min(i++, 9));
+  function prepareEntrances() {
+    // Finish all computed-style reads before writing the first animation index.
+    // Only the outermost match in each subtree should move.
+    const targets = deck.all.map(slide => [...slide.querySelectorAll("*")].filter(el =>
+      getComputedStyle(el).getPropertyValue("--rise").trim() === "1" && !el.closest("[data-step]")));
+    targets.forEach(elements => {
+      let i = 0;
+      for (const el of elements) {
+        if (el.parentElement.closest("[data-r]")) continue;
+        el.dataset.r = "";
+        el.style.setProperty("--i", Math.min(i++, 9));
+      }
     });
   }
 
@@ -631,7 +636,7 @@
     const zoomed = () => hostZoomed() ?? (window.visualViewport?.scale ?? 1) > 1.01;
     document.addEventListener("touchstart", e => {
       const t = e.target;
-      if (e.defaultPrevented || e.touches.length !== 1 || zoomed() || isOwnedByControl(t, true) || (t instanceof Element && t.closest("button, a, input, details, dialog, .notes-panel, #deck-options, .rehearse, .tune, .deck-nav, .badge, .progress, .deck-hint"))) { touch = null; return; }
+      if (e.defaultPrevented || e.touches.length !== 1 || zoomed() || isOwnedByControl(t, true) || (t instanceof Element && t.closest("button:not([data-deck-swipe]), a, input, details, dialog, .notes-panel, #deck-options, .rehearse, .tune, .deck-nav, .badge, .progress, .deck-hint"))) { touch = null; return; }
       for (let el = t instanceof Element ? t : null; el && el !== deck.active; el = el.parentElement) {
         if (el.scrollWidth > el.clientWidth + 1 && /^(auto|scroll)$/.test(getComputedStyle(el).overflowX)) { touch = null; return; }
       }
@@ -838,7 +843,7 @@
         if (slide === deck.active) syncMedia(slide);
       }));
     });
-    deck.all.forEach(rise);
+    prepareEntrances();
     wire();
     toggleNotes(false);
     applyMotion();
@@ -862,7 +867,7 @@
     deck.all.forEach(slide => {
       try { plugin.init?.(slide, api); } catch (e) { console.error(e); }
     });
-    deck.all.forEach(rise);
+    prepareEntrances();
     try { plugin.enter?.(current(), api); } catch (e) { console.error(e); }
   }
 

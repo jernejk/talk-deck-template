@@ -22,15 +22,15 @@ test("both token sets define every token", () => {
     `hosting` is what Deck.isHosting() answers: true only while the deck shows a frame at a fixed resolution. */
 function frame(href, { deck = false, hosting = deck } = {}) {
   const replaced = [];
-  const f = { location: { href, search: new URL(href).search }, history: { state: null, replaceState: (_s, _t, url) => replaced.push(String(url)) }, replaced };
+  const f = { location: new URL(href), history: { state: null, replaceState: (_s, _t, url) => replaced.push(String(url)) }, replaced };
   if (deck) f.Deck = { isHosting: () => hosting };
   return f;
 }
 
-function page({ search = "", saved, config, parent, top } = {}) {
-  const store = new Map(saved ? [["deck-code", saved]] : []);
+function page({ path = "/", search = "", saved, config, parent, top, store = new Map() } = {}) {
+  if (saved) store.set("deck-code:" + path, saved);
   const dataset = {};
-  const own = frame(`https://deck.test/${search}`);
+  const own = frame(`https://deck.test${path}${search}`);
   const ctx = {
     URLSearchParams, URL,
     location: own.location,
@@ -73,8 +73,15 @@ test("set(): changes <html>, remembers the choice and drops ?code= from the addr
   const p = page({ search: "?code=light&x=1" });
   assert.equal(p.api.set("dark"), "dark");
   assert.equal(p.dataset.codeTheme, "dark");
-  assert.equal(p.store.get("deck-code"), "dark");
+  assert.equal(p.store.get("deck-code:/"), "dark");
   assert.ok(p.calls.replace.length > 0 && p.calls.replace.every(u => u === "https://deck.test/?x=1"), p.calls.replace.join());
+});
+
+test("a projector choice follows the deck through theme and resolution changes without affecting other talks", () => {
+  const { api, store } = page({ path: "/first/" });
+  api.set("light");
+  assert.equal(page({ path: "/first/", search: "?theme=paper&framed=1", store }).dataset.codeTheme, "light");
+  assert.equal(page({ path: "/another/", store }).dataset.codeTheme, "dark");
 });
 
 test("set() inside a frame leaves an unrelated parent page's address alone", () => {
