@@ -187,6 +187,11 @@ test("scan: the engine's own numeric data-n counters are not bindings", () => {
   assert.equal(usesNumbers('<section class="slide" id="s"><p>write <code>data-n="path"</code> in the notes</p><div data-n="46"></div></section>'), false, "text and counters don't count");
 });
 
+test("scan: a template's bindings are not on the slide, and its closing tags stay inside it", () => {
+  const html = '<section class="slide" id="real"><div data-n-group="g"><template><section class="slide" id="draft"><div><b data-n="missing"></b></div></section></template><b data-n="yes"></b></div></section>';
+  assert.deepEqual(scanBindings(html).map(b => [b.path, b.slide, b.group?.name ?? null]), [["yes", "real", "g"]]);
+});
+
 test("scan: slides, extras, groups and void elements", () => {
   const html = '<section class="slide" id="a"><div data-n-group="g"><img src="x.png"><b data-n="p.q"></b></div><b data-n="p.r"></b></section><section class="slide" id="b" data-hidden><script>var x = "<b data-n=\'fake\'>";</script><b data-n="p.s"></b></section>';
   const found = scanBindings(html);

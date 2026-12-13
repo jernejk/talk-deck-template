@@ -26,6 +26,16 @@ const sample = `
 </section>
 <section class="slide" id="extra" data-hidden><aside class="notes"><p>Hidden text.</p></aside></section>`;
 
+test("an aside.notes inside a template before the real notes is not the script", () => {
+  const script = scriptFromHtml(`
+    <section class="slide" id="real">
+      <template><aside class="notes"><p>Inert draft text.</p></aside></template>
+      <aside class="notes"><p><b>1:00–1:30.</b> The real line.</p></aside>
+    </section>`);
+  assert.equal(script.slides[0].steps[0][0].text, "The real line.");
+  assert.equal(script.slides[0].planned.end, 90);
+});
+
 test("speaker notes only, grouped reveals, clocks, audience and hold cues", () => {
   const script = scriptFromHtml(sample);
   assert.deepEqual(script, { warnings: [], slides: [{
