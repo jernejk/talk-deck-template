@@ -49,7 +49,7 @@ Pick patterns here, then open only the files you need: `slides/<name>.html`, and
 - `demo-map`: Numbered live-demo checkpoints beside a drawn terminal. Uses cli, facts.
 - `delegation`: A drawn agent app: a lead thread starts child threads with a tool call. Uses facts, threads, titles.
 - `get-the-code`: A mid-talk QR to the repo, with the path and steps. Uses pipe, qr.
-- `exercise`: A workshop task with a countdown timer. Uses facts, timer.
+- `exercise`: A workshop task with a countdown timer that rings a bell at zero. Uses cue, facts, timer.
 - `quote`: A real quote, with the chat that followed. Uses bubbles, quote.
 - `transcript`: A voice-note transcript with its mistakes annotated. Uses memo.
 - `code`: A code card with the line that matters highlighted. Uses callout, code, codetheme, highlight.
@@ -109,7 +109,7 @@ Pick patterns here, then open only the files you need: `slides/<name>.html`, and
 - `motion`: A small drawn diagram that moves: dots travel and orbit, a node pulses, lines draw in on Space. Uses motion.
 - `scene`: A step-driven animation page in a frame that plays one step per Space: the mechanism, then the fix. Uses scene.
 
-## 71 components
+## 72 components
 
 Name, root selector from `docs/components.md`, then what it is.
 
@@ -130,6 +130,7 @@ Name, root selector from `docs/components.md`, then what it is.
 - `count` `[data-count="83"]`: Numbers that count up when the slide opens
 - `cover` `.slide--cover`: Cover and section-opener layouts
 - `covers` `.cover--image`: Cover variants: framed artwork, full-bleed photo, centred statement
+- `cue` `audio.cue[src][preload="none"]`: One recorded sound at one moment: when a timer ends, or on a step (a payoff, a joke). It plays only on a press forwards, never on the way back, a jump or End, and stops when its step or slide goes. M and Options → Sound switch the deck's sounds off and on. Phones start with them off, so a room that follows along stays quiet. A deck without a cue has no sound and no button
 - `diff` `figure.diff`: Code diff with added and removed lines and folded context
 - `embed` `figure.embed`: A live HTML page in a browser frame, or a screenshot that goes live on L with a countdown
 - `facts` `ul.facts`: Numbered list with rules
@@ -176,7 +177,7 @@ Name, root selector from `docs/components.md`, then what it is.
 - `threads` `figure.threads`: Drawn agent app: a thread list beside one open thread with messages and a tool call
 - `tilt` `figure.tilt`: Tilted paper or receipt
 - `timeline` `ol.timeline`: Two-column timestamped log
-- `timer` `.timer[data-time="5:00"]`: Exercise countdown: a ring, big digits, Start/Pause, Reset and +1 min; keeps counting across slides and ends on “Time’s up”
+- `timer` `.timer[data-time="5:00"]`: Exercise countdown: a ring, big digits, Start/Pause, Reset and +1 min; keeps counting across slides and ends on “Time’s up”. Fires `timer:start` and `timer:end`
 - `titles` `.title--stack`: Title configurations for any slide: stacked, extra large, centred, kicker, numeral
 - `tune` on every slide, no markup: Colourway tuner, only with `?tune` in the URL: a colour picker per surface, ink and palette token, the live contrast of each colour on `--bg` (and of `--ink` on each surface) flagged against 4.5:1 and 3:1, and Copy CSS for the changed tokens
 - `type` `[data-type="…"]`: Typing effect for any element

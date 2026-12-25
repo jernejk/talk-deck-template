@@ -17,7 +17,7 @@ export const CHECKS = {
   "drawn-disclosure": "Drawn mock-ups say they are drawn, and generated images keep their prompt in the notes",
   "fixed-colour": "Inline styles outside drawn mock-ups use palette slots, not fixed colours",
   "layout-variety": "Two main slides in a row don't share a data-layout",
-  "step-refs": "data-step-hide and data-chrome-off name a step that exists on their slide",
+  "step-refs": "data-step-hide, data-chrome-off and a sound's data-on name a step that exists on their slide",
   "scene-poster": "A scene has an img.scene-poster of its last step, so print and a failed load show it",
   "lazy-pictures": "Every picture after the first slide has loading=\"lazy\", so a phone opens the deck without downloading them all"
 };
@@ -110,7 +110,9 @@ function check([html, catalog]) {
   for (const s of slides) {
     const names = new Set();
     let steps = 0;
-    for (const el of s.querySelectorAll("[data-step]")) {
+    for (const el of s.querySelectorAll("[data-step], .scene[data-steps]")) {
+      steps += parseInt(el.getAttribute("data-steps"), 10) || 0; // a scene adds its own when the deck runs
+      if (!el.hasAttribute("data-step")) continue;
       const key = el.getAttribute("data-step");
       if (key && names.has(key)) continue;
       if (key) names.add(key);
@@ -121,6 +123,9 @@ function check([html, catalog]) {
       if (!ok(el.getAttribute("data-step-hide"))) warn(s, "step-refs", `data-step-hide="${el.getAttribute("data-step-hide")}" names no step on this slide`);
     }
     if (s.hasAttribute("data-chrome-off") && !ok(s.getAttribute("data-chrome-off"))) warn(s, "step-refs", `data-chrome-off="${s.getAttribute("data-chrome-off")}" names no step on this slide`);
+    for (const el of s.querySelectorAll("audio.cue")) {
+      if (!el.closest(".timer") && !ok(el.getAttribute("data-on"))) warn(s, "step-refs", `a sound that never plays: ${el.hasAttribute("data-on") ? `data-on="${el.getAttribute("data-on")}" names no step on this slide` : "give it data-on with a step, or put it in a .timer"}`);
+    }
   }
 
   // A frame never opened prints blank, and a failed one shows nothing behind Retry: the poster stands in for both.

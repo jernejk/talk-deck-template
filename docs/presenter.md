@@ -46,6 +46,7 @@ List every claim the deck makes and where it came from. The audience can't tell 
 | H | Presenter extras on or off |
 | L | A live-demo slide goes live, and back |
 | T | Rehearsal timer |
+| M | Sound off or on, in a deck that has one |
 | F | Full screen. If the browser refuses, use its own menu |
 | R | The next preview size |
 

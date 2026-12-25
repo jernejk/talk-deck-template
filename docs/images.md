@@ -64,6 +64,15 @@ YouTube requires a disclosure for realistic AI content when you upload a recorde
 - **Long pages:** the `long-page` pattern scrolls them for you.
 - **Captions** say what's real: `<b>Real run</b>names hidden`.
 
+## Sounds
+
+A sound earns its place when it does a job the slide can't: a bell when the exercise time is up and everyone looks at their own screen, or one joke. Leave slide changes, steps and typing silent. They compete with your voice ([music and sounds under a narration lowered what people remembered](https://tecfa.unige.ch/tecfa/teaching/methodo/Moreno_Mayer00.pdf)), and many rooms don't connect the laptop's sound. The deck has to work without it.
+
+- Use `audio.cue` (`docs/components.md`), so that M mutes it and it stops with its slide.
+- Try it in the room, on the laptop you present from: a browser plays a sound only after a key or a click in that window.
+- Take a recording with a licence that allows it, such as the CC0 ones on [Freesound](https://freesound.org), and put its source in the notes.
+- The bell in the `exercise` pattern is [Freesound 134688](https://freesound.org/s/134688/), CC0.
+
 ## Fonts
 
 Decks load no web fonts from a CDN, so they work offline. To use a font from [Google Fonts](https://fonts.google.com) or [Fontsource](https://fontsource.org), which are mostly under the SIL Open Font License:

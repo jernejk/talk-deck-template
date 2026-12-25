@@ -13,6 +13,7 @@ In the template repo, `core/`, `components/`, `slides/` and `templates/` are the
 - Put `loading="lazy"` on every `<img>` after the first slide, as the patterns do: a phone then opens the deck without downloading all its pictures first (`docs/performance.md`).
 - Workshop demos: keep local posters and screenshot fallbacks, lazy `data-src` embeds and `preload="none"` video patterns. Reverse reveals must stop their media; custom editors can claim their local keys/swipes with `data-deck-interactive`. Deep-link to the slide section ID, not an unrevealed child.
 - Every live beat gets `data-live="App name"`, its screenshot on the same slide, and a 20-second cap in the notes.
+- Sound only where it does a job the slide can't, such as the bell when an exercise timer ends: `audio.cue`, recordings only, source in the notes (`docs/images.md`). The deck must work without it.
 - Quote only numbers someone measured. Gags must read as gags, and PRESENTER.md lists which is which.
 - Keep measured numbers in `data/numbers.json` and bind them with `data-n="path"` (`docs/numbers.md`), so a rewrite never touches a measurement. Label what each number measures, put values from one batch in one `data-n-group` per chart, and show an unmeasured value as TBD, never a guess.
 - Crop screenshots before they go into `assets/`: tab strip and URL bar, sidebars with chat or project titles, avatars, emails, IDs and private prices. Keep originals outside the deck.

@@ -192,7 +192,7 @@
   {
     "name": "exercise",
     "layout": "split",
-    "summary": "A workshop task with a countdown timer"
+    "summary": "A workshop task with a countdown timer that rings a bell at zero"
   },
   {
     "name": "rule",

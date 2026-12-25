@@ -8,9 +8,12 @@ const format = ms => {
 };
 
 function build(slide, el) {
+  const sounds = [...el.querySelectorAll("audio")]; // components/cue rings one when the time is up
   el.innerHTML = `
 <div class="timer-ring"><div class="timer-face"><span class="timer-digits" role="timer"></span><span class="timer-label" aria-live="polite"></span></div></div>
 <div class="timer-buttons"><button type="button" class="btn" data-timer="toggle">Start</button><button type="button" class="btn" data-timer="reset">Reset</button><button type="button" class="btn" data-timer="add">+1 min</button></div>`;
+  el.append(...sounds);
+  const tell = what => el.dispatchEvent(new CustomEvent(`timer:${what}`, { bubbles: true }));
   const first = clock(el.dataset.time);
   const t = { el, slide, first, total: first, left: first, running: false, last: 0, id: 0 };
   const digits = el.querySelector(".timer-digits");
@@ -33,7 +36,7 @@ function build(slide, el) {
     if (t.running) {
       t.left = Math.max(0, t.left - (now - t.last));
       t.last = now;
-      if (t.left <= 0) t.running = false;
+      if (t.left <= 0) { t.running = false; tell("end"); }
     }
     render();
     if (t.running) t.id = setTimeout(tick, t.left % 1000 || 1000);
@@ -43,6 +46,7 @@ function build(slide, el) {
     if (t.running || t.left <= 0) return;
     t.running = true;
     t.last = performance.now();
+    tell("start");
     tick();
   };
   t.pause = () => {

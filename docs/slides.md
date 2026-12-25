@@ -132,7 +132,7 @@ It warns, but still writes, when two neighbouring slides share a layout, when th
 | `agents` | columns | Agents working one task, their states and pets changing on Space | agents, pet |
 | `delegation` | split | A drawn agent app: a lead thread starts child threads with a tool call | facts, threads |
 | `get-the-code` | split | A mid-talk QR to the repo, with the path and steps | pipe, qr |
-| `exercise` | split | A workshop task with three steps, a hint and a countdown timer | facts, timer |
+| `exercise` | split | A workshop task with three steps, a hint and a countdown timer that rings a bell at zero (M mutes it) | cue, facts, timer |
 | `rule` | table | A table whose columns reveal one step at a time | ledger |
 | `at-a-glance` | columns | KPI cards that build up one at a time, with a note | kpis |
 | `big-number` | statement | One measured number, as large as the slide allows, that travels into the chart on the next slide | morph, numbers, stats |
