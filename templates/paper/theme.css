@@ -82,7 +82,7 @@ html,body{background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.
 .shot img,.scrollshot-view{border-width:1.5px}
 .scrollshot-view{box-shadow:var(--drop)}
 .tilt{filter:drop-shadow(10px 12px 0 rgba(27,24,20,.12))}
-.phone{background:var(--ink);border-color:var(--ink)}
+.phone{--phone-caption:color-mix(in srgb,var(--bg) 78%,var(--ink));background:var(--ink);border-color:var(--ink)}
 .composer-box,.mock,.cli,.code{border-width:1.5px;box-shadow:8px 9px 0 color-mix(in srgb,var(--accent) 28%,transparent)}
 .composer-box{border-radius:18px}
 .about-portrait img{border:1.5px solid var(--ink);border-radius:8px;box-shadow:14px 14px 0 var(--a2)}

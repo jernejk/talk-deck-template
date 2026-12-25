@@ -13,5 +13,6 @@
 
 @media screen and (max-aspect-ratio:1/1), screen and (max-height:500px){
   .code{max-width:none}
-  .code li{white-space:pre-wrap;overflow-wrap:anywhere}
+  .code li{white-space:pre-wrap;overflow-wrap:anywhere;padding-left:4.4em;text-indent:-4.4em}
+  .code li::before{text-indent:0}
 }

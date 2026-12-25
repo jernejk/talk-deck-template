@@ -110,7 +110,9 @@
   background:linear-gradient(var(--accent),var(--accent)) 0 .2em/100% .88em no-repeat;-webkit-background-clip:border-box;background-clip:border-box;
   -webkit-box-decoration-break:clone;box-decoration-break:clone;
 }
-.slide--cover .title em{display:inline}
+.slide--cover .title em,.title.title--stack > em{display:inline}
+/* A numbered title is a grid (a block on phones), so its payoff is a box: one bar for each of its lines. */
+@media print,(min-aspect-ratio:1/1){.title.title--number > em{background:linear-gradient(transparent .02em,var(--accent) .02em .9em,transparent .9em) 0 0/100% 1lh}}
 .ask::before,.ask::after{color:var(--accent)}
 .chapter-num{-webkit-text-stroke:max(1.5px,.14vw) var(--ink);color:transparent}
 .chapter-num{line-height:.78}
