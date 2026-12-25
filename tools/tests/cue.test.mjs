@@ -6,7 +6,8 @@ import { deckPage, engines, openDeck, slide } from "./deck-page.mjs";
 
 const cue = (attrs = "") => `<audio class="cue" src="/slides/assets/sample/bell.mp3" preload="none" ${attrs}></audio>`;
 const joke = id => slide(id, `<p data-step>set up</p><p data-step="payoff">payoff</p><p data-step>after</p>${cue(`data-on="payoff"`)}`);
-const deck = deckPage([joke("joke"), slide("quiet", ""), slide("exercise", `<div class="timer" data-time="0:01">${cue()}</div>`), joke("last")].join(""));
+const timer = attrs => `<div class="timer" data-time="0:01" ${attrs}>${cue()}</div>`;
+const deck = deckPage([joke("joke"), slide("quiet", ""), slide("exercise", timer("")), joke("last")].join(""));
 const plays = (p, id) => p.waitForFunction(id => { const a = document.querySelector(`#${id} audio`); return !a.paused && a.currentTime > 0; }, id, { timeout: 3000 });
 const silent = async (p, id, why) => { await p.waitForTimeout(200); assert.equal(await p.evaluate(id => document.querySelector(`#${id} audio`).paused, id), true, why); };
 const go = (p, id) => p.evaluate(id => Deck.goTo(document.getElementById(id)), id);
@@ -32,6 +33,28 @@ for (const engine of ["chromium", "webkit"]) {
     await p.keyboard.press("End");
     assert.equal(await p.evaluate(() => Deck.current().dataset.shown), "3");
     await silent(p, "last", "End shows every step at once");
+    const one = await openDeck(t, engine, deckPage(slide("one", `<p data-step>payoff</p>${cue(`data-on="1"`)}`)));
+    await one.keyboard.press("End");
+    assert.equal(await one.evaluate(() => Deck.current().dataset.shown), "1");
+    await silent(one, "one", "End, with one step left to show");
+  });
+
+  test(`${engine}: a black screen brings back only what it stopped`, async t => {
+    const p = await openDeck(t, engine, deck), ring = async () => { await p.keyboard.press("Space"); await p.keyboard.press("Space"); await plays(p, "joke"); await p.keyboard.press("b"); };
+    await ring();
+    await p.keyboard.press("Space");
+    await plays(p, "joke");
+    await p.keyboard.press("ArrowLeft");
+    await p.keyboard.press("Space");
+    await p.keyboard.press("b");
+    await p.evaluate(() => Deck.prev());
+    await p.keyboard.press("Space");
+    await silent(p, "joke", "its step went back meanwhile");
+    await p.keyboard.press("Space");
+    await p.keyboard.press("b");
+    await go(p, "quiet");
+    await p.keyboard.press("Space");
+    await silent(p, "joke", "the slide went meanwhile");
   });
 
   test(`${engine}: a timer rings at zero, on its own slide only`, async t => {
@@ -47,6 +70,23 @@ for (const engine of ["chromium", "webkit"]) {
     await p.waitForTimeout(1200);
     assert.equal(await p.evaluate(() => Boolean(document.querySelector(".timer.is-done"))), true);
     await silent(p, "exercise", "the talk went on");
+    const hidden = await openDeck(t, engine, deckPage(slide("a", timer("data-step"))));
+    await hidden.keyboard.press("Space");
+    await hidden.click('[data-timer="toggle"]');
+    await hidden.keyboard.press("ArrowLeft");
+    await hidden.waitForFunction(() => document.querySelector(".timer.is-done"));
+    await silent(hidden, "a", "its step went back");
+  });
+
+  test(`${engine}: a deck's own M or S goes before the library's`, async t => {
+    const own = `<script>window.did = []; for (const key of ["s", "m"]) Deck.control({ key, label: "Mine " + key, action() { did.push(key); } });</script>`;
+    for (const at of ['<script src="/components/components.js"></script>', "</body>"]) {
+      const p = await openDeck(t, engine, deck.replace(at, own + at));
+      await p.keyboard.press("s");
+      await p.keyboard.press("m");
+      assert.deepEqual(await p.evaluate(() => did), ["s", "m"]);
+      assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll(".opt-list button")].filter(b => /^(Mine|Presenter window|Sound)/.test(b.textContent)).map(b => b.textContent).sort()), ["Mine mM", "Mine sS", "Presenter window", "Sound"], "only the one that works shows the key");
+    }
   });
 
   test(`${engine}: M switches the sounds off and on, a phone starts without them, and a deck without one has no button`, async t => {

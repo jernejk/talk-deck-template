@@ -103,6 +103,7 @@
   let activation = 0;
   function emit(hook, ...args) {
     const version = activation;
+    if (hook === "leave" || hook === "step" || hook === "unstep") blankPaused = []; // a black screen brings back only what it stopped
     plugins.forEach(p => {
       if (hook === "enter" && activation !== version ||
           hook === "rest" && (!resting || activation !== version) ||
@@ -457,7 +458,7 @@
       const was = Number(active.dataset.shown) || 0;
       groups = setSteps(active, "end");
       syncArrows(groups);
-      groups.slice(was).forEach(g => emit("step", g, active));
+      groups.slice(was).forEach(g => emit("step", g, active, { ...api, jump: true }));
       groups = undefined;
     }
     if (version !== activation) return;
@@ -732,17 +733,20 @@
   }
 
   // B, or the full stop a clicker's black-screen button sends: a black screen, so the room looks at the speaker. Whatever
-  // plays pauses with it. The next key, click or tap brings the slide back and does nothing else.
+  // plays pauses with it, in the deck's own embedded pages too (another site's page can't be reached). The next key, click
+  // or tap brings the slide back and does nothing else.
   let blanked = false, blankPaused = [];
   function blank(on) {
     if (on) {
       if (!resting) rest();
-      blankPaused = [...deck.active.querySelectorAll("video, audio")].filter(m => !m.paused);
+      const pages = [deck.active, ...[...deck.active.querySelectorAll("iframe")].map(frame => frame.contentDocument)].filter(Boolean);
+      blankPaused = pages.flatMap(page => [...page.querySelectorAll("video, audio")]).filter(m => !m.paused);
       blankPaused.forEach(m => m.pause());
     }
     blanked = on;
     document.documentElement.classList.toggle("is-blank", on);
     ui.srStatus.textContent = on ? "Black screen. Press any key to return." : "Slide shown again";
+    emit("blank", deck.active, on);
     if (on) return;
     wake();
     blankPaused.splice(0).forEach(m => m.play().catch(() => {}));

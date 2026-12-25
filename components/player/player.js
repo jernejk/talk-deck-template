@@ -162,7 +162,7 @@ function buildYouTube(fig, slide) {
     if (!embeddable()) { window.open(watch, "_blank", "noopener"); return; }
     if (stage.querySelector("iframe")) return;
     const frame = el("iframe", "", {
-      src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&start=${start}&rel=0`,
+      src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&start=${start}&rel=0&enablejsapi=1`,
       title: fig.querySelector(".player-meta b")?.textContent || "YouTube video player",
       allow: "autoplay; encrypted-media; picture-in-picture; fullscreen",
       allowFullscreen: true,
@@ -212,6 +212,10 @@ Deck.use({
       visible.add(fig);
       if (fig.hasAttribute("data-autoplay") && !fig.dataset.youtube && !deck.reducedMotion()) p?.play();
     });
+  },
+  // The deck pauses its own videos when B makes the screen black. YouTube has to be asked.
+  blank(slide, on) {
+    if (on) slide.querySelectorAll(".player[data-youtube] iframe").forEach(frame => frame.contentWindow.postMessage('{"event":"command","func":"pauseVideo"}', "https://www.youtube-nocookie.com"));
   },
   leave(slide) {
     slide.querySelectorAll(".player").forEach(fig => {

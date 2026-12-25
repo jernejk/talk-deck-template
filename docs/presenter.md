@@ -38,7 +38,7 @@ List every claim the deck makes and where it came from. The audience can't tell 
 |---|---|
 | → Space PageDown | The next step, or the next slide. One press is one move: holding the key down doesn't run on |
 | ← PageUp | Back |
-| B or . | Black screen, so the room looks at you. Video pauses with it. Any key, click or tap returns to the slide |
+| B or . | Black screen, so the room looks at you. Video and sound pause with it, except in a page embedded from another site. Any key, click or tap returns to the slide |
 | S | The presenter window: your notes on your own screen, not on the projector |
 | N | Speaker notes, over the slide |
 | O | The list of all slides |

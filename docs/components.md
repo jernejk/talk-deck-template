@@ -18,10 +18,11 @@ The core (`core/deck.css`, `core/deck.js`) owns the slide frame, base type (`.ey
      init(slide, deck) {},             // once per slide, before the first render; a far slide has no layout yet, so measure in enter
      enter(slide, deck) {},            // the slide became active
      leave(slide, deck) {},            // it stopped being active
-     step(elements, slide, deck) {},   // Space revealed a step group
+     step(elements, slide, deck) {},   // Space revealed a step group; End reveals all that are left, each with deck.jump set
      unstep(elements, slide, deck) {}, // going back hid it again
      rest(slide, deck) {},             // the active slide entered idle rest
      wake(slide, deck) {},             // idle rest ended
+     blank(slide, on, deck) {},        // B made the screen black, or brought the slide back
      motion(reduced, deck) {},         // reduced motion turned on or off (Options or system setting)
      still(copy, deck) {}              // a copy of the slide for the presenter window: draw its shown steps, without motion
    });

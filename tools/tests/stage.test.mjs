@@ -62,6 +62,37 @@ for (const engine of ["chromium", "webkit"]) {
     await p.waitForFunction(() => !document.getElementById("clip").paused);
   });
 
+  test(`${engine}: B also pauses what plays in a page of the deck's own, and asks YouTube to`, async t => {
+    const p = await open(t, engine, deckPage(
+      slide("page", `<iframe srcdoc="<audio src=/slides/assets/sample/bell.mp3 loop></audio>"></iframe>`) +
+      slide("tube", `<figure class="player" data-youtube="x"><div class="player-stage"><button type="button" class="player-big">Play</button></div></figure>`)));
+    const audio = p.frameLocator("#page iframe").locator("audio");
+    await audio.evaluate(a => a.play());
+    await p.keyboard.press("b");
+    assert.equal(await audio.evaluate(a => a.paused), true);
+    await p.keyboard.press("b");
+    assert.equal(await audio.evaluate(a => a.paused), false);
+
+    await p.context().route("https://www.youtube-nocookie.com/**", route => route.fulfill({ contentType: "text/html", body: "<script>addEventListener('message', e => { document.title = e.data; });</script>" }));
+    await p.keyboard.press("ArrowRight");
+    await p.locator(".player-big").click();
+    await p.waitForFunction(() => document.querySelector(".player iframe"));
+    const tube = await (await p.locator(".player iframe").elementHandle()).contentFrame();
+    await tube.waitForLoadState();
+    await p.keyboard.press("b");
+    await tube.waitForFunction(() => /"pauseVideo"/.test(document.title), null, { timeout: 3000 });
+  });
+
+  test(`${engine}: a plugin that starts another one in its init gets it started once on every slide`, async t => {
+    const p = await open(t, engine, talk.replace("</body>", `<script>
+      window.log = [];
+      Deck.use({ name: "outer", init(slide) {
+        if (slide.id === "two") Deck.use({ name: "inner", init(s) { log.push(s.id); }, enter(s) { log.push("enter " + s.id); } });
+      } });
+    </script></body>`));
+    assert.deepEqual(await p.evaluate(() => log), ["one", "two", "shot", "three", "close", "enter one"]);
+  });
+
   test(`${engine}: after a mouse click Space goes on with the slides; the keyboard keeps its button`, async t => {
     const p = await open(t, engine, talk);
     const notes = p.locator('.deck-nav [data-action="notes"]');

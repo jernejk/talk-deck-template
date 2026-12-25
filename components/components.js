@@ -457,7 +457,7 @@ Deck.use({
    the way back, on a jump or on End, and it stops when its step or its slide goes. M switches the deck's sounds off and on;
    the button is there only in a deck that has a cue. A phone starts with them off, so a room that follows along stays quiet. */
 const phone = matchMedia("(any-pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
-let sound = !phone, button = null, steps = 0;
+let sound = !phone, button = null, deck = null;
 
 const cues = slide => [...slide.querySelectorAll("audio.cue")];
 const onStep = slide => cues(slide).filter(a => !a.closest(".timer"));
@@ -490,23 +490,21 @@ const at = (slide, group) => {
 
 Deck.use({
   name: "cue",
-  init(slide) { if (!button && cues(slide).length) addControl(); },
+  init(slide, api) { deck = api; if (!button && cues(slide).length) addControl(); },
   enter: ready,
-  step(group, slide) {
+  step(group, slide, { jump }) {
     const mine = onStep(slide);
-    if (!mine.length) return;
-    const due = mine.filter(at(slide, group));
-    // End shows several steps in one go: that is a jump, so it stays silent.
-    if (++steps === 1) queueMicrotask(() => { steps = 0; });
-    if (steps > 1) mine.forEach(stop); else due.forEach(play);
+    if (jump) mine.forEach(stop); else mine.filter(at(slide, group)).forEach(play);
   },
-  unstep(group, slide) { onStep(slide).filter(at(slide, group)).forEach(stop); },
-  leave(slide) { cues(slide).forEach(stop); },
-  still(copy) { cues(copy).forEach(a => a.remove()); }
+  unstep(group, slide) {
+    const due = at(slide, group);
+    cues(slide).filter(a => a.closest(".timer") ? group.some(el => el.contains(a)) : due(a)).forEach(stop);
+  },
+  leave(slide) { cues(slide).forEach(stop); }
 });
 
 addEventListener("timer:start", e => ready(e.target.closest(".slide")));
-addEventListener("timer:end", e => { if (e.target.closest(".slide") === Deck.current()) cues(e.target).forEach(play); });
+addEventListener("timer:end", e => { if (deck.mediaVisible(e.target)) cues(e.target).forEach(play); });
 })();
 
 // diff
@@ -1585,7 +1583,7 @@ function buildYouTube(fig, slide) {
     if (!embeddable()) { window.open(watch, "_blank", "noopener"); return; }
     if (stage.querySelector("iframe")) return;
     const frame = el("iframe", "", {
-      src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&start=${start}&rel=0`,
+      src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&start=${start}&rel=0&enablejsapi=1`,
       title: fig.querySelector(".player-meta b")?.textContent || "YouTube video player",
       allow: "autoplay; encrypted-media; picture-in-picture; fullscreen",
       allowFullscreen: true,
@@ -1635,6 +1633,10 @@ Deck.use({
       visible.add(fig);
       if (fig.hasAttribute("data-autoplay") && !fig.dataset.youtube && !deck.reducedMotion()) p?.play();
     });
+  },
+  // The deck pauses its own videos when B makes the screen black. YouTube has to be asked.
+  blank(slide, on) {
+    if (on) slide.querySelectorAll(".player[data-youtube] iframe").forEach(frame => frame.contentWindow.postMessage('{"event":"command","func":"pauseVideo"}', "https://www.youtube-nocookie.com"));
   },
   leave(slide) {
     slide.querySelectorAll(".player").forEach(fig => {
