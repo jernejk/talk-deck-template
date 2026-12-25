@@ -79,6 +79,9 @@ body:has(.slide--close.is-active, .slide.is-active :is(.code,.diff,.hl-on))::aft
 .slide.is-active.slide--cover .title::after,.slide.is-active.slide--opener .title::after,.slide.is-active .title--stack::after{display:none}
 .slide.is-active.slide--cover .title em::after,.slide.is-active.slide--opener .title em::after,.slide.is-active:not(.slide--cover,.slide--opener) .title--stack > :last-child::after{content:"";display:inline-block;width:.48em;height:.86em;margin:0 -.62em 0 .14em;vertical-align:-.06em;background:var(--accent);animation:blink 1.1s steps(1) infinite}
 
+/* In a narrow column a payoff in one piece still wraps, and its cursor would stand at the edge of the box. */
+:root[data-text="room"] :is(.split .title,.close-title) em{display:inline}
+
 .mascot{
   -webkit-mask:none;mask:none;background:color-mix(in srgb,var(--mc) 8%,transparent);
   display:grid;place-items:center;border:2px solid var(--mc);border-radius:8%;

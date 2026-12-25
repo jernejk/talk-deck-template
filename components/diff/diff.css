@@ -8,7 +8,7 @@
 .diff-file[open]>summary{border-bottom-color:var(--code-border,#2a2d33)}
 .diff-file+.diff-file{border-top:1px solid var(--code-border,#2a2d33)}
 .diff-file summary b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-.diff-stat{margin-left:auto;display:flex;gap:.7em;flex:none;font-size:.92em}
+.diff-stat{margin-left:auto;display:flex;gap:.7em;flex:none;font-size:max(var(--text-floor,0px),.92em)}
 .diff-stat ins{color:var(--diff-add)}
 .diff-stat del{color:var(--diff-del)}
 .diff ins,.diff del{text-decoration:none}

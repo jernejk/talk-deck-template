@@ -1,6 +1,11 @@
 .code{--rise:1;--code-accent:var(--accent);margin:0;width:100%;max-width:var(--w,46vw);border-radius:var(--code-radius,14px);overflow:hidden;background:var(--code-bg,#0d0f12);color:var(--code-ink,#e6e6e6);border:1px solid var(--code-border,#2a2d33);box-shadow:0 30px 70px -30px color-mix(in srgb,var(--accent) calc(var(--shot-glow) * .9),transparent),var(--drop)}
 .code figcaption{padding:1.1vh 1.2vw;border-bottom:1px solid var(--code-border,#2a2d33);font:500 clamp(.72rem,.92vw,.98rem)/1.2 var(--mono);color:var(--code-muted,#8b9099)}
 .code ol{margin:0;padding:1.6vh 0;list-style:none;counter-reset:ln;font:500 clamp(.85rem,1.26vw,1.38rem)/1.55 var(--mono)}
+/* Listings that size themselves: in a .walk, and in every card of a deck with "text": "room". The type grows until the
+   longest line fills the card or the lines fill the height (code.js counts both), so nothing is cut off. */
+.walk .code,:root[data-text="room"] .code{container-type:inline-size}
+:root[data-text="room"] .code{max-width:var(--w,none)}
+.walk .code ol,:root[data-text="room"] .code ol{font-size:min(2.1vw,(100cqi - 1.4vw)/(var(--cols,60)*.61 + 4.7),var(--code-h,54vh)/(min(var(--rows,99),var(--lines,12))*1.55))}
 .code li{counter-increment:ln;padding:0 1.4vw 0 0;white-space:pre}
 .code li::before{content:counter(ln);display:inline-block;width:3.2em;padding-right:1.2em;text-align:right;color:var(--code-muted,#8b9099)}
 .code li.hl{background:color-mix(in srgb,var(--code-accent) 16%,transparent);box-shadow:inset 3px 0 0 var(--code-accent)}
@@ -13,6 +18,7 @@
 
 @media screen and (max-aspect-ratio:1/1), screen and (max-height:500px){
   .code{max-width:none}
+  .walk .code ol,:root[data-text="room"] .code ol{font-size:max(.85rem,1.26vw)}
   .code li{white-space:pre-wrap;overflow-wrap:anywhere;padding-left:4.4em;text-indent:-4.4em}
   .code li::before{text-indent:0}
 }

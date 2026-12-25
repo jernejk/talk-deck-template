@@ -18,7 +18,7 @@
 .presenter-portrait{--rise:1;position:relative;width:min(26vw,40vh);aspect-ratio:1;margin:0;flex:0 0 auto}
 .presenter-portrait img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;border:max(3px,.3vw) solid var(--accent);box-shadow:0 0 0 max(6px,.6vw) color-mix(in srgb,var(--accent) 22%,transparent),0 30px 70px -30px color-mix(in srgb,var(--accent) calc(var(--shot-glow) * 1.5),transparent),var(--drop)}
 .presenter-badge{position:absolute;right:-8%;top:-4%;padding:.7em 1em;border-radius:var(--radius);background:var(--sticker);color:var(--on-sticker);font:800 clamp(1.1rem,1.9vw,2.1rem)/1 var(--display);letter-spacing:-.02em;box-shadow:var(--drop);rotate:3deg}
-.presenter-badge small{display:block;margin-bottom:.3em;font:700 .42em/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;opacity:.8}
+.presenter-badge small{display:block;margin-bottom:.3em;font:700 max(var(--text-floor,0px),.42em)/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;opacity:.8}
 .slide.is-active .presenter-badge{animation:pop .7s cubic-bezier(.34,1.56,.64,1) .6s both}
 .presenter-coins{--rise:1;display:flex;gap:.8vw;margin:0;padding:0;list-style:none}
 .presenter-coins li{display:grid;place-items:center;width:clamp(44px,4vw,64px);aspect-ratio:1;border-radius:50%;background:var(--panel);border:2px solid color-mix(in srgb,var(--accent) 60%,transparent);font:700 clamp(.7rem,.85vw,.95rem)/1 var(--sans);color:var(--ink);box-shadow:var(--drop)}

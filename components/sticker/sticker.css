@@ -3,7 +3,7 @@
   font:700 clamp(1rem,1.6vw,1.8rem)/1.1 var(--sans);letter-spacing:-.01em;rotate:-3deg;
   box-shadow:0 16px 36px -12px color-mix(in srgb,var(--sticker) 60%,transparent);
 }
-.sticker small{display:block;font-weight:500;font-size:.7em;margin-top:.3em}
+.sticker small{display:block;font-weight:500;font-size:max(var(--text-floor,0px),.7em);margin-top:.3em}
 .slide .sticker[data-step]{transition:opacity .4s var(--ease),transform .6s cubic-bezier(.34,1.56,.64,1)}
 .slide .sticker[data-step]:not(.is-shown){transform:scale(.6)}
 .cover-art .sticker{position:absolute;left:-3vw;bottom:2vh;margin:0;rotate:-7deg}

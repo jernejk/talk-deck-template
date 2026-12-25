@@ -11,6 +11,8 @@
   let autoSlot = 0;
   const RESERVED_KEYS = "hfnogcr";
   const query = new URLSearchParams(location.search);
+  // "text": "room" sizes the slides for the back row. ?text=room tries it on any deck, ?text=off shows the deck without.
+  if ((query.get("text") || CONFIG.text) === "room") document.documentElement.dataset.text = "room";
   const framed = query.get("framed") === "1";
   const parseSize = r => {
     const px = /^(\d{3,4})x(\d{3,4})$/.exec(r || ""), ratio = /^(\d{1,2}):(\d{1,2})$/.exec(r || "");

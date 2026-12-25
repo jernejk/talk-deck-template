@@ -85,7 +85,7 @@ A slide can hold a lot of information without feeling crowded, if it has one pla
 ## 7. Fit the room
 
 - Speak to what this room cares about. At a meetup about a tool, lead with that tool.
-- Make the content big for the back row. Use the vertical space, and check the deck at the projector size (`?res=1920x1080`).
+- Make the content big for the back row. New decks set `"text": "room"`, which keeps the smallest text at 24 px. Use the vertical space, and check the deck at the projector size (`?res=1920x1080`).
 - Fit the clocks to the slot with a minute spare. Write in `PRESENTER.md` which slides to skip if you run long.
 
 ## 8. Stay honest

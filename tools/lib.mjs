@@ -117,7 +117,7 @@ export function sectionsOf(slides) {
 export function deckHtml({ title, description = "", brand = "", template, lib, slides, sections, lang = "en-AU", numbers = false }) {
   const main = slides.filter(s => !/^<section[^>]*\bdata-hidden\b/.test(s));
   const extras = slides.filter(s => /^<section[^>]*\bdata-hidden\b/.test(s));
-  const config = JSON.stringify({ title, brand, sections: sections ?? sectionsOf(slides) }, null, 2).replace(/</g, "\\u003c");
+  const config = JSON.stringify({ title, brand, text: "room", sections: sections ?? sectionsOf(slides) }, null, 2).replace(/</g, "\\u003c");
   return `<!doctype html>
 <html lang="${lang}">
 <head>

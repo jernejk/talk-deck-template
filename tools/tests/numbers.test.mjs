@@ -282,7 +282,7 @@ test("words, contrast and textsize read a rendered deck", async t => {
   assert.ok(!w.rows.some(r => r.id === "extra"), "extras are left out");
   assert.ok((await words(browser, index, { extras: true })).rows.some(r => r.id === "extra" && r.limit === null));
 
-  const sizes = await textsize(browser, index);
+  const sizes = await textsize(browser, index, { min: 16 });
   assert.equal(sizes.rows.find(r => r.id === "tiny").smallest.px, 9);
   assert.equal(sizes.rows.find(r => r.id === "tiny").below.length, 1);
   assert.equal(sizes.rows.find(r => r.id === "tiny-ok").below.length, 0);

@@ -1,8 +1,9 @@
-// npm run textsize -- [deck…] [--min 16] [--drawn] [--all] [--extras] [--slides ids] [--strict] [--json]
+// npm run textsize -- [deck…] [--min 24] [--drawn] [--all] [--extras] [--slides ids] [--strict] [--json]
 //
 // The smallest text on each slide as rendered at 1920×1080 with every step revealed, so a caption that was fine
 // on a laptop shows up before the back row can't read it. The size is the computed font size times any scale the
-// text sits under (a transform, CSS zoom, an SVG viewBox). --min is the smallest size you'll accept, in pixels at 1920×1080.
+// text sits under (a transform, CSS zoom, an SVG viewBox). --min is the smallest size you'll accept, in pixels at 1920×1080:
+// 24 (12 pt on a slide) for a deck with "text": "room", otherwise 16.
 // A slide, or one element, sets its own with data-min-text="N" (0 exempts it): source credits and legal lines.
 // The footer, speaker notes and drawn mock-ups (.mock, .composer, .memo, .threads, .phone) aren't measured;
 // --drawn includes the mock-ups. Exit code is 1 only with --strict.
@@ -11,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { COMMON_OPTIONS, decksFor, openDeck, showSlide, slideList, table, withBrowser } from "./checks-lib.mjs";
 
-export const DEFAULT_MIN = 16;
+export const DEFAULT_MIN = 16, ROOM_MIN = 24;
 
 // Runs in the page: every visible text run in the slide with its rendered size.
 function sizes([id, min, drawn]) {
@@ -61,9 +62,10 @@ function sizes([id, min, drawn]) {
   return out;
 }
 
-export async function textsize(browser, index, { min = DEFAULT_MIN, extras = false, slides: selectors, theme, drawn = false } = {}) {
+export async function textsize(browser, index, { min, extras = false, slides: selectors, theme, drawn = false } = {}) {
   const { page, context, errors } = await openDeck(browser, index, { theme });
   try {
+    min ??= await page.evaluate(() => document.documentElement.dataset.text === "room") ? ROOM_MIN : DEFAULT_MIN;
     const rows = [];
     for (const s of await slideList(page, { extras, selectors })) {
       await showSlide(page, s.id);
@@ -74,12 +76,12 @@ export async function textsize(browser, index, { min = DEFAULT_MIN, extras = fal
       rows.push({ id: s.id, hidden: s.hidden, runs: runs.length, smallest, below });
     }
     const over = rows.flatMap(r => r.below.map(d => ({ where: `#${r.id}`, check: "textsize", message: `${d.px}px is under ${d.limit}px: ${d.tag}.${d.cls} “${d.text}”` })));
-    return { rows, over, errors };
+    return { rows, over, errors, min };
   } finally { await context.close(); }
 }
 
-export function printTextsize(name, r, { all = false, min = DEFAULT_MIN } = {}) {
-  console.log(`${name}: smallest rendered text per slide at 1920×1080, all steps shown (limit ${min}px; data-min-text overrides).\n`);
+export function printTextsize(name, r, { all = false } = {}) {
+  console.log(`${name}: smallest rendered text per slide at 1920×1080, all steps shown (limit ${r.min}px; data-min-text overrides).\n`);
   console.log(table([
     { title: "slide", get: s => s.id + (s.hidden ? " (extra)" : "") },
     { title: "smallest", right: true, get: s => s.smallest ? `${s.smallest.px}px` : "" },
@@ -93,9 +95,9 @@ export function printTextsize(name, r, { all = false, min = DEFAULT_MIN } = {}) 
 }
 
 if (process.argv[1] && await realpath(process.argv[1]) === await realpath(fileURLToPath(import.meta.url))) {
-  const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { ...COMMON_OPTIONS, min: { type: "string", default: String(DEFAULT_MIN) }, all: { type: "boolean", default: false }, drawn: { type: "boolean", default: false } } });
-  const min = Number(o.min);
-  if (!(min >= 0)) { console.error("--min is a size in pixels, such as 16 or 20."); process.exit(1); }
+  const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { ...COMMON_OPTIONS, min: { type: "string" }, all: { type: "boolean", default: false }, drawn: { type: "boolean", default: false } } });
+  const min = o.min === undefined ? undefined : Number(o.min);
+  if (min !== undefined && !(min >= 0)) { console.error("--min is a size in pixels, such as 16 or 20."); process.exit(1); }
   const decks = await decksFor(positionals);
   let small = 0;
   const all = [];
@@ -104,7 +106,7 @@ if (process.argv[1] && await realpath(process.argv[1]) === await realpath(fileUR
       const r = await textsize(browser, d.index, { min, extras: o.extras, slides: o.slides, theme: o.theme, drawn: o.drawn });
       small += r.over.length;
       all.push({ deck: d.name, ...r });
-      if (!o.json) { printTextsize(d.name, r, { all: o.all, min }); console.log(""); }
+      if (!o.json) { printTextsize(d.name, r, { all: o.all }); console.log(""); }
     }
   });
   if (o.json) console.log(JSON.stringify(all, null, 1));

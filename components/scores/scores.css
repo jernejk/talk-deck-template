@@ -5,7 +5,7 @@
 .scores-card h3+.scores-row{border-top:0}
 .scores-row strong{font:var(--title-weight) 1.6em/1 var(--display);letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--ink)}
 .scores-row.is-hot strong{color:var(--accent)}
-.scores-row small{margin-left:.6em;font-size:.6em;font-weight:500;color:var(--accent)}
+.scores-row small{margin-left:.6em;font-size:max(var(--text-floor,0px),.6em);font-weight:500;color:var(--accent)}
 .scores-row small::before{content:"← "}
 
 @media screen and (max-aspect-ratio:1/1){

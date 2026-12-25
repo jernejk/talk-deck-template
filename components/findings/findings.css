@@ -6,7 +6,7 @@
 .findings .is-low{--sev:var(--a2)}
 .findings .is-ok{--sev:var(--ok)}
 .findings strong{font:600 clamp(1.05rem,1.55vw,1.7rem)/1.25 var(--sans);letter-spacing:-.015em}
-.findings .sev{margin-right:.6em;padding:.2em .6em;border-radius:999px;font:700 .55em/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;vertical-align:.15em;color:var(--sev);background:color-mix(in srgb,var(--sev) 14%,transparent);border:1px solid color-mix(in srgb,var(--sev) 45%,transparent)}
+.findings .sev{margin-right:.6em;padding:.2em .6em;border-radius:999px;font:700 max(var(--text-floor,0px),.55em)/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;vertical-align:.15em;color:var(--sev);background:color-mix(in srgb,var(--sev) 14%,transparent);border:1px solid color-mix(in srgb,var(--sev) 45%,transparent)}
 .findings li > span{display:block;margin-top:.5vh;font-size:clamp(.88rem,1.2vw,1.3rem);line-height:1.35;color:var(--muted)}
 .findings code{font:500 .92em var(--mono);color:var(--ink)}
 

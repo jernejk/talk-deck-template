@@ -91,6 +91,8 @@ Open `examples/index.html`. It shows every example deck and the slide catalog in
 
 Click a screenshot to enlarge it. Swipe on touch screens. `#slide-id` or `#5` deep-links a slide, and `?theme=paper` previews any deck in another template.
 
+**Text for the back row.** `"text": "room"` in the config block sizes the slides so that the smallest text is 24 px on a 1920×1080 screen, and lets type grow on a larger one. New decks have it. To see an older deck with it, add `?text=room` to its URL. Phones keep their sizes.
+
 Code cards are dark by default. For a washed-out projector, choose Options → **Light code**. It also works on standalone highlighted `pre` blocks. The browser remembers your choice for this deck on this device. If browser storage is blocked, the switch keeps the choice in the URL so it survives a reload.
 
 Use `?code=light` or `?code=dark` to override the saved choice for one visit. Set `"codeTheme": "light"` in the config block to change the deck’s default. The URL wins over the saved choice, which wins over the config.

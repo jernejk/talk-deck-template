@@ -99,13 +99,13 @@ All three open the deck at 1920×1080 with reduced motion, so fades and entrance
 ```sh
 npm run words    -- examples/my-talk                # visible words per slide and per step
 npm run contrast -- examples/my-talk                # WCAG AA; --min 7 for a bright projector room
-npm run textsize -- examples/my-talk --min 20       # smallest rendered text per slide
+npm run textsize -- examples/my-talk                # smallest rendered text per slide
 npm run qa -- --readability                         # the three of them, as QA warnings
 ```
 
 - **words:** counts the words a viewer can see at each Space, and code lines separately. Figures (`17`, `4,000`, `87 ms`, `×57`) aren't words. Speaker notes, source lines, the footer and presenter extras are left out. Limits: 12 on a statement slide, 30 on cover, speaker and close slides, 40 on the rest (`--max`), 8 code lines (`--code`). A slide sets its own with `data-words="60"` or `data-code-lines="12"`. Run it after rewriting a story: the slide that grew is the one to cut.
 - **contrast:** the ratio of every visible text run against what's behind it, down to the first opaque layer. Normal text needs `--min` (4.5 is AA, 7 is AAA); large text (24 px, or 18.66 px bold) needs 3, or 4.5 at `--min 7`. A background image can't be sampled, so those runs are listed as unsure: check them by eye. An element or slide with `data-contrast-min="3"` sets its own threshold (a decorative watermark, say).
-- **textsize:** the smallest text on each slide as rendered, so a scaled or `vw`-sized caption that looks fine on a laptop shows up. `--min` defaults to 16 px, the smallest the engine's own captions use; try 20 for a big room. Drawn mock-ups (`.mock`, `.composer`, `.memo`, `.threads`, `.phone`) copy a real app's small labels and are skipped unless you pass `--drawn`. `data-min-text="14"` on a slide or an element sets its own floor; `0` exempts it (source credits, legal lines).
+- **textsize:** the smallest text on each slide as rendered, so a scaled or `vw`-sized caption that looks fine on a laptop shows up. `--min` defaults to 24 px (12 pt on a slide) for a deck with `"text": "room"`, and to 16 px without it. Drawn mock-ups (`.mock`, `.composer`, `.memo`, `.threads`, `.phone`) copy a real app's small labels and are skipped unless you pass `--drawn`. `data-min-text="14"` on a slide or an element sets its own floor; `0` exempts it (source credits, legal lines).
 
 Known limits: `clip-path: inset()` is measured exactly, but other clip shapes (circles, polygons) are checked at each word's centre, so a word clipped only at its edge may still count. Only background images on the text's ancestors make a contrast run unsure; a gradient drawn by a `::before` or `::after` pseudo-element isn't seen, so check those by eye.
 

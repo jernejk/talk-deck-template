@@ -1,11 +1,10 @@
 /* A code walk: Space moves a light through the lines and sets one note beside them. Each note names its lines in data-lines. */
 .walk{--rise:1;--walk-gap:2.8vw;display:grid;grid-template-columns:minmax(0,var(--code-w,1.8fr)) minmax(0,1fr);column-gap:var(--walk-gap);margin-top:4.4vh}
-.walk > .code{max-width:none;container-type:inline-size}
-/* The listing is the slide, so it grows until its longest line fills the card or its lines fill the height (code.js counts
-   both). --rows on .walk shows that many lines of a longer listing, and the listing scrolls to the lit ones. */
-.walk .code ol{position:relative;font-size:min(2.1vw,(100cqi - 1.4vw)/(var(--cols,60)*.61 + 4.7),54vh/(min(var(--rows,99),var(--lines,12))*1.55));max-height:calc(var(--rows)*1.55em + 3.2vh);overflow:auto;scrollbar-width:none}
+.walk > .code{max-width:none}
+/* --rows on .walk shows that many lines of a longer listing, and the listing scrolls to the lit ones. */
+.walk .code ol{position:relative;max-height:calc(var(--rows)*1.55em + 3.2vh);overflow:auto;scrollbar-width:none}
 .walk .code li{position:relative;transition:opacity .45s var(--ease)}
-.walk.is-walking .code li:not(.is-lit){opacity:.38}
+.walk.is-walking .code li:not(.is-lit){opacity:.62}
 .walk .code ol::before{
   content:"";position:absolute;inset:0 0 auto;height:100px;pointer-events:none;opacity:0;
   transform-origin:0 0;transform:translateY(var(--light-y,0)) scaleY(var(--light-h,0));
@@ -28,7 +27,6 @@
 }
 @media screen and (max-aspect-ratio:1/1), screen and (max-height:500px){
   .walk{display:flex;flex-direction:column;gap:2.4vh}
-  .walk .code ol{font-size:max(.85rem,1.26vw)}
   .walk-notes{display:grid}
   .walk-notes li{grid-area:1/1;position:relative;top:auto}
   .walk-notes li::before{content:none}

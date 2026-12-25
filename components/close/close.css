@@ -6,7 +6,7 @@
 @keyframes shimmer{to{background-position:-200% 0}}
 .close-socials{--rise:1;display:flex;flex-wrap:wrap;gap:.7vw;margin-top:5vh}
 .close-socials a{display:inline-flex;align-items:baseline;gap:.5em;padding:.9vh 1vw;border-radius:999px;background:color-mix(in srgb,var(--ink) 6%,transparent);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);text-decoration:none;font:600 clamp(.85rem,1.15vw,1.25rem)/1 var(--sans);transition:border-color .2s}
-.close-socials a b{font-weight:500;font-size:.78em;color:var(--accent)}
+.close-socials a b{font-weight:500;font-size:max(var(--text-floor,0px),.78em);color:var(--accent)}
 .close-socials a:hover{border-color:var(--accent)}
 .close-qr{position:relative;justify-self:center;display:flex;flex-direction:column;align-items:center;text-decoration:none;color:inherit}
 .qr-ring{position:relative;padding:5px;border-radius:30px;overflow:hidden;isolation:isolate;box-shadow:0 30px 80px -20px color-mix(in srgb,var(--a1) calc(var(--shot-glow) * 1.2),transparent)}

@@ -5,7 +5,7 @@
 .tile{border:1px solid var(--ui-border);border-radius:8px;padding:1.2vh .7vw;min-width:0}
 .tile em{display:block;font-style:normal;font-size:clamp(1.2rem,2vw,2.2rem);line-height:1}
 .tile strong{display:block;margin-top:.8vh;font-size:clamp(.72rem,.95vw,1rem);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tile span{display:inline-block;margin-top:.6vh;padding:.15em .45em;border-radius:4px;font-size:clamp(.6rem,.75vw,.8rem);background:var(--t,color-mix(in srgb,var(--ui-ink) 8%,var(--ui-bg)));color:var(--ui-ink)}
+.tile span{display:inline-block;margin-top:.6vh;padding:.15em .45em;border-radius:4px;font-size:max(var(--text-floor,0px),clamp(.6rem,.75vw,.8rem));background:var(--t,color-mix(in srgb,var(--ui-ink) 8%,var(--ui-bg)));color:var(--ui-ink)}
 .tile.is-hit{outline:2px solid transparent;outline-offset:-1px}
 .slide.is-active .tile{animation:chip .5s var(--ease) both;animation-delay:calc(var(--i,0) * 70ms + 300ms)}
 .slide.is-active .tile.is-hit{animation:chip .5s var(--ease) both,hit .5s ease both;animation-delay:calc(var(--i,0) * 70ms + 300ms),2.9s}
