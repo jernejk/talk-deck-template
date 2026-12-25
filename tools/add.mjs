@@ -50,7 +50,7 @@ else {
 }
 // A pattern that binds numbers brings its sample data into the deck's ledger and makes sure the deck loads it.
 const sample = usesNumbers(slide) ? await patternSample(name) : null;
-const { errors } = sample ? await planLedger(index, sample) : { errors: [] };
+const { errors } = sample ? await planLedger(index, sample, slide) : { errors: [] };
 if (errors.length) fail(`Nothing changed: the numbers of "${name}" can't go into this deck's ledger yet.\n  ${errors.join("\n  ")}`);
 
 html = `${html.slice(0, at).replace(/\s*$/, "\n\n")}${slide}\n\n${html.slice(at).replace(/^\s*/, "")}`;

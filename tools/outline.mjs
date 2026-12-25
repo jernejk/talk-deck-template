@@ -139,7 +139,7 @@ if (outline.agenda === true || Array.isArray(config.agenda)) {
 }
 
 const sample = slides.some(usesNumbers) ? await patternSamples(plan.map(p => p.pattern.name)) : null;
-const { errors: ledgerErrors } = sample ? await planLedger(index, sample) : { errors: [] };
+const { errors: ledgerErrors } = sample ? await planLedger(index, sample, slides.join("\n")) : { errors: [] };
 if (ledgerErrors.length) fail(`Nothing changed: the numbers of these slides can't go into this deck's ledger yet.\n  ${ledgerErrors.join("\n  ")}`);
 if (existing.length && !o.force && !o["dry-run"]) fail(`${index} already has ${existing.length} slides. Pass --force to replace them with the outline, or --dry-run to see the plan.`);
 

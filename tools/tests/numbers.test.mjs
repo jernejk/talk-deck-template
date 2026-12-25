@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { chromium } from "playwright";
-import { REPO, deckHtml } from "../lib.mjs";
-import { initLedger, loadApi, mirrorText, patternSamples, scanBindings, usesNumbers, validateNumbers } from "../numbers-lib.mjs";
+import { REPO, deckHtml, patterns } from "../lib.mjs";
+import { MIRROR_NOTE, initLedger, loadApi, mirrorText, patternSamples, planLedger, scanBindings, usesNumbers, validateNumbers } from "../numbers-lib.mjs";
 import { checkDeck } from "../numbers.mjs";
 import { countWords, limitFor, words } from "../words.mjs";
 import { contrast } from "../contrast.mjs";
@@ -218,6 +218,9 @@ test("numbers: writes the mirror, then --check passes, then a stale mirror fails
   const stale = await checkDeck(index, { check: true });
   assert.ok(stale.errors.some(e => e.includes("stale")));
   assert.equal(await readFile(join(dir, "data/numbers.js"), "utf8"), mirrorText({ a: 5 }), "--check writes nothing");
+  await writeFile(join(dir, "data/numbers.js"), MIRROR_NOTE + "\n");
+  assert.ok((await checkDeck(index, { check: true })).errors.some(e => e.includes("stale")), "only its first line is left");
+  assert.match((await checkDeck(index)).summary, /mirror written/);
 });
 
 test("numbers: a deck with no ledger and no bindings is skipped; bindings without a ledger fail", async t => {
@@ -264,6 +267,20 @@ test("a sample value never stands under the owner's batch or source, nor the own
   }
 });
 
+test("a sample doesn't join a batch of the deck's own under the same name, and the slides must find their numbers", async t => {
+  const dir = await scratch(t), index = join(dir, "index.html"), sample = await patternSamples(["measured"]), { html } = (await patterns()).find(p => p.name === "measured");
+  const plan = async ledger => { await writeFile(join(dir, "data/numbers.json"), JSON.stringify(ledger)); return planLedger(index, sample, html); };
+  const mine = { batch: "sample-1", source: "Recorded" }, all = { runs: 87, baseline: { ms: 321 }, indexed: { ms: 120 }, cached: { ms: 12 } };
+  for (const ledger of [{ mine: { ...mine, value: 39 } }, { batches: { "sample-1": "Recorded" }, mine: { ...mine, value: 39 } }, { batches: { "sample-1": "Recorded, soon" } }])
+    assert.match((await plan(ledger)).errors[0], /^batch "sample-1" is the name of your own/, JSON.stringify(ledger));
+  assert.match((await plan({ batches: { real: "Recorded" }, measured: { ...mine, ...all } })).errors[0], /batch "sample-1" isn't declared/, "nor does it describe one");
+  assert.match((await plan({ measured: { batch: "real", source: "Recorded", runs: 87, baseline: 321 } })).errors[0], /measured\.baseline\.ms" resolves to nothing/);
+  for (const ledger of [{ measured: { ...mine, ...all } }, { batches: { "sample-1": "Recorded" }, measured: { ...mine, ...all } }, { batches: { "sample-1": "To be measured" }, ...sample }]) {
+    const { errors, data } = await plan(ledger);
+    assert.deepEqual([errors, data], [[], ledger], "a slide that shows what is there already changes nothing");
+  }
+});
+
 // What a command says and how it ends, with a deck that already has a data folder.
 async function outlined(t, data) {
   const dir = await scratch(t), index = join(dir, "index.html"), outline = join(dir, "outline.json");
@@ -285,8 +302,8 @@ test("npm run outline gives a deck with number slides its ledger, also beside a 
 });
 
 test("a data/numbers.js that a deck wrote itself stays, and a ledger that can't be used stops outline and add before they write", async t => {
-  const own = "window.ownerResults = [41, 42];\n";
-  for (const [data, why] of [[{ "numbers.js": own }, /wasn't written by npm run numbers/], [{ "numbers.json": "{ nope" }, /isn't valid JSON/]]) {
+  const own = [{ "numbers.js": "window.ownerResults = [41, 42];\n" }, { "numbers.js": MIRROR_NOTE + "\nwindow.OWN_NUMBERS = {};\n" }];
+  for (const [data, why] of [...own.map(data => [data, /wasn't written by npm run numbers/]), [{ "numbers.json": "{ nope" }, /isn't valid JSON/]]) {
     const { dir, index, run, outline } = await outlined(t, data);
     const files = async () => Object.fromEntries(await Promise.all([index, ...(await readdir(join(dir, "data"))).map(f => join(dir, "data", f))].map(async f => [f, await readFile(f, "utf8")])));
     const before = await files();

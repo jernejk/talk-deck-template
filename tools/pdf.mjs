@@ -18,10 +18,13 @@ import { openDeck, slideList, withBrowser } from "./checks-lib.mjs";
 async function readSlide() {
   const slide = Deck.current(), lines = [], range = document.createRange();
   const box = el => { const { x, y, width, height } = el.getBoundingClientRect(); return { x, y, width, height }; };
+  const boxless = el => getComputedStyle(el).display === "contents";
   const visible = el => {
-    while (getComputedStyle(el).display === "contents") el = el.parentElement; // no box of its own to be seen
-    return !el.closest("aside.notes") && el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    if (getComputedStyle(el).visibility !== "visible") return false;
+    while (boxless(el)) el = el.parentElement; // the one that can be faded or taken away
+    return !el.closest("aside.notes") && el.checkVisibility({ opacityProperty: true });
   };
+  const place = el => { if (boxless(el)) range.selectNodeContents(el); return box(boxless(el) ? range : el); };
   // The part of a box that everything around it leaves in view, or null.
   const inView = (el, { x, y, width, height }) => {
     let left = x, top = y, right = x + width, bottom = y + height;
@@ -48,7 +51,7 @@ async function readSlide() {
     }
   }
   const seen = selector => [...slide.querySelectorAll(selector)].filter(visible);
-  const parts = selector => seen(selector).map(el => ({ el, ...inView(el, box(el)) })).filter(p => p.width);
+  const parts = selector => seen(selector).map(el => ({ el, ...inView(el, place(el)) })).filter(p => p.width);
   parts("img[alt], [aria-label]:is([role=img], video), iframe[title]").forEach(({ el, x, y }) => {
     const text = el.alt || el.getAttribute("aria-label") || el.title;
     if (text) lines.push({ x, y, height: 20, width: 0, text, style: "font-size:12px" });
@@ -56,10 +59,12 @@ async function readSlide() {
   // To the web, to a mail address, or to another slide. A file on this computer means nothing to the reader.
   const links = parts("a[href]").map(({ el, ...at }) => ({ ...at, href: el.getAttribute("href") })).filter(l => /^(https?:|mailto:|tel:|#.)/i.test(l.href));
   const loads = src => new Promise(done => Object.assign(new Image(), { onload: () => done(true), onerror: () => done(false), src }));
-  const lost = seen("img:is([src], [srcset])").filter(img => !img.naturalWidth).map(img => `${img.getAttribute("src") || img.getAttribute("srcset")} didn't load`);
+  // The browser picks one file from src, srcset and <source>: that one is missing, whatever else the slide names.
+  const chosen = img => img.currentSrc.replace(new URL(".", document.baseURI), "") || img.getAttribute("src") || img.getAttribute("srcset");
+  const lost = seen("img").filter(img => !img.naturalWidth && chosen(img)).map(img => `${chosen(img)} didn't load`);
   for (const video of seen("video[poster]")) if (!await loads(video.poster)) lost.push(`${video.getAttribute("poster")} didn't load`);
   if (slide.querySelector('.scene[data-state="failed"]')) lost.push("a scene didn't load, so its page shows a fallback");
-  return { id: slide.id, title: slide.dataset.title || slide.id, lines, links, lost };
+  return { id: slide.id, title: slide.dataset.title || slide.id, lines, links, lost, visits };
 }
 
 const at = ({ x, y, width, height }) => `left:${x}px;top:${y}px;${width ? `width:${width}px;` : ""}${height ? `height:${height}px;line-height:${height}px;` : ""}`;
@@ -73,12 +78,14 @@ export async function pdf(browser, index, out, { steps, extras, slides: selector
   try {
     await page.addStyleTag({ content: ".deck-nav,.progress,.badge,.deck-hint{visibility:hidden!important}" });
     const picked = await slideList(page, { extras: true, selectors }), slides = picked.filter(s => extras || !s.hidden), pages = [];
-    const goTo = (id, stepMode) => page.evaluate(([id, stepMode]) => Deck.goTo(document.getElementById(id), { stepMode }), [id, stepMode]);
+    // Every slide that opens, by us or by a step that leads away. goTo returns how many that were.
+    await page.evaluate(() => { window.visits = []; Deck.use({ name: "pdf", enter: slide => { visits.push(slide.id); } }); });
+    const goTo = (id, stepMode) => page.evaluate(([id, stepMode]) => { Deck.goTo(document.getElementById(id), { stepMode }); return visits.length; }, [id, stepMode]);
     // Opening an extra puts the extras in the flow. Do it first, so that every footer counts the same slides.
     const extra = slides.find(s => s.hidden);
     if (extra) await goTo(extra.id, "start");
     for (const { id } of slides) {
-      await goTo(id, steps ? "start" : "end");
+      const opened = await goTo(id, steps ? "start" : "end");
       // Press by press while the slide has steps left: a scene that doesn't load takes its own away.
       const press = () => page.evaluate(() => { const s = Deck.current(), more = Number(s.dataset.shown) < Deck.stepGroups(s).length; if (more) Deck.next(); return more; });
       for (let tag = "h1"; tag === "h1" || await press(); tag = "p") {
@@ -86,9 +93,10 @@ export async function pdf(browser, index, out, { steps, extras, slides: selector
         await page.waitForFunction(() => [...Deck.current().querySelectorAll(".scene")].every(f => f.dataset.state === "failed" || f.dataset.sceneAt === String(f.querySelectorAll(".scene-step.is-shown").length)), null, { timeout: 15000 })
           .catch(() => errors.push(`#${id}: a scene never drew its step, so the page shows what was there`));
         await page.waitForTimeout(150);
-        const picture = await page.screenshot({ type: "jpeg", quality: 80 }), { lost, ...read } = await page.evaluate(readSlide);
-        // A step can lead away, even to an extra nobody asked for.
-        if (read.id !== id) { errors.push(`#${id}: a step went on to #${read.id}, so there is no page for it`); break; }
+        const picture = await page.screenshot({ type: "jpeg", quality: 80 }), { lost, visits, ...read } = await page.evaluate(readSlide);
+        // A step can lead away, even to an extra nobody asked for, and it may be back by now.
+        const away = read.id === id ? visits[opened] : read.id;
+        if (away !== undefined) { errors.push(`#${id}: a step went on to #${away}, so there is no page for it`); break; }
         errors.push(...lost.map(what => `#${id}: ${what}`));
         pages.push({ ...read, tag, picture: picture.toString("base64") });
       }
