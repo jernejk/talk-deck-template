@@ -9,7 +9,7 @@ The `scene` slide pattern (`slides/scene.html`) shows one: a page load that make
 ## On the slide
 
 ```html
-<figure class="scene" data-steps="3" style="--ratio:2;--h:58vh">
+<figure class="scene" data-steps="3" style="--ratio:2.667;--h:62vh">
   <iframe class="scene-frame" data-src="assets/scenes/round-trips.html" title="What the scene shows, for screen readers" tabindex="-1"></iframe>
   <img class="scene-poster" src="assets/scenes/round-trips.png" alt="What the last step shows">
   <figcaption><b>Drawn</b>a sample scene with sample numbers</figcaption>
@@ -38,13 +38,13 @@ The `scene` slide pattern (`slides/scene.html`) shows one: a page load that make
 <style>
   #stage{color:var(--ink,#1d1d1f);font-family:var(--sans,system-ui,sans-serif)}
   body{background:var(--bg,#fff)}
-  .box{position:absolute;top:80px;width:340px;height:200px;border-radius:var(--radius,18px);background:var(--panel,#f4f4f5)}
+  .box{position:absolute;top:0;width:330px;height:160px;border-radius:var(--radius,18px);background:var(--panel,#f4f4f5)}
   .fill{width:0;transition:width .9s}          /* changes between held frames can transition */
   .at-2 .warning{opacity:1}                    /* shown from step 2 on */
 </style>
 </head>
 <body>
-<div id="stage" data-steps="3" data-width="1600" data-height="800">
+<div id="stage" data-steps="3" data-width="1600" data-height="600">
   …the drawing, laid out in stage pixels…
 </div>
 <script src="../data/round-trips.js"></script>
