@@ -18,7 +18,8 @@ export const CHECKS = {
   "fixed-colour": "Inline styles outside drawn mock-ups use palette slots, not fixed colours",
   "layout-variety": "Two main slides in a row don't share a data-layout",
   "step-refs": "data-step-hide and data-chrome-off name a step that exists on their slide",
-  "scene-poster": "A scene has an img.scene-poster of its last step, so print and a failed load show it"
+  "scene-poster": "A scene has an img.scene-poster of its last step, so print and a failed load show it",
+  "lazy-pictures": "Every picture after the first slide has loading=\"lazy\", so a phone opens the deck without downloading them all"
 };
 
 // Runs in the browser on a parsed copy of the deck: DOMParser loads nothing and runs no scripts.
@@ -126,6 +127,13 @@ function check([html, catalog]) {
   for (const s of slides) {
     const bare = [...s.querySelectorAll("figure.scene")].filter(f => !f.querySelector("img.scene-poster[src]")).length;
     if (bare) warn(s, "scene-poster", `${bare === 1 ? "a scene has" : `${bare} scenes have`} no img.scene-poster, so a printed deck shows a blank frame (docs/scenes.md)`);
+  }
+
+  // A picture that doesn't wait for its slide competes with the first one for a phone's connection. The catalog's covers stand in for a first slide.
+  for (const s of slides.slice(1)) {
+    if (catalog && s.matches(".slide--cover")) continue;
+    const n = [...s.querySelectorAll('img[src]:not([loading="lazy"], [src^="data:"])')].filter(img => !img.closest("aside.notes")).length;
+    if (n) warn(s, "lazy-pictures", `${n === 1 ? "a picture downloads" : `${n} pictures download`} before the deck opens; add loading="lazy" to ${n === 1 ? "its" : "each"} <img>`);
   }
 
   let last = null;

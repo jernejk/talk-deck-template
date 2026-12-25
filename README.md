@@ -271,6 +271,8 @@ npm run lint -- <deck> --slides cover --baseline /tmp/deck-lint-before.json --ch
 | `fixed-colour` | An inline `style` on a slide has a hex, `rgb()`, `hsl()` or similar colour outside a drawn mock-up. Named colours are not checked |
 | `layout-variety` | Two main slides in a row have the same `data-layout`. Slides without one are skipped |
 | `step-refs` | A `data-step-hide` or a slide's `data-chrome-off` names a step that isn't on its slide, or a step number past the slide's last step, so it would never fire |
+| `scene-poster` | A `figure.scene` has no `img.scene-poster`, so a printed deck and a failed load show a blank frame |
+| `lazy-pictures` | An `img` after the first slide has no `loading="lazy"`, so every phone downloads it before the deck opens |
 
 The catalog lists patterns, not a talk, so it skips `clock-order` and `layout-variety`.
 

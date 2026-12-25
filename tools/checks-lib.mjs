@@ -4,7 +4,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { deckIndex, exists, REPO } from "./lib.mjs";
+import { deckIndex, exists, loadPictures, REPO } from "./lib.mjs";
 import { selectSlides } from "./qa-scope.mjs";
 import { acquireResourceLock } from "./qa-lock.mjs";
 import { usesNumbers } from "./numbers-lib.mjs";
@@ -46,6 +46,7 @@ export async function openDeck(browser, index, { theme, size = [1920, 1080] } = 
   page.on("pageerror", e => errors.push(e.message));
   await page.goto(pathToFileURL(index).href + `?res=auto${theme ? `&theme=${encodeURIComponent(theme)}` : ""}`, { waitUntil: "load" });
   await page.waitForFunction(() => window.Deck && document.querySelector(".slide.is-active"));
+  await loadPictures(page);
   return { page, context, errors };
 }
 

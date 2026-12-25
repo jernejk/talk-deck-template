@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { REPO, esc, exists, fail } from "./lib.mjs";
+import { REPO, esc, exists, fail, loadPictures } from "./lib.mjs";
 
 import { acquireResourceLock } from "./qa-lock.mjs";
 
@@ -155,6 +155,7 @@ async function shoot(browser, t, file) {
     if (!await exists(index)) throw new Error(`No deck at examples/${t.deck}.`);
     await page.goto(`${pathToFileURL(index).href}?theme=${t.theme}`, { waitUntil: "load" });
     await page.waitForFunction(() => window.Deck && Deck.current());
+    await loadPictures(page);
     if (t.colourway) await page.addStyleTag({ content: COLOURWAYS[t.colourway].css });
     if (t.rehearse) {
       await page.keyboard.press("t");

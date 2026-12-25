@@ -10,6 +10,7 @@ In the template repo, `core/`, `components/`, `slides/` and `templates/` are the
 - Speaker notes (`aside.notes`) ship in the public HTML. Keep private links, IDs, emails and anything you wouldn't show on a slide out of them.
 - One idea per slide: an eyebrow, then a title of one or two lines with a single `<em>` on the payoff. If it needs a third line, make two slides.
 - Prefer real captures, and label them in the caption: `<figcaption><b>Real run</b>names hidden</figcaption>`. Drawn illustrations (`.mock`, `.composer`, `.memo`, `.cli`, `.threads`) are fine when the caption or notes say they're drawn. Generated images (`<b>Generated</b> by gpt-image-2`) are fine for backgrounds and illustrations, never for screenshots or results; keep the prompt in the notes. Sources and credits: `docs/images.md`.
+- Put `loading="lazy"` on every `<img>` after the first slide, as the patterns do: a phone then opens the deck without downloading all its pictures first (`docs/performance.md`).
 - Workshop demos: keep local posters and screenshot fallbacks, lazy `data-src` embeds and `preload="none"` video patterns. Reverse reveals must stop their media; custom editors can claim their local keys/swipes with `data-deck-interactive`. Deep-link to the slide section ID, not an unrevealed child.
 - Every live beat gets `data-live="App name"`, its screenshot on the same slide, and a 20-second cap in the notes.
 - Quote only numbers someone measured. Gags must read as gags, and PRESENTER.md lists which is which.

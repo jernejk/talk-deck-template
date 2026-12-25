@@ -1,7 +1,9 @@
 // Slides far from the current one are skipped by the browser, and their loading="lazy" pictures wait.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deckPage, openDeck, slide } from "./deck-page.mjs";
+import { readFile } from "node:fs/promises";
+import { lint } from "../lint.mjs";
+import { deckPage, engines, openDeck, slide } from "./deck-page.mjs";
 
 const N = 12;
 const picture = i => `<img alt="Sample ${i}" loading="lazy" width="320" height="180" src="/slides/assets/sample/app.svg?n=${i}"><p style="background:url(/slides/assets/sample/app.svg?n=${100 + i})">in the styles</p>`;
@@ -84,4 +86,12 @@ test("a picture of a far slide holds its title where the slide will", async t =>
   });
   assert.match(real, /^\d+(\.\d+)?px$/);
   assert.equal(copy, real);
+});
+
+test("the lint names the slides whose pictures load before the deck opens, and the patterns have none", async () => {
+  const img = more => `<img alt="Sample"${more} src="assets/app.svg">`, waits = img(' loading="lazy"');
+  const eager = async (html, catalog) => (await lint(html, { browser: engines.chromium, catalog })).filter(w => w.check === "lazy-pictures").map(w => w.slide);
+  const found = await eager(deckPage([slide("first", img("")), slide("fine", waits), slide("two", img("") + waits + img(' loading="eager"')), slide("notes", `<aside class="notes">${img("")}</aside>`)].join("")));
+  assert.deepEqual(found, ["two"]);
+  assert.deepEqual(await eager(await readFile(new URL("../../examples/catalog/index.html", import.meta.url), "utf8"), true), []);
 });

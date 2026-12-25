@@ -78,6 +78,12 @@ export function retime(slides, seconds = []) {
   }));
 }
 
+// Every picture, also one that waits for its slide (loading="lazy"), before a tool draws or measures the deck. QA reports broken ones.
+export const loadPictures = page => page.evaluate(() => Promise.race([
+  Promise.all([...document.images].map(img => { img.loading = "eager"; return img.decode().catch(() => {}); })),
+  new Promise(done => setTimeout(done, 5000))
+]));
+
 export function assetRefs(html) {
   return [...new Set([...html.matchAll(/(?:src|poster|href|data-src)="(assets\/[^"#?]+)[^"]*"/g)].map(m => m[1]))];
 }
