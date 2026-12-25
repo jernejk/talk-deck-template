@@ -24,7 +24,7 @@ The cover, speaker and close slides carry `data-fill` markers (`title`, `event`,
 
 `data-step` reveals content on Space. Two attributes take things away again, for slides whose later steps need the space:
 
-- `data-step-hide="results"` on any element: once the step named `results` has been shown, the element fades and leaves the layout, so what follows moves up. A number counts the slide's steps from 1 (`data-step-hide="2"`). Stepping back brings it back.
+- `data-step-hide="results"` on any element: when the step named `results` is shown, the element fades where it stands, what follows glides up, and the new step comes in after it. A number counts the slide's steps from 1 (`data-step-hide="2"`). Stepping back brings it back. A step that arrives when something leaves takes no room before that, so it can stand in the same place. The title stays still: every part of the slide gets the room of its tallest part.
 - `data-chrome-off="last"` on the slide: the footer fades from that step on, for a last line near the bottom. Stepping back brings it back.
 
 A name that matches no step on the slide never fires, and `npm run lint` warns about it (`step-refs`). Print shows each slide at its end state, so step-hidden elements and stepped-off footers are left out. The `make-room` pattern shows both.

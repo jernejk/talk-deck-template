@@ -75,11 +75,13 @@ a{color:inherit}
 @keyframes bob{0%,100%{transform:translateY(0) rotate(var(--r,0deg))}50%{transform:translateY(-1.4vh) rotate(calc(var(--r,0deg) + 4deg))}}
 [data-step]{transition:opacity .45s var(--ease),transform .45s var(--ease)}
 .slide [data-step]:not(.is-shown){opacity:0;transform:translateY(10px)}
-/* data-step-hide: gone once its step has been shown, out of the layout so what follows moves up; back on the way back.
-   It fades, then leaves the layout (display transitions as a discrete property where the browser supports it). */
-.slide [data-step-hide]{transition:opacity .35s var(--ease),display .35s allow-discrete}
-.slide [data-step][data-step-hide]{transition:opacity .45s var(--ease),transform .45s var(--ease),display .45s allow-discrete}
-.slide .is-step-hidden{opacity:0;display:none}
+/* data-step-hide: gone once its step has been shown, back on the way back. What has left, and what arrives on that step or
+   later, takes no room. It keeps a box, so deck.js can fade it where it stood. .is-held is the room that keeps the title still. */
+@media screen{
+  .slide :is(.is-step-hidden,.is-step-later){position:absolute!important;inset:0 auto auto 0!important;max-height:0;overflow:hidden;visibility:hidden}
+  .is-held{padding-bottom:var(--hold)!important}
+  .is-held > *{flex-shrink:0}
+}
 .slide.is-active [data-r]{animation:rise .7s var(--ease) both;animation-delay:calc(var(--i,0) * 80ms + 100ms)}
 
 /* Ambient background */
@@ -219,7 +221,7 @@ dialog.overlay::backdrop{background:rgba(0,0,0,.7);backdrop-filter:blur(3px)}
 
 :root.is-still::after,:root.is-still *,:root.is-still *::before,:root.is-still *::after{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important}
 @media (prefers-reduced-motion:reduce){
-  .slide,.progress,.notes-panel,.deck-nav,[data-step],[data-step-hide],.slide-foot{transition:none!important}
+  .slide,.progress,.notes-panel,.deck-nav,[data-step],.slide-foot{transition:none!important}
   .slide{transform:none}
   .slide.is-active [data-r],.slide.is-active::before,.slide-glow::before,.slide-glow::after,.flow-arrow{animation:none!important}
   .slide [data-step]:not(.is-shown){transform:none}

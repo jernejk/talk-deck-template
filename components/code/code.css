@@ -1,4 +1,5 @@
 .code{--rise:1;--code-accent:var(--accent);margin:0;width:100%;max-width:var(--w,46vw);border-radius:var(--code-radius,14px);overflow:hidden;background:var(--code-bg,#0d0f12);color:var(--code-ink,#e6e6e6);border:1px solid var(--code-border,#2a2d33);box-shadow:0 30px 70px -30px color-mix(in srgb,var(--accent) calc(var(--shot-glow) * .9),transparent),var(--drop)}
+.title + .code{margin-top:3.4vh}
 .code figcaption{padding:1.1vh 1.2vw;border-bottom:1px solid var(--code-border,#2a2d33);font:500 clamp(.72rem,.92vw,.98rem)/1.2 var(--mono);color:var(--code-muted,#8b9099)}
 .code ol{margin:0;padding:1.6vh 0;list-style:none;counter-reset:ln;font:500 clamp(.85rem,1.26vw,1.38rem)/1.55 var(--mono)}
 /* Listings that size themselves: in a .walk, and in every card of a deck with "text": "room". The type grows until the

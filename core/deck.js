@@ -270,22 +270,59 @@
     return groups.findIndex(g => g[0].dataset.step === v);
   }
 
-  /* data-step-hide="name|n": the element leaves the layout once that step has been shown, so what follows moves up, and
-     comes back on the way back. data-chrome-off="name|n" on a slide: its footer steps aside from that step on. A reference
-     that names no step on the slide never fires (npm run lint warns: step-refs). */
+  /* data-step-hide="name|n": the element is gone once that step has been shown, and back on the way back. What arrives on
+     that step or later takes no room before it, so it can take the place of what leaves. data-chrome-off="name|n" on a
+     slide: its footer steps aside from that step on. A reference that names no step on the slide never fires (npm run lint
+     warns: step-refs). */
+  const OUT = ".is-step-hidden, .is-step-later";
+  const hides = (slide, groups) => [...slide.querySelectorAll("[data-step-hide]")].map(el => [el, stepIndex(groups, el.dataset.stepHide)]);
+  const titleOf = slide => [...slide.querySelectorAll(".title, h1, h2")].find(el => !el.closest(OUT));
+
+  function place(slide, groups, shown) {
+    const all = hides(slide, groups), turn = Math.min(...all.map(([, at]) => at).filter(at => at >= shown));
+    all.forEach(([el, at]) => el.classList.toggle("is-step-hidden", at >= 0 && shown > at));
+    groups.forEach((g, i) => g.forEach(el => el.classList.toggle("is-step-later", i >= turn)));
+  }
+
+  /* A slide's column is centred, so it would move, title and all, each time its height changes. On a slide that swaps
+     blocks, the column gets bottom padding in every part but the tallest, so the title stands still. */
+  function measureParts(slide, groups) {
+    const starts = hides(slide, groups).filter(([, at]) => at >= 0).map(([, at]) => at + 1);
+    if (!starts.length) return;
+    slide._parts = null;
+    const parts = [...new Set([0, ...starts])].sort((a, b) => a - b), column = titleOf(slide)?.parentElement;
+    if (!column) return;
+    const top = () => titleOf(slide)?.parentElement === column ? titleOf(slide).getBoundingClientRect().top : NaN;
+    const hold = room => { column.style.setProperty("--hold", room); column.classList.toggle("is-held", Boolean(room)); };
+    hold("");
+    const own = parseFloat(getComputedStyle(column).paddingBottom) || 0;
+    const tops = parts.map(from => { place(slide, groups, from); return top(); }), highest = Math.min(...tops);
+    slide._parts = parts.map((from, i) => {
+      const low = tops[i] - highest;
+      let room = "";
+      if (low > .5) {
+        place(slide, groups, from);
+        const pad = by => { hold(room = `${own + by}px`); return tops[i] - top(); };
+        const moved = pad(2 * low); // a centred column moves by half its padding
+        if (moved > 0 && Math.abs(moved - low) > .5) pad(2 * low * low / moved);
+      }
+      return { from, hold: () => hold(room) };
+    });
+  }
+
   function syncStepHides(slide, groups, shown) {
-    slide.querySelectorAll("[data-step-hide]").forEach(el => {
-      const at = stepIndex(groups, el.dataset.stepHide);
-      const hidden = at >= 0 && shown > at;
-      if (hidden === el.classList.contains("is-step-hidden")) return;
-      el.classList.toggle("is-step-hidden", hidden);
+    place(slide, groups, shown);
+    slide._parts?.findLast(part => part.from <= shown).hold();
+    hides(slide, groups).forEach(([el]) => {
+      const hidden = el.classList.contains("is-step-hidden");
+      if (hidden === Boolean(el._stepHideWas)) return;
       if (hidden) {
         el._stepHideWas = { inert: el.inert, aria: el.getAttribute("aria-hidden") };
         el.inert = true;
         el.setAttribute("aria-hidden", "true");
         return;
       }
-      const was = el._stepHideWas || { inert: false, aria: null };
+      const was = el._stepHideWas;
       delete el._stepHideWas;
       if (el.hasAttribute("data-step")) return setStepVisible(el, el.classList.contains("is-shown"));
       el.inert = was.inert;
@@ -297,11 +334,43 @@
     }
   }
 
+  // A step that swaps blocks reads as one slide changing: what leaves fades where it stood, the rest glides to its new
+  // place, and what arrives comes in after that.
+  let glides = [];
+  function glide(slide, change) {
+    const inner = [...slide.querySelectorAll("[data-step-hide]")];
+    if (!inner.length || reducedMotion()) return change();
+    const open = new Set();
+    [titleOf(slide), ...inner].forEach(el => { for (let p = el; p && p !== slide;) open.add(p = p.parentElement); });
+    const blocks = [...open].flatMap(p => [...p.children]).filter(el => !open.has(el));
+    const look = () => blocks.map(el => {
+      const { width, height } = getComputedStyle(el);
+      return { box: el.getBoundingClientRect(), size: { width, height }, seen: !el.matches(OUT) && !el.matches("[data-step]:not(.is-shown)") };
+    });
+    const was = look();
+    glides.splice(0).forEach(a => a.cancel());
+    change();
+    const now = look(), swaps = was.some((a, i) => a.seen && !now[i].seen);
+    blocks.forEach((el, i) => {
+      const a = was[i], b = now[i], from = `${a.box.left - b.box.left}px ${a.box.top - b.box.top}px`;
+      const play = (frames, timing) => glides.push(el.animate(frames, timing));
+      if (a.seen && b.seen) {
+        if (from !== "0px 0px") play([{ translate: from }, { translate: "0 0" }], { duration: 640, easing: "cubic-bezier(.4,0,.2,1)" });
+      } else if (a.seen) {
+        const stood = { ...a.size, translate: from, visibility: "visible", maxHeight: "none" };
+        play([{ ...stood, opacity: 1 }, { ...stood, opacity: 0 }], { duration: 280, easing: "ease-out" });
+      } else if (b.seen && swaps) {
+        play([{ opacity: 0, translate: "0 14px" }, { opacity: 1, translate: "0 0" }], { delay: 220, duration: 540, fill: "backwards", easing: "ease-out" });
+      }
+    });
+  }
+
   function setSteps(slide, mode) {
     const groups = stepGroups(slide);
     const shown = mode === "end" ? groups.length : 0;
     slide.dataset.shown = shown;
     groups.forEach((g, i) => g.forEach(el => setStepVisible(el, i < shown)));
+    measureParts(slide, groups);
     syncStepHides(slide, groups, shown);
     return groups;
   }
@@ -367,9 +436,11 @@
     const groups = stepGroups(slide);
     const shown = Number(slide.dataset.shown) || 0;
     if (shown < groups.length) {
-      groups[shown].forEach(el => setStepVisible(el, true));
-      slide.dataset.shown = shown + 1;
-      syncStepHides(slide, groups, shown + 1);
+      glide(slide, () => {
+        groups[shown].forEach(el => setStepVisible(el, true));
+        slide.dataset.shown = shown + 1;
+        syncStepHides(slide, groups, shown + 1);
+      });
       syncArrows(groups);
       emit("step", groups[shown], slide);
       return;
@@ -382,9 +453,11 @@
     const groups = stepGroups(slide);
     const shown = Number(slide.dataset.shown) || 0;
     if (shown > 0) {
-      groups[shown - 1].forEach(el => setStepVisible(el, false));
-      slide.dataset.shown = shown - 1;
-      syncStepHides(slide, groups, shown - 1);
+      glide(slide, () => {
+        groups[shown - 1].forEach(el => setStepVisible(el, false));
+        slide.dataset.shown = shown - 1;
+        syncStepHides(slide, groups, shown - 1);
+      });
       syncArrows(groups);
       emit("unstep", groups[shown - 1], slide);
       return;
@@ -871,6 +944,16 @@
     };
     if (typeof ResizeObserver === "function") new ResizeObserver(() => requestAnimationFrame(measureNav)).observe(nav);
     addEventListener("resize", measureNav);
+    // A new size, or an image that arrives late, gives the parts of a slide new heights.
+    const remeasure = () => {
+      const slide = current();
+      if (!slide?._parts) return;
+      const groups = stepGroups(slide);
+      measureParts(slide, groups);
+      syncStepHides(slide, groups, Number(slide.dataset.shown) || 0);
+    };
+    addEventListener("resize", remeasure);
+    document.addEventListener("load", e => { if (current()?.contains(e.target)) remeasure(); }, true);
     measureNav();
     if (PICKER === "none") nav.querySelector(".nav-picker")?.remove();
     const picker = nav.querySelector(".nav-picker");

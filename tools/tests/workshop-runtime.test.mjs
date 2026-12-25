@@ -446,13 +446,15 @@ test("data-step-hide leaves the layout on its step and data-chrome-off clears th
     await p.goto(`${base}/step-hide.html?res=auto#room`);
     const state = () => p.evaluate(() => {
       const $ = id => document.getElementById(id);
-      const gone = el => getComputedStyle(el).display === "none";
+      const gone = el => getComputedStyle(el).visibility === "hidden" && getComputedStyle(el).position === "absolute";
+      const top = el => Math.round(el.getBoundingClientRect().top);
       const foot = document.querySelector("#room .slide-foot");
       return {
         setup: gone($("setup")), setupAria: $("setup").getAttribute("aria-hidden"), setupInert: $("setup").inert,
         deco: gone($("deco")), decoAria: $("deco").getAttribute("aria-hidden"),
         byNumber: gone($("by-number")), typo: gone($("typo")),
-        footOff: getComputedStyle(foot).visibility === "hidden", resultsTop: $("results").offsetTop
+        footOff: getComputedStyle(foot).visibility === "hidden",
+        titleTop: top(document.querySelector("#room .title")), setupTop: top($("setup")), resultsTop: top($("results"))
       };
     });
     const start = await state();
@@ -465,7 +467,7 @@ test("data-step-hide leaves the layout on its step and data-chrome-off clears th
     assert.deepEqual([results.setup, results.deco, results.byNumber, results.footOff], [true, true, false, false], engine.browserType().name());
     assert.equal(results.setupAria, "true");
     assert.equal(results.setupInert, true);
-    assert.ok(results.resultsTop < start.resultsTop, "the results move up into the hidden element's place");
+    assert.equal(results.resultsTop, start.setupTop, "the results take the hidden element's place");
 
     await p.evaluate(() => Deck.next());
     const last = await state();
@@ -481,12 +483,29 @@ test("data-step-hide leaves the layout on its step and data-chrome-off clears th
     assert.equal(again.setupAria, null);
     assert.equal(again.setupInert, false);
     assert.equal(again.decoAria, "true", "an authored aria-hidden survives the round trip");
-    assert.equal(again.resultsTop, start.resultsTop);
+    assert.equal(again.setupTop, start.setupTop);
+    for (const at of [results, last, back, again]) assert.equal(at.titleTop, start.titleTop, `the title stands still: ${engine.browserType().name()}`);
 
     await go(p, "close");
     await go(p, "room", true);
     const end = await state();
     assert.deepEqual([end.setup, end.byNumber, end.footOff, end.typo], [true, true, true, false], `entering at the end: ${engine.browserType().name()}`);
+  }
+});
+
+test("a step that swaps blocks fades out what leaves before the rest arrives, and reduced motion swaps at once", async t => {
+  for (const reducedMotion of ["no-preference", "reduce"]) {
+    const p = await pageFor(t, browser, { reducedMotion });
+    await p.goto(`${base}/step-hide.html?res=auto#room`);
+    const [now, later] = await p.evaluate(async () => {
+      const state = () => ["setup", "results"].map(id => { const { visibility, opacity } = getComputedStyle(document.getElementById(id)); return visibility === "hidden" ? 0 : Number(opacity); });
+      Deck.next();
+      const now = state();
+      await Promise.all(document.getElementById("room").getAnimations({ subtree: true }).map(a => a.finished));
+      return [now, state()];
+    });
+    assert.deepEqual(now, reducedMotion === "reduce" ? [0, 1] : [1, 0], reducedMotion);
+    assert.deepEqual(later, [0, 1], reducedMotion);
   }
 });
 
