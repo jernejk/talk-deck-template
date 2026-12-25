@@ -159,15 +159,17 @@ test("lazy video metadata is probed and a failed slide retains the rest of the c
 
 test("a slide that swaps blocks is checked before the swap as well as after", { timeout: 90000 }, async t => {
   const root = await fixture(t), index = join(root, "site/index.html"), deck = await readFile(index, "utf8");
-  const swap = height => `<section class="slide" id="swap" data-title="Swap" data-section="Test"><h2 class="title">Swap</h2><div class="callout" data-step-hide="after" style="flex:none;height:${height}"><b>Before</b><p>Leaves on Space.</p></div><p class="sub" data-step="after">After.</p></section>\n`;
-  const write = height => writeFile(index, deck.replace(/<section class="slide"/, all => swap(height) + all));
+  // The last slide: the deck hasn't opened or prepared it when its turn comes.
+  const write = (height, more = "") => writeFile(index, deck.replace(/(?<=<\/section>)(?![\s\S]*<\/section>)/, () => `
+<section class="slide" id="swap" data-title="Swap" data-section="Test"><h2 class="title">Swap</h2><div class="callout" data-step-hide="after" style="flex:none;height:${height}"><b>Before</b><p>Leaves on Space.</p></div><p class="sub" data-step="after">After.</p>${more}</section>`));
   await write("120vh");
   let result = await qa(root, "swap-too-tall", ["--slides", "swap", "--fast"], { code: 1 });
   assert.equal(result.json.problems.length, 1);
   assert.match(result.json.problems[0].where, /community 1920x1080 #swap, step 0$/);
-  await write("20vh");
+  await write("20vh", '<p data-step-hide="9">No step has this number, so I stay.</p>');
   result = await qa(root, "swap-fits", ["--slides", "swap", "--fast"], { code: 0 });
   assert.deepEqual(result.json.problems, []);
+  assert.ok(result.json.warnings.some(w => w.check === "step-refs"), JSON.stringify(result.json.warnings));
 });
 
 test("real QA receipts distinguish full/scoped/fast, stale and tampered evidence", { timeout: 90000 }, async t => {

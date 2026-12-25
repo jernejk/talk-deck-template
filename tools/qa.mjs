@@ -351,9 +351,20 @@ async function render(deck, theme, [w, h]) {
   const shots = [];
   for (const [i, id] of ids.entries()) {
     if (!deck.selectedIds.includes(id)) continue;
-    // A slide that swaps blocks (data-step-hide) has another layout before each swap, and every one must fit.
-    for (const step of await page.evaluate(id => document.getElementById(id)._parts?.slice(1).map(part => part.from - 1) ?? [], id)) {
-      await page.evaluate(([id, step]) => { const slide = document.getElementById(id); Deck.goTo(slide); while (Number(slide.dataset.shown) < step) Deck.next(); }, [id, step]);
+    // A slide that swaps blocks (data-step-hide) has another layout before each swap, and every one must fit. The deck works
+    // out where they are once the slide opens.
+    const swaps = await page.evaluate(id => {
+      const slide = document.getElementById(id);
+      if (!slide.querySelector("[data-step-hide]")) return [];
+      Deck.goTo(slide);
+      return slide._parts?.slice(1).map(part => part.from - 1) ?? [];
+    }, id);
+    for (const step of swaps) {
+      await page.evaluate(([id, step]) => {
+        const slide = document.getElementById(id);
+        Deck.goTo(slide);
+        for (let left = step - slide.dataset.shown; left > 0; left--) Deck.next();
+      }, [id, step]);
       await page.waitForTimeout(opt.motion ? 1700 : 120);
       const { out, scroll } = await page.evaluate(layout, [id, CHECKED, false]);
       if (out.length || scroll) found.problems.push({ where: `${where} #${id}, step ${step}`, out, scroll });

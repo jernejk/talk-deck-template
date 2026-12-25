@@ -305,7 +305,7 @@
   function stepIndex(groups, ref) {
     const v = String(ref ?? "").trim();
     if (!v) return -1;
-    if (/^\d+$/.test(v)) return Number(v) - 1;
+    if (/^\d+$/.test(v)) return Number(v) > groups.length ? -1 : Number(v) - 1;
     return groups.findIndex(g => g[0].dataset.step === v);
   }
 
