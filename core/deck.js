@@ -103,7 +103,9 @@
   let activation = 0;
   function emit(hook, ...args) {
     const version = activation;
-    if (hook === "leave" || hook === "step" || hook === "unstep") blankPaused = []; // a black screen brings back only what it stopped
+    // What a black screen stopped comes back with its slide, but a sound only if no other press came between.
+    if (hook === "leave") held = [];
+    else if (hook === "step" || hook === "unstep") held = held.filter(media => media.localName === "video");
     plugins.forEach(p => {
       if (hook === "enter" && activation !== version ||
           hook === "rest" && (!resting || activation !== version) ||
@@ -454,7 +456,8 @@
     printed ??= deck.visible.map(slide => ({ slide, shown: Number(slide.dataset.shown) || 0, open: [...slide.querySelectorAll("details[open]")] }));
     printed.forEach(({ slide, shown, open }) => {
       pose(slide, on ? stepGroups(slide).length : shown);
-      if (!on) slide.querySelectorAll("details").forEach(fold => { fold.open = open.includes(fold); }); // also the ones opened by hand
+      // Also the folds opened by hand. The event lets components/fold put what is in them within reach again.
+      if (!on) slide.querySelectorAll("details").forEach(fold => { fold.open = open.includes(fold); fold.dispatchEvent(new Event("toggle")); });
     });
     if (!on) printed = null;
   }
@@ -757,15 +760,21 @@
   }
 
   // B, or the full stop a clicker's black-screen button sends: a black screen, so the room looks at the speaker. Whatever
-  // plays pauses with it, in the deck's own embedded pages too (another site's page can't be reached). The next key, click
-  // or tap brings the slide back and does nothing else.
-  let blanked = false, blankPaused = [];
+  // plays pauses with it, in the deck's own embedded pages too (another site's page can't be reached), and what starts behind
+  // it waits, except a timer's bell. The next key, click or tap brings the slide back and does nothing else.
+  let blanked = false, held = [];
+  const silence = media => { media.pause(); held.push(media); };
+  const startsLate = ({ target }) => { if (blanked && !target.paused && !target.closest(".timer")) silence(target); };
   function hush() {
-    const pages = [deck.active, ...[...deck.active.querySelectorAll("iframe")].map(frame => frame.contentDocument)].filter(Boolean);
-    const playing = pages.flatMap(page => [...page.querySelectorAll("video, audio")]).filter(m => !m.paused);
-    playing.forEach(m => m.pause());
-    blankPaused.push(...playing);
+    const frames = [...deck.active.querySelectorAll("iframe")].map(frame => frame.contentDocument).filter(Boolean);
+    [document, ...frames].forEach(page => page.addEventListener("play", startsLate, true));
+    [deck.active, ...frames].flatMap(page => [...page.querySelectorAll("video, audio")]).filter(media => !media.paused).forEach(silence);
   }
+  // On the slide itself, or in a page on it.
+  const stillShown = media => {
+    const el = media.ownerDocument === document ? media : media.ownerDocument.defaultView?.frameElement;
+    return Boolean(el) && mediaVisible(el);
+  };
   function blank(on) {
     if (on) {
       if (!resting) rest();
@@ -777,7 +786,7 @@
     emit("blank", deck.active, on);
     if (on) return;
     wake();
-    blankPaused.splice(0).forEach(m => m.play().catch(() => {}));
+    held.splice(0).filter(stillShown).forEach(media => media.play().catch(() => {}));
   }
 
   const MOVE_KEYS = new Set([" ", "ArrowRight", "ArrowLeft", "PageDown", "PageUp", "Home", "End"]);
@@ -798,6 +807,7 @@
     };
     document.addEventListener("keydown", unblank, true);
     document.addEventListener("click", unblank, true);
+    document.addEventListener("load", () => { if (blanked) hush(); }, true); // a page on the slide that arrives behind it
 
     document.addEventListener("click", e => {
       const btn = e.target.closest("[data-action]");

@@ -83,6 +83,35 @@ for (const engine of ["chromium", "webkit"]) {
     await tube.waitForFunction(() => /"pauseVideo"/.test(document.title), null, { timeout: 3000 });
   });
 
+  test(`${engine}: what starts late behind the black screen waits for the slide too`, async t => {
+    const film = attrs => `<video muted loop playsinline ${attrs}></video>`, file = "/slides/assets/sample/demo.mp4";
+    const p = await open(t, engine, deckPage(
+      slide("one", film(`src="${file}"`)) +
+      slide("own", film(`autoplay data-src="${file}"`)) +
+      slide("page", `<figure class="embed"><div class="embed-bar"></div><div class="embed-view"><iframe class="embed-frame" title="Page" data-src="/film.html"></iframe></div></figure>`) +
+      slide("plugin", film(`src="${file}"`) + "<p data-step>a moment later</p>") +
+      slide("clip", `<figure class="player" data-step data-autoplay>${film(`preload="none" src="${file}"`)}</figure><p data-step>after</p>`)), { reducedMotion: "no-preference" });
+    await p.route("**/film.html", r => r.fulfill({ contentType: "text/html", body: `<!doctype html>${film(`autoplay src="${file}"`)}` }));
+    if (!await p.evaluate(() => document.querySelector("#one video").play().then(() => true, () => false))) return t.diagnostic("this browser build can't play the clip");
+    await p.evaluate(() => Deck.use({ step(els, slide) { if (slide.id === "plugin") setTimeout(() => slide.querySelector("video").play(), 60); } }));
+    for (const id of ["own", "page", "plugin", "clip"]) {
+      const video = id === "page" ? p.frameLocator("#page iframe").locator("video") : p.locator(`#${id} video`);
+      await p.keyboard.press("b");
+      await p.evaluate(id => {
+        const slide = document.getElementById(id);
+        Deck.goTo(slide);
+        if (id === "plugin") Deck.next();
+        if (id === "clip") Deck.goTo(slide, { stepMode: "end" });
+      }, id);
+      await video.waitFor({ state: "attached" });
+      await p.waitForTimeout(700);
+      assert.deepEqual(await video.evaluate(v => [v.paused, v.currentTime < .2]), [true, true], `${id}: nothing plays behind it`);
+      await p.keyboard.press("b");
+      const plays = await video.evaluate(v => new Promise(done => { v.addEventListener("timeupdate", () => { if (!v.paused && v.currentTime > 0) done(true); }); setTimeout(done, 4000, false); }));
+      assert.equal(plays, true, `${id}: it plays when the slide is back`);
+    }
+  });
+
   test(`${engine}: a plugin that starts another one in its init gets it started once on every slide`, async t => {
     const p = await open(t, engine, talk.replace("</body>", `<script>
       window.log = [];

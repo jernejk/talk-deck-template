@@ -132,6 +132,13 @@ for (const engine of ["chromium", "webkit"]) {
     await settled(win);
     await page.waitForTimeout(600);
     assert.deepEqual([(await picture(page, "now")).stepped, (await picture(page, "next")).stepped], [false, true], "each picture keeps its own step");
+    await win.keyboard.press("ArrowLeft");
+    await settled(win);
+    await page.waitForTimeout(1600);
+    const [room, next] = [await page.locator("#exercise .timer-digits").textContent(), await picture(page, "next")];
+    assert.ok(next.slide === "exercise" && [room, room.replace(/\d$/, d => +d + 1)].includes(next.timer), `the timer stands at ${room}, the next slide's picture shows ${next.timer}`);
+    await win.keyboard.press("ArrowRight");
+    await settled(win);
 
     const last = () => win.locator(".backstage-jump").evaluate(list => list.options[list.length - 1].textContent), before = [await last(), (await picture(page, "now")).foot];
     assert.match(before[0], /^Extra/);
