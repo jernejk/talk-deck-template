@@ -19,7 +19,7 @@ function play(a) {
 
 function addControl() {
   button = Deck.control({
-    label: "Sound", key: "m", pressed: sound,
+    label: "Sound", key: "m", pressed: sound, yields: true,
     action(btn) {
       sound = !sound;
       btn.setAttribute("aria-pressed", String(sound));

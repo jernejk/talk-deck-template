@@ -3,7 +3,7 @@
    shows is already drawn when you press, so that picture becomes the current one at once. The new next one is drawn only
    when the slide has come to rest: both windows share one thread, and drawing must not cost the room a frame. */
 const REST = 900;
-const back = { win: null, frames: [], want: [], noted: null, dressed: false, armed: false, tick: 0, wait: 0 };
+const back = { win: null, frames: [], want: [], noted: null, flow: 0, dressed: false, armed: false, tick: 0, wait: 0 };
 const FORWARD = /^( |ArrowLeft|ArrowRight|PageUp|PageDown|Home|End|[bchl.])$/i;
 
 const inWindow = sel => back.win.document.querySelector(sel);
@@ -72,18 +72,24 @@ function refresh(delay = REST) {
   if (!back.win) return;
   if (back.win.closed || !inWindow(".backstage")) return close();
   const slide = Deck.current(), shown = Number(slide.dataset.shown) || 0, steps = Deck.stepGroups(slide).length, more = shown < steps;
-  const flow = [...document.querySelectorAll("section.slide:not(.is-excluded)")], at = flow.indexOf(slide), after = flow[at + 1];
+  const flow = Deck.slides().filter(s => !s.classList.contains("is-excluded")), at = flow.indexOf(slide), after = flow[at + 1];
   const blank = document.documentElement.classList.contains("is-blank");
   inWindow(".backstage").classList.toggle("is-blank", blank);
   say(".backstage-now", blank ? "Black screen · any key brings the slide back" : `${at + 1} / ${flow.length} · ${slide.dataset.title || ""}`);
   say(".backstage-next", more ? `Next press · step ${shown + 1} of ${steps}` : after ? `Next slide · ${after.dataset.title || ""}` : "The last slide");
+  if (back.flow !== flow.length) { // the extras came or went: other numbers in the list and in the slides' footers
+    back.flow = flow.length;
+    back.want = [];
+    back.frames.forEach(frame => { frame.has = null; });
+    Deck.listSlides(inWindow(".backstage-jump"));
+    back.noted = null;
+  }
   if (back.noted !== slide) {
-    const notes = inWindow(".backstage-notes"), jump = inWindow(".backstage-jump"), list = document.querySelector(".nav-picker select");
+    const notes = inWindow(".backstage-notes");
     back.noted = slide;
     notes.innerHTML = slide.querySelector("aside.notes")?.innerHTML || "<p>No notes for this slide.</p>";
     notes.scrollTop = 0;
-    if (list && jump.length !== list.length) jump.innerHTML = list.innerHTML;
-    jump.value = Deck.slides().indexOf(slide);
+    inWindow(".backstage-jump").value = Deck.slides().indexOf(slide);
   }
 
   const clock = Deck.clock.read();
@@ -94,6 +100,7 @@ function refresh(delay = REST) {
   say('[data-back="run"]', clock.running ? "Pause" : clock.started ? "Resume" : "Start");
   inWindow(".backstage").dataset.status = clock.status.replace(" ", "-");
 
+  followTimers(slide);
   const want = [{ slide, shown }, more ? { slide, shown: shown + 1 } : after ? { slide: after, shown: 0 } : null];
   if (!back.dressed || back.want.length && want.every((w, i) => same(w, back.want[i]))) return;
   back.want = want;
@@ -101,6 +108,18 @@ function refresh(delay = REST) {
   setRoles();
   clearTimeout(back.wait);
   back.wait = setTimeout(drawWanted, delay);
+}
+
+// An exercise's timer runs on while its picture stands still, so the picture follows it.
+function followTimers(slide) {
+  const frame = back.frames.find(f => f.has?.slide === slide), copies = frame?.contentDocument.querySelectorAll(".timer");
+  slide.querySelectorAll(".timer").forEach((timer, i) => {
+    const copy = copies?.[i];
+    if (!copy) return;
+    copy.className = timer.className;
+    copy.style.cssText = timer.style.cssText;
+    copy.querySelector(".timer-face").innerHTML = timer.querySelector(".timer-face").innerHTML;
+  });
 }
 
 function resize(by) {
@@ -112,13 +131,14 @@ function close() {
   clearInterval(back.tick);
   clearTimeout(back.wait);
   if (!back.win.closed) back.win.close();
-  Object.assign(back, { win: null, frames: [], want: [], noted: null, dressed: false });
+  Object.assign(back, { win: null, frames: [], want: [], noted: null, flow: 0, dressed: false });
   backstageButton.setAttribute("aria-pressed", "false");
 }
 
 function open() {
-  const win = window.open("", "deck-backstage", `popup,width=${Math.min(1440, screen.availWidth)},height=${Math.min(900, screen.availHeight)}`);
-  if (!win) return Deck.toast("The browser blocked the presenter window. Allow pop-ups for this page, then press S again.");
+  if (back.win) close(); // closed by hand a moment ago
+  const win = window.open("", "_blank", `popup,width=${Math.min(1440, screen.availWidth)},height=${Math.min(900, screen.availHeight)}`);
+  if (!win) return Deck.toast("The browser blocked the presenter window. Allow pop-ups for this page, then try again.");
   back.win = win;
   back.armed = true;
   const doc = win.document;
@@ -181,7 +201,7 @@ function open() {
 }
 
 const backstageButton = Deck.control({
-  label: "Presenter window", key: "s", pressed: false,
+  label: "Presenter window", key: "s", pressed: false, yields: true,
   action: () => back.win && !back.win.closed ? close() : open()
 });
 // A phone has no second window to put it in.

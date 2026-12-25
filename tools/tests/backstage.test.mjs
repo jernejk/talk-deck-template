@@ -2,7 +2,6 @@
 // Playwright answers the page's requests, so this doesn't use openDeck.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fileURLToPath } from "node:url";
 import { engines, where } from "./deck-page.mjs";
 
 const CATALOG = new URL("../../examples/catalog/index.html", import.meta.url).href;
@@ -10,6 +9,7 @@ const CATALOG = new URL("../../examples/catalog/index.html", import.meta.url).hr
 async function present(t, engine, address, options = {}) {
   const context = await engines[engine].newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "reduce", ...options });
   t.after(() => context.close());
+  await context.addInitScript(() => { const open = window.open; window.open = (...args) => window.presenter = open.apply(window, args); });
   const page = await context.newPage(), errors = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
@@ -27,9 +27,12 @@ const text = (win, part) => win.locator(`.backstage-${part}`).textContent();
 // What a picture shows: the slide, how many steps, and which of the two frames it is. Asked from the deck's page, the one that
 // draws it: over file:// nothing else may look inside.
 const picture = (page, which) => page.evaluate(which => {
-  const win = window.open("", "deck-backstage"), boxes = [...win.document.querySelectorAll(".backstage-picture")];
+  const boxes = [...presenter.document.querySelectorAll(".backstage-picture")];
   const box = boxes.find(b => b.matches(".is-next") === (which === "next")), slide = box.querySelector("iframe").contentDocument.querySelector("#deck > .slide");
-  return { frame: boxes.indexOf(box), slide: slide.id, shown: slide.querySelectorAll("[data-step].is-shown").length, lit: slide.querySelectorAll(".is-lit").length };
+  return {
+    frame: boxes.indexOf(box), slide: slide.id, shown: slide.querySelectorAll("[data-step].is-shown").length, lit: slide.querySelectorAll(".is-lit").length,
+    foot: slide.querySelector(".foot-count").textContent, timer: slide.querySelector(".timer-digits")?.textContent, label: slide.querySelector(".timer-label")?.textContent
+  };
 }, which);
 
 for (const engine of ["chromium", "webkit"]) {
@@ -102,6 +105,40 @@ for (const engine of ["chromium", "webkit"]) {
     await page.evaluate(() => { window.open = () => null; });
     await page.keyboard.press("s");
     await page.waitForFunction(() => /Allow pop-ups/.test(document.body.textContent));
+    assert.deepEqual(errors, []);
+  });
+
+  test(`${engine}: the pictures follow an exercise's timer, and H changes the numbers everywhere`, async t => {
+    const { page, errors } = await present(t, engine, "#exercise"), win = await backstage(page);
+    await settled(win);
+    await page.locator('#exercise [data-timer="toggle"]').click();
+    await page.waitForTimeout(2100);
+    const [live, seen] = [await page.locator("#exercise .timer-digits").textContent(), await picture(page, "now")];
+    assert.equal(seen.label, "Running");
+    assert.ok([live, live.replace(/\d$/, d => +d + 1)].includes(seen.timer), `the room sees ${live}, the picture shows ${seen.timer}`);
+
+    const last = () => win.locator(".backstage-jump").evaluate(list => list.options[list.length - 1].textContent), before = [await last(), (await picture(page, "now")).foot];
+    assert.match(before[0], /^Extra/);
+    await win.keyboard.press("h");
+    await win.waitForFunction(() => /^\d/.test([...document.querySelector(".backstage-jump").options].pop().textContent));
+    await page.waitForFunction(foot => presenter.document.querySelector(".backstage-picture:not(.is-next) iframe").contentDocument.querySelector(".foot-count").textContent !== foot, before[1]);
+    assert.equal((await picture(page, "now")).foot, await page.locator("#exercise .foot-count").textContent());
+    assert.deepEqual(errors, []);
+  });
+
+  test(`${engine}: two decks have a window each, and one closed and opened at once starts clean`, async t => {
+    const { page, errors } = await present(t, engine, "#statement"), win = await backstage(page);
+    const [other] = await Promise.all([page.waitForEvent("popup"), page.evaluate(address => { window.mine = presenter; window.open(address, "_blank"); }, CATALOG + "#kpis")]);
+    await other.waitForFunction(() => window.Deck?.current());
+    const second = await backstage(other);
+    assert.match(await text(win, "now"), new RegExp(await page.evaluate(() => Deck.current().dataset.title)));
+    assert.match(await text(second, "now"), new RegExp(await other.evaluate(() => Deck.current().dataset.title)));
+
+    await win.close();
+    await page.waitForFunction(() => mine.closed);
+    const again = await backstage(page); // the deck looks only twice a second, so it hasn't noticed yet
+    await settled(again);
+    assert.ok((await text(again, "notes")).length > 20);
     assert.deepEqual(errors, []);
   });
 

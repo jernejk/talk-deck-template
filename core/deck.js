@@ -115,7 +115,8 @@
 
   function current() { return deck.visible[deck.index]; }
 
-  function control({ label, key, action, pressed, bar = false }) {
+  // yields: a control of the library that hands its key to one of the deck's own, whichever comes first.
+  function control({ label, key, action, pressed, bar = false, yields = false }) {
     const btn = document.createElement("button");
     btn.type = "button";
     if (bar) btn.dataset.place = "bar";
@@ -124,11 +125,15 @@
     btn.addEventListener("click", e => { e.preventDefault(); action(btn); });
     const k = String(key || "").toLowerCase();
     if (k) {
-      const kbd = document.createElement("kbd");
+      const kbd = document.createElement("kbd"), holder = controlKeys.get(k);
       kbd.textContent = k.toUpperCase();
-      btn.append(kbd);
-      if (k.length !== 1 || RESERVED_KEYS.includes(k) || controlKeys.has(k)) console.warn(`Deck control "${label}": key "${key}" is taken or not a single letter; not bound.`);
-      else controlKeys.set(k, () => action(btn));
+      if (holder?.yields && !yields) holder.kbd.remove();
+      if (k.length !== 1 || RESERVED_KEYS.includes(k) || holder && (yields || !holder.yields)) {
+        if (!yields) console.warn(`Deck control "${label}": key "${key}" is taken or not a single letter; not bound.`);
+      } else {
+        btn.append(kbd);
+        controlKeys.set(k, { run: () => action(btn), kbd, yields });
+      }
     }
     if (deck.started) mountControl(btn);
     else pendingControls.push(btn);
@@ -271,7 +276,7 @@
     });
     ui.badge.hidden = !deck.showExtras;
     ui.extrasBtn.setAttribute("aria-pressed", String(deck.showExtras));
-    renderPicker();
+    if (ui.pickerSelect) listSlides(ui.pickerSelect);
     const at = keep ? visibleIndex.get(keep) : undefined;
     show(at ?? Math.min(deck.index, deck.visible.length - 1), opts);
   }
@@ -582,9 +587,8 @@
     applyMotion();
   }
 
-  function renderPicker() {
-    const select = ui.pickerSelect;
-    if (!select) return;
+  // Every slide with its number, grouped by section: the bar's jump list, and the presenter window's.
+  function listSlides(select) {
     let group = null, section;
     select.replaceChildren();
     deck.all.forEach((slide, i) => {
@@ -800,7 +804,7 @@
       else if (k === "Escape" && !ui.options.hidden) { toggleOptions(false); }
       else if (k === "Escape" && ui.notesPanel.classList.contains("is-open")) { toggleNotes(false); }
       else if (k === "r" || k === "R") { e.preventDefault(); cycleSize(); }
-      else if (controlKeys.has(k.toLowerCase())) { e.preventDefault(); controlKeys.get(k.toLowerCase())(); }
+      else if (controlKeys.has(k.toLowerCase())) { e.preventDefault(); controlKeys.get(k.toLowerCase()).run(); }
       // After the plugins' keys, so a deck that already binds B keeps it.
       else if (k === "b" || k === "B" || k === ".") { e.preventDefault(); blank(true); }
     });
@@ -1091,7 +1095,7 @@
     try { plugin.enter?.(current(), api); } catch (e) { console.error(e); }
   }
 
-  window.Deck = { use, start, goTo, next, prev, show, slides: () => deck.all, stepGroups, still, current, control, toast, previewZoomed, isHosting: () => hosting, config: CONFIG };
+  window.Deck = { use, start, goTo, next, prev, show, slides: () => deck.all, listSlides, stepGroups, still, current, control, toast, previewZoomed, isHosting: () => hosting, config: CONFIG };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else queueMicrotask(start);
