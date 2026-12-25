@@ -166,12 +166,13 @@ test("a slide that swaps blocks is checked before the swap as well as after", { 
   let result = await qa(root, "swap-too-tall", ["--slides", "swap", "--fast"], { code: 1 });
   assert.equal(result.json.problems.length, 1);
   assert.match(result.json.problems[0].where, /community 1920x1080 #swap, step 0$/);
-  await write("20vh", '<p data-step-hide="9">No step has this number, so I stay.</p><p style="height:1.5lh;overflow:hidden">A whole line<br>and half of one</p>');
+  const box = (text, overflow = "hidden") => `<p style="height:1.5lh;overflow:${overflow}">A whole line<br>${text}</p>`;
+  await write("20vh", '<p data-step-hide="9">No step has this number, so I stay.</p>' + box("half a line") + `<div data-step-hide="after">${box("half a line that leaves")}</div>` + box("outside its box and whole", "clip visible"));
   result = await qa(root, "swap-fits", ["--slides", "swap", "--fast"], { code: 0 });
   assert.deepEqual(result.json.problems, []);
-  const warned = check => result.json.warnings.filter(w => w.check === check).map(w => w.message).join();
-  assert.match(warned("step-refs"), /="9" names no step/);
-  assert.match(warned("cut-text"), /^the edge of a box cuts through “and half of one”[^“]*$/);
+  const warned = check => result.json.warnings.filter(w => w.check === check);
+  assert.match(warned("step-refs")[0].message, /="9" names no step/);
+  assert.deepEqual(warned("cut-text").map(w => [w.where.split("#")[1], w.message.match(/“(.*)”/)[1]]), [["swap, step 0", "half a line"], ["swap, step 0", "half a line that leaves"]]);
 });
 
 test("real QA receipts distinguish full/scoped/fast, stale and tampered evidence", { timeout: 90000 }, async t => {
@@ -858,11 +859,19 @@ test("repository QA fingerprints ignore generated rehearsal folders, PDFs and si
   await writeFile(join(deck, "slides.pdf"), "generated PDF");
   await writeFile(join(deck, "standalone.html"), "<title>Keynote</title>");
   assert.equal((await fingerprint(plan, {})).digest, before.digest);
+  // The same names further down are the deck's own: a demo it embeds, a paper it links to.
+  await mkdir(join(deck, "assets"));
+  for (const name of ["standalone.html", "slides.pdf"]) {
+    const was = (await fingerprint(plan, {})).digest;
+    await writeFile(join(deck, "assets", name), "embedded");
+    assert.notEqual((await fingerprint(plan, {})).digest, was, name);
+  }
   const excluded = join(out, "index.html");
   await writeFile(excluded, "<title>Excluded</title>");
   await assert.rejects(assertDeckInput(root, true, excluded), /fingerprinted examples/);
+  const { digest } = await fingerprint(plan, {});
   await writeFile(index, "<title>Edited keynote</title>");
-  assert.notEqual((await fingerprint(plan, {})).digest, before.digest);
+  assert.notEqual((await fingerprint(plan, {})).digest, digest);
 });
 
 test("QA refuses uncovered resources through HTTP and reports file requests, including symlink aliases", { timeout: 90000 }, async t => {

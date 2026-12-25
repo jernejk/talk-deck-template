@@ -331,19 +331,20 @@ function layout([id, checked, motion]) {
   const em = title?.querySelector("em");
   const titleLines = title?.getBoundingClientRect().width ? lineCount(title) : 0;
   const emSplit = em ? lineCount(em) > 1 : false;
-  // Text that the edge of a box cuts through, such as a log one line too long for its card. The letters fill about the
-  // middle 70% of their line.
+  // Text that the edge of a box cuts through, such as a log one line too long for its card, also where the box scrolls:
+  // nobody in the room can scroll it. The letters fill about the middle 70% of their line.
   const cut = new Set(), texts = document.createTreeWalker(slide, NodeFilter.SHOW_TEXT), range = document.createRange();
   for (let n; (n = texts.nextNode());) {
     const host = n.parentElement;
     if (!n.data.trim() || host.closest("aside.notes, svg, select") || !host.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     range.selectNodeContents(n);
     for (let el = host; el !== slide; el = el.parentElement) {
-      if (getComputedStyle(el).overflow === "visible") continue;
+      const { overflowX, overflowY } = getComputedStyle(el);
+      if (overflowX === "visible" && overflowY === "visible") continue;
       const box = el.getBoundingClientRect();
       for (const r of range.getClientRects()) {
-        const high = (Math.min(r.bottom - r.height * .15, box.bottom) - Math.max(r.top + r.height * .15, box.top)) / (r.height * .7);
-        const wide = (Math.min(r.right, box.right) - Math.max(r.left, box.left)) / r.width;
+        const high = overflowY === "visible" ? 1 : (Math.min(r.bottom - r.height * .15, box.bottom) - Math.max(r.top + r.height * .15, box.top)) / (r.height * .7);
+        const wide = overflowX === "visible" ? 1 : (Math.min(r.right, box.right) - Math.max(r.left, box.left)) / r.width;
         if (r.width > 4 && high > .02 && wide > .02 && (high < .95 || wide < .985)) cut.add(n.data.trim().replace(/\s+/g, " ").slice(0, 60));
       }
     }
@@ -368,6 +369,11 @@ async function render(deck, theme, [w, h]) {
   const shots = [];
   for (const [i, id] of ids.entries()) {
     if (!deck.selectedIds.includes(id)) continue;
+    const told = new Set();
+    const warnCut = (at, cut) => cut.filter(text => !told.has(text)).forEach(text => {
+      told.add(text);
+      found.warnings.push({ where: at, check: "cut-text", message: `the edge of a box cuts through “${text}”; shorten it or give it more room` });
+    });
     // A slide that swaps blocks (data-step-hide) has another layout before each swap, and every one must fit. The deck works
     // out where they are once the slide opens.
     const swaps = await page.evaluate(id => {
@@ -383,8 +389,9 @@ async function render(deck, theme, [w, h]) {
         for (let left = step - slide.dataset.shown; left > 0; left--) Deck.next();
       }, [id, step]);
       await page.waitForTimeout(opt.motion ? 1700 : 120);
-      const { out, scroll } = await page.evaluate(layout, [id, CHECKED, false]);
+      const { out, scroll, cut } = await page.evaluate(layout, [id, CHECKED, false]);
       if (out.length || scroll) found.problems.push({ where: `${where} #${id}, step ${step}`, out, scroll });
+      warnCut(`${where} #${id}, step ${step}`, cut);
     }
     await page.evaluate(id => Deck.goTo(document.getElementById(id), { stepMode: "end" }), id);
     if (deck.info.slides.find(s => s.id === id).features.length) {
@@ -395,7 +402,7 @@ async function render(deck, theme, [w, h]) {
     const report = await page.evaluate(layout, [id, CHECKED, opt.motion]);
     const { titleLines, emSplit, scrolls, cut, ...checks } = report;
     if ((checks.out.length || checks.scroll) || checks.imgs.length || checks.videos.length) found.problems.push({ where: `${where} #${id}`, ...checks });
-    for (const text of cut) found.warnings.push({ where: `${where} #${id}`, check: "cut-text", message: `the edge of a box cuts through “${text}”; shorten it or give it more room` });
+    warnCut(`${where} #${id}`, cut);
     // The catalog's placeholder titles wrap by design; real decks follow the two-line rule.
     if (!scrolls && titleLines > 2 && deck.name !== "catalog") found.warnings.push({ where: `${where} #${id}`, check: "title-lines", message: `the title wraps to ${titleLines} lines; keep it to two` });
     else if (opt.titles && !scrolls && emSplit) found.warnings.push({ where: `${where} #${id}`, check: "title-break", message: "the <em> payoff breaks across lines; shorten it or put it on its own line" });
