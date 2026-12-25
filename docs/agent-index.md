@@ -109,13 +109,14 @@ Pick patterns here, then open only the files you need: `slides/<name>.html`, and
 - `motion`: A small drawn diagram that moves: dots travel and orbit, a node pulses, lines draw in on Space. Uses motion.
 - `scene`: A step-driven animation page in a frame that plays one step per Space: the mechanism, then the fix. Uses scene.
 
-## 70 components
+## 71 components
 
 Name, root selector from `docs/components.md`, then what it is.
 
 - `about` `.slide--about`: Speaker slide layout
 - `agenda` `ol.agenda[data-auto]`: Numbered parts from config or sections, plus footer dots. Add `data-jump` for buttons to the first main slide of each section
 - `agents` `ol.agents`: Agent cards with a pet each, whose state and pose change on Space
+- `backstage` on every slide, no markup: Presenter window on S: notes, the slide on screen, what the next press shows, and the clock, on your own display; see [presenter.md](presenter.md#the-presenter-window)
 - `bleed` `.slide--bleed`: Full-bleed image with the title on a scrim
 - `bubbles` `.bubbles`: Chat exchange
 - `callout` `.callout`: Labelled aside with an accent rule

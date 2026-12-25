@@ -29,6 +29,7 @@ Deck.use({
     sync(slide, deck, false);
   },
   enter(slide, deck) { sync(slide, deck, false); },
+  still(slide, deck) { sync(slide, deck, false); },
   step(els, slide, deck) { sync(slide, deck, true); },
   unstep(els, slide, deck) { sync(slide, deck, true); }
 });

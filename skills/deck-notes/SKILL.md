@@ -29,7 +29,7 @@ In the template repo, run the `npm run` commands from the repo root. `<deck>` is
 
 ## Rehearse
 
-Open the deck and press T. The timer compares your pace with each clock and with `duration`. Move the clocks to match how you really talk, then run step 8 again.
+Open the deck and press T. The timer compares your pace with each clock and with `duration`. Move the clocks to match how you really talk, then run step 8 again. With a second display, S opens the presenter window: the notes, what the next press shows and the same clock ("The presenter window" in `docs/presenter.md`).
 
 ## Done when
 

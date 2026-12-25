@@ -132,9 +132,215 @@ Deck.use({
     sync(slide, deck, false);
   },
   enter(slide, deck) { sync(slide, deck, false); },
+  still(slide, deck) { sync(slide, deck, false); },
   step(els, slide, deck) { sync(slide, deck, true); },
   unstep(els, slide, deck) { sync(slide, deck, true); }
 });
+})();
+
+// backstage
+(() => {
+/* The presenter window (S): your notes, the slide on screen, what the next press shows, and the clock, on your own display.
+   The slides stay in the first window. The two pictures are still copies of the deck's own slides. What the next press
+   shows is already drawn when you press, so that picture becomes the current one at once. The new next one is drawn only
+   when the slide has come to rest: both windows share one thread, and drawing must not cost the room a frame. */
+const REST = 900;
+const back = { win: null, frames: [], want: [], noted: null, dressed: false, armed: false, tick: 0, wait: 0 };
+const FORWARD = /^( |ArrowLeft|ArrowRight|PageUp|PageDown|Home|End|[bchl.])$/i;
+
+const inWindow = sel => back.win.document.querySelector(sel);
+const say = (sel, text) => { const el = inWindow(sel); if (el.textContent !== text) el.textContent = text; };
+const same = (a, b) => a?.slide === b?.slide && a?.shown === b?.shown;
+
+// The window and its two frames have no address of their own: they start as an empty page and borrow the deck's stylesheets
+// by full URL. Resolves when those have arrived.
+function dress(doc, title = "") {
+  doc.open();
+  doc.write('<!doctype html><title></title><base target="_blank">');
+  doc.close();
+  doc.title = title;
+  const root = document.documentElement;
+  for (const { name, value } of root.attributes) if (/^(lang$|data-)/.test(name)) doc.documentElement.setAttribute(name, value);
+  document.querySelectorAll('link[rel~="stylesheet"], style').forEach(el => {
+    const copy = doc.importNode(el, true);
+    if (el.href) copy.href = el.href;
+    doc.head.append(copy);
+  });
+  return Promise.all([...doc.querySelectorAll("link")].map(link => new Promise(done => { link.onload = link.onerror = done; })));
+}
+
+function draw(frame, want) {
+  const doc = frame.contentDocument, deck = doc.getElementById("deck");
+  if (frame.has?.slide !== want.slide) {
+    const copy = want.slide.cloneNode(true);
+    copy.querySelectorAll("iframe, video, audio, source").forEach(el => ["src", "srcdoc", "autoplay"].forEach(a => el.removeAttribute(a)));
+    deck.replaceChildren(doc.adoptNode(copy));
+  }
+  Deck.still(deck.firstElementChild, want.shown, want.slide);
+  frame.has = want;
+}
+
+// One picture at a time.
+function drawWanted() {
+  if (back.win.closed) return close();
+  const i = back.frames.findIndex((frame, i) => back.want[i] && !same(frame.has, back.want[i]));
+  if (i < 0) return;
+  draw(back.frames[i], back.want[i]);
+  setRoles();
+  back.wait = setTimeout(drawWanted, 100);
+}
+
+// The first frame shows the slide on screen, the second what comes next. They change places in the layout, not in the
+// page, where a moved frame would load again.
+function setRoles() {
+  back.frames.forEach((frame, i) => {
+    frame.parentElement.classList.toggle("is-next", i === 1);
+    frame.parentElement.classList.toggle("is-waiting", !back.want[i] || !same(frame.has, back.want[i]));
+  });
+}
+
+// Each picture is a full-size page, scaled down to its box.
+function fit() {
+  back.frames.forEach(frame => {
+    const box = frame.parentElement;
+    frame.width = innerWidth;
+    frame.height = innerHeight;
+    box.style.aspectRatio = `${innerWidth} / ${innerHeight}`;
+    frame.style.scale = box.clientWidth / innerWidth;
+  });
+}
+
+function refresh(delay = REST) {
+  if (!back.win) return;
+  if (back.win.closed || !inWindow(".backstage")) return close();
+  const slide = Deck.current(), shown = Number(slide.dataset.shown) || 0, steps = Deck.stepGroups(slide).length, more = shown < steps;
+  const flow = [...document.querySelectorAll("section.slide:not(.is-excluded)")], at = flow.indexOf(slide), after = flow[at + 1];
+  const blank = document.documentElement.classList.contains("is-blank");
+  inWindow(".backstage").classList.toggle("is-blank", blank);
+  say(".backstage-now", blank ? "Black screen · any key brings the slide back" : `${at + 1} / ${flow.length} · ${slide.dataset.title || ""}`);
+  say(".backstage-next", more ? `Next press · step ${shown + 1} of ${steps}` : after ? `Next slide · ${after.dataset.title || ""}` : "The last slide");
+  if (back.noted !== slide) {
+    const notes = inWindow(".backstage-notes"), jump = inWindow(".backstage-jump"), list = document.querySelector(".nav-picker select");
+    back.noted = slide;
+    notes.innerHTML = slide.querySelector("aside.notes")?.innerHTML || "<p>No notes for this slide.</p>";
+    notes.scrollTop = 0;
+    if (list && jump.length !== list.length) jump.innerHTML = list.innerHTML;
+    jump.value = Deck.slides().indexOf(slide);
+  }
+
+  const clock = Deck.clock.read();
+  say(".backstage-time", new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+  say(".backstage-total", clock.total + (clock.duration ? ` of ${clock.duration}` : ""));
+  say(".backstage-status", clock.status);
+  say(".backstage-plan", clock.plan ? `This slide ${clock.plan}` : "");
+  say('[data-back="run"]', clock.running ? "Pause" : clock.started ? "Resume" : "Start");
+  inWindow(".backstage").dataset.status = clock.status.replace(" ", "-");
+
+  const want = [{ slide, shown }, more ? { slide, shown: shown + 1 } : after ? { slide: after, shown: 0 } : null];
+  if (!back.dressed || back.want.length && want.every((w, i) => same(w, back.want[i]))) return;
+  back.want = want;
+  if (same(back.frames[1].has, want[0]) || want[1] && same(back.frames[0].has, want[1])) back.frames.reverse();
+  setRoles();
+  clearTimeout(back.wait);
+  back.wait = setTimeout(drawWanted, delay);
+}
+
+function resize(by) {
+  const notes = inWindow(".backstage-notes");
+  notes.style.setProperty("--notes", Math.min(3, Math.max(.6, (Number(notes.style.getPropertyValue("--notes")) || 1) * by)));
+}
+
+function close() {
+  clearInterval(back.tick);
+  clearTimeout(back.wait);
+  if (!back.win.closed) back.win.close();
+  Object.assign(back, { win: null, frames: [], want: [], noted: null, dressed: false });
+  backstageButton.setAttribute("aria-pressed", "false");
+}
+
+function open() {
+  const win = window.open("", "deck-backstage", `popup,width=${Math.min(1440, screen.availWidth)},height=${Math.min(900, screen.availHeight)}`);
+  if (!win) return Deck.toast("The browser blocked the presenter window. Allow pop-ups for this page, then press S again.");
+  back.win = win;
+  back.armed = true;
+  const doc = win.document;
+  dress(doc, `Notes · ${document.title}`);
+  doc.body.innerHTML = `
+<main class="backstage">
+  <header>
+    <b class="backstage-time"></b>
+    <span class="backstage-total"></span><span class="backstage-status"></span><span class="backstage-plan"></span>
+    <button type="button" class="btn" data-back="run">Start</button><button type="button" class="btn" data-back="reset">Reset</button>
+    <select class="backstage-jump btn" aria-label="Go to slide"></select>
+    <button type="button" class="btn" data-back="smaller" aria-label="Smaller notes">A−</button><button type="button" class="btn" data-back="larger" aria-label="Larger notes">A+</button>
+  </header>
+  <section class="backstage-slides">
+    <h2 class="backstage-now"></h2>
+    <h2 class="backstage-next"></h2>
+    <div class="backstage-picture is-waiting"><iframe tabindex="-1" aria-hidden="true"></iframe></div>
+    <div class="backstage-picture is-waiting"><iframe tabindex="-1" aria-hidden="true"></iframe></div>
+  </section>
+  <section class="backstage-notes" tabindex="0" aria-label="Notes"></section>
+</main>`;
+  back.frames = [...doc.querySelectorAll("iframe")];
+  doc.addEventListener("click", e => {
+    const job = e.target.closest("[data-back]")?.dataset.back;
+    if (job === "run" || job === "reset" && Deck.clock.read().running) Deck.clock.toggle();
+    if (job === "reset") { Deck.clock.reset(); back.armed = true; }
+    if (job === "smaller" || job === "larger") resize(job === "larger" ? 1.12 : 1 / 1.12);
+    if (!job) return;
+    if (e.detail > 0) doc.activeElement.blur(); // after a mouse click, Space belongs to the slides again
+    refresh();
+  });
+  doc.querySelector(".backstage-jump").addEventListener("change", e => { Deck.goTo(Deck.slides()[e.target.value]); e.target.blur(); });
+  doc.addEventListener("keydown", e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("select")) return;
+    if (e.key === "Enter" || e.key === " " && e.target.closest?.("button:focus-visible")) return;
+    if (/^s$/i.test(e.key)) return close();
+    if (e.key === "+" || e.key === "=") return resize(1.12);
+    if (e.key === "-") return resize(1 / 1.12);
+    if (!FORWARD.test(e.key)) return;
+    e.preventDefault();
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, repeat: e.repeat, bubbles: true, cancelable: true }));
+    refresh();
+  });
+  const sizes = new win.ResizeObserver(() => win.requestAnimationFrame(fit)); // its styles arrive later, and its owner may resize it
+  const dressed = back.frames.map(frame => {
+    sizes.observe(frame.parentElement);
+    const styles = dress(frame.contentDocument);
+    frame.contentDocument.documentElement.classList.add("is-still");
+    frame.contentDocument.body.innerHTML = '<main id="deck"></main>';
+    return styles;
+  });
+  Promise.all(dressed).then(() => {
+    if (back.win !== win) return;
+    back.dressed = true;
+    refresh(0);
+  });
+  refresh();
+  back.tick = setInterval(refresh, 500);
+  backstageButton.setAttribute("aria-pressed", "true");
+}
+
+const backstageButton = Deck.control({
+  label: "Presenter window", key: "s", pressed: false,
+  action: () => back.win && !back.win.closed ? close() : open()
+});
+// A phone has no second window to put it in.
+if (matchMedia("(any-pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches) backstageButton.hidden = true;
+
+// The clock starts with the first press after the window opens (or after Reset), so it can be set up long before the talk.
+function moved() {
+  if (back.win && back.armed) {
+    back.armed = false;
+    if (!Deck.clock.read().started) Deck.clock.toggle();
+  }
+  refresh();
+}
+addEventListener("resize", fit);
+addEventListener("pagehide", () => { if (back.win) close(); });
+
+Deck.use({ name: "backstage", enter: moved, step: moved, unstep: moved });
 })();
 
 // cli
@@ -214,7 +420,8 @@ function stopCount(root) {
 
 Deck.use({
   name: "count",
-  enter(slide, deck) { countIn(slide, deck); },
+  enter: countIn,
+  still: countIn,
   step(els, slide, deck) { els.forEach(el => countIn(el, deck)); },
   motion(reduced, deck) { if (reduced && deck.current()) countIn(deck.current(), deck); },
   unstep(els) { els.forEach(stopCount); },
@@ -544,6 +751,9 @@ Deck.use({
 // fold
 (() => {
 const anyShown = fold => [...fold.querySelectorAll("[data-step]")].some(el => el.classList.contains("is-shown"));
+const openShown = slide => slide.querySelectorAll(".fold").forEach(fold => {
+  if (fold.querySelector("[data-step]")) fold.open = anyShown(fold);
+});
 
 Deck.use({
   name: "fold",
@@ -561,11 +771,8 @@ Deck.use({
       }));
     });
   },
-  enter(slide) {
-    slide.querySelectorAll(".fold").forEach(fold => {
-      if (fold.querySelector("[data-step]")) fold.open = anyShown(fold);
-    });
-  },
+  enter: openShown,
+  still: openShown,
   step(els) { els.forEach(el => { const f = el.closest(".fold"); if (f) f.open = true; }); },
   unstep(els) { els.forEach(el => { const f = el.closest(".fold"); if (f) f.open = anyShown(f); }); }
 });
@@ -1418,10 +1625,8 @@ function resetRehearsal() {
   renderHud();
 }
 
-function renderHud() {
-  const hud = rehearsal.hud;
-  if (!hud || hud.hidden) return;
-  const q = sel => hud.querySelector(sel);
+// What the clock says now: for the card in the corner, and for the presenter window (backstage) through Deck.clock.
+function readClock() {
   const total = rehearsalElapsed();
   const duration = parseClock(Deck.config.duration);
   const plan = plannedWindow(rehearsal.slide);
@@ -1431,22 +1636,34 @@ function renderHud() {
   else if (plan && total > plan.to + tolerance) status = "behind";
   else if (plan && total < plan.from - tolerance) status = "ahead";
   else if (plan) status = "on time";
-  q(".rehearse-total").textContent = formatClock(total);
-  q(".rehearse-of").textContent = duration ? `of ${formatClock(duration)}` : "";
-  q(".rehearse-status").textContent = status;
-  hud.dataset.status = status.replace(" ", "-");
-  hud.dataset.running = String(rehearsal.running);
+  return {
+    total: formatClock(total), duration: duration ? formatClock(duration) : "", share: duration ? Math.min(1, total / duration) : 0,
+    status, plan: plan?.label || "", running: rehearsal.running, started: total > 0
+  };
+}
+Deck.clock = { read: readClock, toggle: () => setRunning(!rehearsal.running), reset: resetRehearsal };
+
+function renderHud() {
+  const hud = rehearsal.hud;
+  if (!hud || hud.hidden) return;
+  const q = sel => hud.querySelector(sel);
+  const clock = readClock();
+  q(".rehearse-total").textContent = clock.total;
+  q(".rehearse-of").textContent = clock.duration ? `of ${clock.duration}` : "";
+  q(".rehearse-status").textContent = clock.status;
+  hud.dataset.status = clock.status.replace(" ", "-");
+  hud.dataset.running = String(clock.running);
   const bar = q(".rehearse-bar");
-  bar.hidden = !duration;
-  if (duration) bar.style.setProperty("--p", Math.min(1, total / duration));
-  q(".rehearse-slide").textContent = formatClock(total - rehearsal.slideFrom);
-  q(".rehearse-plan").textContent = plan ? plan.label : "—";
+  bar.hidden = !clock.duration;
+  bar.style.setProperty("--p", clock.share);
+  q(".rehearse-slide").textContent = formatClock(rehearsalElapsed() - rehearsal.slideFrom);
+  q(".rehearse-plan").textContent = clock.plan || "—";
   const slides = [...document.querySelectorAll("section.slide:not(.is-excluded)")];
   const at = slides.indexOf(rehearsal.slide);
   q(".rehearse-count").textContent = at >= 0 ? `${at + 1} / ${slides.length}` : "extra";
   const next = slides[at + 1];
   q(".rehearse-next").textContent = next ? `Next: ${next.dataset.title || ""}` : "Last slide";
-  q('[data-rehearse="toggle"]').textContent = rehearsal.running ? "Pause" : total ? "Resume" : "Start";
+  q('[data-rehearse="toggle"]').textContent = clock.running ? "Pause" : clock.started ? "Resume" : "Start";
 }
 
 const rehearseButton = Deck.control({
@@ -1507,7 +1724,8 @@ const shown = fig => fig.querySelectorAll(".scene-step.is-shown").length;
 const info = fig => { let s = state.get(fig); if (!s) state.set(fig, s = {}); return s; };
 const isReady = fig => info(fig).ready === true;
 const resting = () => document.documentElement.classList.contains("is-resting");
-const reduced = () => deckApi?.reducedMotion() ?? false;
+// A picture of the slide in the presenter window (backstage) never moves.
+const reduced = fig => fig.ownerDocument !== document || (deckApi?.reducedMotion() ?? false);
 
 /* Messages count only from the frame's own window and from the origin the deck loaded: over http(s), a scene that
    redirects to another origin is refused. A file:// deck and a single-file deck (data: scenes) have opaque origins,
@@ -1519,8 +1737,11 @@ function originOf(url) {
 const trusted = (s, origin) => s.url !== undefined && (s.origin === null ? origin === "null" || origin === "file://" : origin === s.origin);
 
 function post(fig, { type, ...msg }) {
-  const frame = frameOf(fig), s = info(fig);
-  if (frame?.contentWindow && s.ready) frame.contentWindow.postMessage({ deckScene: type, ...msg }, s.origin ?? "*");
+  const to = frameOf(fig)?.contentWindow, s = info(fig), view = fig.ownerDocument.defaultView;
+  if (!to || !s.ready) return;
+  // A scene listens only to the window it sits in, so in a picture of the slide that window has to be the sender.
+  const send = view === window ? (...args) => to.postMessage(...args) : view.Function("...args", "this.postMessage(...args)").bind(to);
+  send({ deckScene: type, ...msg }, s.origin ?? "*");
 }
 
 function theme(fig) {
@@ -1623,7 +1844,7 @@ function nextSlide(slide) {
 function onMessage(e) {
   const d = e.data;
   if (!d || typeof d !== "object" || typeof d.deckScene !== "string") return;
-  const frame = [...document.querySelectorAll("iframe.scene-frame")].find(f => f.contentWindow === e.source);
+  const frame = [...e.currentTarget.document.querySelectorAll("iframe.scene-frame")].find(f => f.contentWindow === e.source);
   if (!frame) return;
   const fig = frame.closest(".scene"), slide = fig.closest(".slide"), s = info(fig);
   if (!trusted(s, e.origin)) return;
@@ -1640,11 +1861,11 @@ function onMessage(e) {
   if (d.steps !== want) console.error(`Scene ${frame.dataset.src} has ${d.steps} steps, but its figure gives it ${want}: set data-steps="${d.steps}" on the figure.`);
   const on = slide.classList.contains("is-active");
   theme(fig);
-  post(fig, { type: "motion", reduced: reduced() });
+  post(fig, { type: "motion", reduced: reduced(fig) });
   post(fig, { type: "rest", on: resting() });
   post(fig, { type: "active", on });
   // A forward press made while the frame was loading: open one step short, then play that press.
-  const n = shown(fig), play = on && s.pending && n > 0 && !reduced();
+  const n = shown(fig), play = on && s.pending && n > 0 && !reduced(fig);
   s.pending = false;
   if (play) {
     post(fig, { type: "step", step: n - 1, instant: true });
@@ -1682,12 +1903,17 @@ Deck.use({
       if (info(fig).stepsOff) dropUnseen(fig);
       load(fig);
       theme(fig);
-      post(fig, { type: "motion", reduced: reduced() });
+      post(fig, { type: "motion", reduced: reduced(fig) });
       post(fig, { type: "rest", on: resting() });
       post(fig, { type: "active", on: true });
       sync(fig, true);
     });
     figures(nextSlide(slide)).forEach(load);
+  },
+  // The copy's own window hears its scene. It loads once, then only follows the steps.
+  still(slide) {
+    slide.ownerDocument.defaultView.addEventListener("message", onMessage);
+    figures(slide).forEach(fig => { load(fig); sync(fig, true); });
   },
   leave(slide) {
     figures(slide).forEach(fig => { info(fig).pending = false; post(fig, { type: "active", on: false }); });
@@ -1983,7 +2209,8 @@ function stopType(root) {
 
 Deck.use({
   name: "type",
-  enter(slide, deck) { typeIn(slide, deck); },
+  enter: typeIn,
+  still: typeIn,
   step(els, slide, deck) { els.forEach(el => typeIn(el, deck)); },
   motion(reduced, deck) { if (reduced && deck.current()) typeIn(deck.current(), deck); },
   unstep(els) { els.forEach(stopType); },
@@ -2138,6 +2365,7 @@ Deck.use({
     });
   },
   enter: drawAll,
+  still: drawAll,
   step: (_, slide, deck) => drawAll(slide, deck),
   unstep: (_, slide, deck) => drawAll(slide, deck)
 });
@@ -2167,6 +2395,7 @@ Deck.use({
   name: "zoom",
   init: slide => update(slide, true),
   enter: slide => update(slide, true),
+  still: slide => update(slide, true),
   step: (els, slide) => update(slide),
   unstep: (els, slide) => update(slide)
 });

@@ -52,6 +52,7 @@ Deck.use({
     });
   },
   enter: drawAll,
+  still: drawAll,
   step: (_, slide, deck) => drawAll(slide, deck),
   unstep: (_, slide, deck) => drawAll(slide, deck)
 });

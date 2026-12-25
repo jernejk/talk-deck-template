@@ -58,10 +58,8 @@ function resetRehearsal() {
   renderHud();
 }
 
-function renderHud() {
-  const hud = rehearsal.hud;
-  if (!hud || hud.hidden) return;
-  const q = sel => hud.querySelector(sel);
+// What the clock says now: for the card in the corner, and for the presenter window (backstage) through Deck.clock.
+function readClock() {
   const total = rehearsalElapsed();
   const duration = parseClock(Deck.config.duration);
   const plan = plannedWindow(rehearsal.slide);
@@ -71,22 +69,34 @@ function renderHud() {
   else if (plan && total > plan.to + tolerance) status = "behind";
   else if (plan && total < plan.from - tolerance) status = "ahead";
   else if (plan) status = "on time";
-  q(".rehearse-total").textContent = formatClock(total);
-  q(".rehearse-of").textContent = duration ? `of ${formatClock(duration)}` : "";
-  q(".rehearse-status").textContent = status;
-  hud.dataset.status = status.replace(" ", "-");
-  hud.dataset.running = String(rehearsal.running);
+  return {
+    total: formatClock(total), duration: duration ? formatClock(duration) : "", share: duration ? Math.min(1, total / duration) : 0,
+    status, plan: plan?.label || "", running: rehearsal.running, started: total > 0
+  };
+}
+Deck.clock = { read: readClock, toggle: () => setRunning(!rehearsal.running), reset: resetRehearsal };
+
+function renderHud() {
+  const hud = rehearsal.hud;
+  if (!hud || hud.hidden) return;
+  const q = sel => hud.querySelector(sel);
+  const clock = readClock();
+  q(".rehearse-total").textContent = clock.total;
+  q(".rehearse-of").textContent = clock.duration ? `of ${clock.duration}` : "";
+  q(".rehearse-status").textContent = clock.status;
+  hud.dataset.status = clock.status.replace(" ", "-");
+  hud.dataset.running = String(clock.running);
   const bar = q(".rehearse-bar");
-  bar.hidden = !duration;
-  if (duration) bar.style.setProperty("--p", Math.min(1, total / duration));
-  q(".rehearse-slide").textContent = formatClock(total - rehearsal.slideFrom);
-  q(".rehearse-plan").textContent = plan ? plan.label : "—";
+  bar.hidden = !clock.duration;
+  bar.style.setProperty("--p", clock.share);
+  q(".rehearse-slide").textContent = formatClock(rehearsalElapsed() - rehearsal.slideFrom);
+  q(".rehearse-plan").textContent = clock.plan || "—";
   const slides = [...document.querySelectorAll("section.slide:not(.is-excluded)")];
   const at = slides.indexOf(rehearsal.slide);
   q(".rehearse-count").textContent = at >= 0 ? `${at + 1} / ${slides.length}` : "extra";
   const next = slides[at + 1];
   q(".rehearse-next").textContent = next ? `Next: ${next.dataset.title || ""}` : "Last slide";
-  q('[data-rehearse="toggle"]').textContent = rehearsal.running ? "Pause" : total ? "Resume" : "Start";
+  q('[data-rehearse="toggle"]').textContent = clock.running ? "Pause" : clock.started ? "Resume" : "Start";
 }
 
 const rehearseButton = Deck.control({

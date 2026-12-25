@@ -20,6 +20,7 @@ Deck.use({
   name: "zoom",
   init: slide => update(slide, true),
   enter: slide => update(slide, true),
+  still: slide => update(slide, true),
   step: (els, slide) => update(slide),
   unstep: (els, slide) => update(slide)
 });

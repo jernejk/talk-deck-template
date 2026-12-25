@@ -23,7 +23,8 @@ function stopCount(root) {
 
 Deck.use({
   name: "count",
-  enter(slide, deck) { countIn(slide, deck); },
+  enter: countIn,
+  still: countIn,
   step(els, slide, deck) { els.forEach(el => countIn(el, deck)); },
   motion(reduced, deck) { if (reduced && deck.current()) countIn(deck.current(), deck); },
   unstep(els) { els.forEach(stopCount); },

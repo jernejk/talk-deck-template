@@ -22,11 +22,12 @@ The core (`core/deck.css`, `core/deck.js`) owns the slide frame, base type (`.ey
      unstep(elements, slide, deck) {}, // going back hid it again
      rest(slide, deck) {},             // the active slide entered idle rest
      wake(slide, deck) {},             // idle rest ended
-     motion(reduced, deck) {}          // reduced motion turned on or off (Options or system setting)
+     motion(reduced, deck) {},         // reduced motion turned on or off (Options or system setting)
+     still(copy, deck) {}              // a copy of the slide for the presenter window: draw its shown steps, without motion
    });
    ```
 
-   `deck` provides `config`, `slides()`, `current()`, `goTo(slide)`, `openDialog(dialog, invoker)`, `reducedMotion()` and `control({ label, key, action, bar })`, which adds a button to the Options menu (or to the control bar with `bar: true`, for something used mid-talk) with a one-letter key (taken keys are refused with a warning). `components/rehearse/` uses it. A hook that throws logs an error without stopping the deck, and QA fails on the error.
+   `deck` provides `config`, `slides()`, `current()`, `goTo(slide)`, `openDialog(dialog, invoker)`, `reducedMotion()` and `control({ label, key, action, bar })`, which adds a button to the Options menu (or to the control bar with `bar: true`, for something used mid-talk) with a one-letter key (taken keys are refused with a warning). `components/rehearse/` uses it. Write `still` only if the component draws its steps itself, as `zoom` and `walk` do; steps that only appear need nothing. A hook that throws logs an error without stopping the deck, and QA fails on the error.
 6. Use it in a slide pattern, new or existing (see docs/slides.md).
 7. Run `npm run build`, then `npm run qa`, and look at the catalog screenshots in every template.
 
@@ -39,6 +40,7 @@ The core (`core/deck.css`, `core/deck.js`) owns the slide frame, base type (`.ey
 | `about` | Speaker slide layout | `.slide--about` with `.about-portrait`, `.about-panel`, `.about-logo`, `.about-name`, `.about-summary`, `.about-links`, `.about-pet` | |
 | `agenda` | Numbered parts from config or sections, plus footer dots. Add `data-jump` for buttons to the first main slide of each section | `ol.agenda[data-auto]` (`--side`; `li.is-done/.is-current`; `.agenda-num`, `.agenda-title`, `.agenda-note`, `.agenda-time`), `data-agenda-current`, `.agenda-part > .text + .agenda-aside`, `.agenda-where > b + code`, `.slide--cover-split > .cover-panel + .cover-side`, `.cover-facts`; config `agenda`, `agendaDots` | yes |
 | `agents` | Agent cards with a pet each, whose state and pose change on Space | `ol.agents > li.agent` (`--accent`, `--n`) with `.agent-head > .agent-avatar > i.pet` + `.agent-name` + `.agent-model`, `p.agent-task`, `ol.agent-log > li[data-state]` (`queued`, `thinking`, `coding`, `blocked`, `done`; optional `data-pose`, `data-step`) | yes |
+| `backstage` | Presenter window on S: notes, the slide on screen, what the next press shows, and the clock, on your own display; see [presenter.md](presenter.md#the-presenter-window) | no markup; shares its clock with `rehearse`; adds a control through `Deck.control` | yes |
 | `bleed` | Full-bleed image with the title on a scrim | `.slide--bleed`, `figure.bleed > img`, `.bleed-text`; pair with `data-ghost="off"` | |
 | `bubbles` | Chat exchange | `.bubbles > .bubble` (`--me`, `small`) | |
 | `callout` | Labelled aside with an accent rule | `.callout > b + p` | |

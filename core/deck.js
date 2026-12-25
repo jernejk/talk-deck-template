@@ -286,6 +286,12 @@
 
   /* A slide's column is centred, so it would move, title and all, each time its height changes. On a slide that swaps
      blocks, the column gets bottom padding in every part but the tallest, so the title stands still. */
+  function hold(slide, room) {
+    const column = titleOf(slide)?.parentElement;
+    column?.style.setProperty("--hold", room);
+    column?.classList.toggle("is-held", Boolean(room));
+  }
+
   function measureParts(slide, groups) {
     const starts = hides(slide, groups).filter(([, at]) => at >= 0).map(([, at]) => at + 1);
     if (!starts.length) return;
@@ -293,8 +299,7 @@
     const parts = [...new Set([0, ...starts])].sort((a, b) => a - b), column = titleOf(slide)?.parentElement;
     if (!column) return;
     const top = () => titleOf(slide)?.parentElement === column ? titleOf(slide).getBoundingClientRect().top : NaN;
-    const hold = room => { column.style.setProperty("--hold", room); column.classList.toggle("is-held", Boolean(room)); };
-    hold("");
+    hold(slide, "");
     const own = parseFloat(getComputedStyle(column).paddingBottom) || 0;
     const tops = parts.map(from => { place(slide, groups, from); return top(); }), highest = Math.min(...tops);
     slide._parts = parts.map((from, i) => {
@@ -302,17 +307,17 @@
       let room = "";
       if (low > .5) {
         place(slide, groups, from);
-        const pad = by => { hold(room = `${own + by}px`); return tops[i] - top(); };
+        const pad = by => { hold(slide, room = `${own + by}px`); return tops[i] - top(); };
         const moved = pad(2 * low); // a centred column moves by half its padding
         if (moved > 0 && Math.abs(moved - low) > .5) pad(2 * low * low / moved);
       }
-      return { from, hold: () => hold(room) };
+      return { from, room };
     });
   }
 
   function syncStepHides(slide, groups, shown) {
     place(slide, groups, shown);
-    slide._parts?.findLast(part => part.from <= shown).hold();
+    if (slide._parts) hold(slide, slide._parts.findLast(part => part.from <= shown).room);
     hides(slide, groups).forEach(([el]) => {
       const hidden = el.classList.contains("is-step-hidden");
       if (hidden === Boolean(el._stepHideWas)) return;
@@ -373,6 +378,17 @@
     measureParts(slide, groups);
     syncStepHides(slide, groups, shown);
     return groups;
+  }
+
+  // Dress a copy of a slide, already in its page, as the slide looks with that many steps shown: for the presenter window's
+  // pictures. Components that draw their own steps do the same in `still`.
+  function still(copy, shown, slide) {
+    const groups = stepGroups(copy);
+    copy._parts = slide._parts;
+    copy.classList.add("is-active");
+    groups.forEach((g, i) => g.forEach(el => setStepVisible(el, i < shown)));
+    syncStepHides(copy, groups, shown);
+    emit("still", copy, { ...api, reducedMotion: () => true });
   }
 
   function show(n, { updateHash = true, stepMode = "start" } = {}) {
@@ -1025,7 +1041,7 @@
     try { plugin.enter?.(current(), api); } catch (e) { console.error(e); }
   }
 
-  window.Deck = { use, start, goTo, next, prev, show, stepGroups, current, control, previewZoomed, isHosting: () => hosting, config: CONFIG };
+  window.Deck = { use, start, goTo, next, prev, show, slides: () => deck.all, stepGroups, still, current, control, toast, previewZoomed, isHosting: () => hosting, config: CONFIG };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else queueMicrotask(start);

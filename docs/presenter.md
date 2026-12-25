@@ -39,6 +39,7 @@ List every claim the deck makes and where it came from. The audience can't tell 
 | → Space PageDown | The next step, or the next slide. One press is one move: holding the key down doesn't run on |
 | ← PageUp | Back |
 | B or . | Black screen, so the room looks at you. Video pauses with it. Any key, click or tap returns to the slide |
+| S | The presenter window: your notes on your own screen, not on the projector |
 | N | Speaker notes, over the slide |
 | O | The list of all slides |
 | C, Home, End | The close, the title, the last slide |
@@ -58,12 +59,23 @@ List every claim the deck makes and where it came from. The audience can't tell 
 
 Click any screenshot to enlarge it, and Esc to close. Each slide's footer shows "● Live: …" where a switch is possible.
 
+## The presenter window
+
+S opens a second window with your notes in large type, the slide on screen, what the next press will show, and the clock with the plan for this slide.
+
+1. Connect the projector as a second display. Don't mirror it.
+2. Press S. Drag the window with the slides onto the projector and press F there.
+3. Click the presenter window and present from it. Space, the arrows, Home, End, B, C, H and L work there as they do on the slides.
+
+The clock starts with your first press, so you can set this up long before the talk. Reset makes it wait for the next first press. + and − change the size of the notes, the list jumps to any slide, and S closes the window. The "next" picture appears about a second after you press, once the slide has come to rest. If no window opens, allow pop-ups for the page. It works offline, and it isn't there on phones.
+
 ## Before the talk
 
 1. Open the live deck once so it's cached. It is self-contained and also runs offline from its `index.html`.
 2. Reset every live demo to a known state, and write the reset command here.
 3. Check the usage limits of anything you'll call live, and stop rehearsing it in the hour before your slot.
 4. Turn on Do Not Disturb, check projector readability and keep the screenshots folder open.
+5. Using the presenter window? Open it once at the venue, with the projector connected.
 
 ## Privacy
 
