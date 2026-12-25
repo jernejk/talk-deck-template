@@ -1,5 +1,9 @@
 .agents{--rise:1;list-style:none;margin:4.4vh 0 0;padding:0;display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:1.4vw}
 .agent{--state:var(--accent);position:relative;display:flex;flex-direction:column;min-width:0;padding:2vh 1.1vw 2.2vh;border-radius:var(--radius);background:var(--panel);border:1px solid var(--rule);border-top:3px solid var(--accent);transition:border-color .45s var(--ease),box-shadow .45s var(--ease)}
+/* The jobs start on one line, and so do the logs, also when one job takes two. A card with something else in it lays itself out. */
+.agents:not(:has(> .agent > :not(.agent-head,.agent-task,.agent-log,.agent-state))) > .agent{display:grid;grid-template-rows:subgrid;grid-row:span 3;row-gap:0;align-content:start}
+.agent > .agent-task{grid-row:2}
+.agent > .agent-log{grid-row:3;align-self:start}
 .agent[data-state="queued"]{--state:var(--muted)}
 .agent[data-state="blocked"]{--state:var(--signal);border-color:color-mix(in srgb,var(--signal) 55%,var(--rule));border-top-color:var(--signal)}
 .agent[data-state="done"]{--state:var(--ok)}

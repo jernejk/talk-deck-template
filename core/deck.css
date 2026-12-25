@@ -39,6 +39,8 @@ a{color:inherit}
 }
 .title em{font-style:var(--em-style);color:var(--accent)}
 /* Room text also keeps the payoff in one piece: it moves to the next line whole instead of breaking after its first word. */
+:where(:root[data-text="room"]) .slide{text-wrap:pretty}
+:where(:root[data-text="room"]) .slide [data-type]{text-wrap:wrap} /* typed text keeps its lines while it grows */
 :where(:root[data-text="room"]) :is(.title,.close-title){text-wrap:balance}
 :where(:root[data-text="room"]) :is(.title,.close-title) em{display:inline-block;padding-block:.12em;margin-block:-.12em}
 .title--wide{max-width:none}

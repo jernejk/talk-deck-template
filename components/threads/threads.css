@@ -5,6 +5,8 @@
 :root[data-text="room"] .threads-app{height:auto;min-height:var(--h,46vh)}
 .threads-item{--c:var(--ui-muted);display:flex;align-items:center;gap:.55em;margin:0;padding:.5em .6em;border-radius:9px;font-size:clamp(.78rem,1vw,1.1rem);line-height:1.25}
 .threads-item::before{content:"";flex:none;width:.62em;height:.62em;border-radius:50%;background:var(--c)}
+.threads-item:has(> small){display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;row-gap:0}
+.threads-item > small{grid-column:2;font-size:max(var(--text-floor,0px),.88em);font-weight:400;color:var(--ui-muted)}
 .threads-item.is-on{background:color-mix(in srgb,var(--accent) 16%,transparent);font-weight:600}
 .threads-item.is-child{margin-left:1.1em;font-size:clamp(.74rem,.94vw,1.02rem)}
 .threads-item.is-run::before{animation:threads-run 1.2s ease-in-out infinite}

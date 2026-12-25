@@ -861,11 +861,11 @@
       <div class="threads-app" role="img" aria-label="Drawn agent app: a lead thread with four child threads, two of them running, and the lead handing a fact check to a reviewer">
         <div class="threads-side">
           <p class="threads-name">Release notes</p>
-          <p class="threads-item is-on" style="--c:var(--a1)">Lead · planner</p>
-          <p class="threads-item is-child is-run" style="--c:var(--a4)">Fact check · reviewer</p>
-          <p class="threads-item is-child" style="--c:var(--a4)">Screenshots · image model</p>
-          <p class="threads-item is-child is-run" style="--c:var(--a1)">Draft · writer</p>
-          <p class="threads-item is-child" style="--c:var(--a4)">Timeline · keeper</p>
+          <p class="threads-item is-on" style="--c:var(--a1)">Lead<small>planner</small></p>
+          <p class="threads-item is-child is-run" style="--c:var(--a4)">Fact check<small>reviewer</small></p>
+          <p class="threads-item is-child" style="--c:var(--a4)">Screenshots<small>image model</small></p>
+          <p class="threads-item is-child is-run" style="--c:var(--a1)">Draft<small>writer</small></p>
+          <p class="threads-item is-child" style="--c:var(--a4)">Timeline<small>keeper</small></p>
         </div>
         <div class="threads-main">
           <p class="threads-head"><span>Lead · planner</span><span>2 running</span></p>
@@ -880,7 +880,7 @@
   <aside class="notes">
     <p class="src">Pattern <code>delegation</code>: A drawn agent app: a lead thread starts child threads with a tool call. Add it with <code>npm run add -- &lt;deck&gt; delegation</code>.</p>
     <p><b>6:00–7:00.</b> “One thread leads. It writes the brief and starts a child for each job, and every child is a thread I can open.” Space → the tool call that starts the fact check, then the lead’s reply.</p>
-    <p class="src">Drawn: no agents ran. A <code>figure.threads</code> holds <code>.threads-app</code> with <code>.threads-side</code> (a <code>p.threads-name</code>, then <code>p.threads-item</code> rows: <code>.is-on</code> for the open thread, <code>.is-child</code> to indent, <code>.is-run</code> to pulse the dot, <code>--c</code> for its colour, such as one per model provider) and <code>.threads-main</code> (<code>p.threads-head</code>, <code>p.threads-msg</code>, <code>.threads-msg--me</code> for your message, <code>p.threads-tool</code> for a tool call). Put the real app in a <code>data-live</code> beat and keep this as its fallback.</p>
+    <p class="src">Drawn: no agents ran. A <code>figure.threads</code> holds <code>.threads-app</code> with <code>.threads-side</code> (a <code>p.threads-name</code>, then <code>p.threads-item</code> rows with the role in a <code>small</code>: <code>.is-on</code> for the open thread, <code>.is-child</code> to indent, <code>.is-run</code> to pulse the dot, <code>--c</code> for its colour, such as one per model provider) and <code>.threads-main</code> (<code>p.threads-head</code>, <code>p.threads-msg</code>, <code>.threads-msg--me</code> for your message, <code>p.threads-tool</code> for a tool call). Put the real app in a <code>data-live</code> beat and keep this as its fallback.</p>
   </aside>
 </section>
 
@@ -1145,18 +1145,18 @@
       <tr><th scope="row">Licence</th><td class="num">$0</td><td class="num is-hero">$48</td><td class="num">$0</td></tr>
       <tr><th scope="row">Set-up</th><td class="num">6 h</td><td class="num is-hero">1 h</td><td class="num">2 h</td></tr>
       <tr><th scope="row">Upkeep</th><td class="num">36 h</td><td class="num is-hero">6 h</td><td class="num">24 h</td></tr>
-      <tr><th scope="row">Total time</th><td class="num">42 h</td><td class="num is-hero">7 h</td><td class="num">26 h</td></tr>
+      <tr class="is-total"><th scope="row">Total time</th><td class="num">42 h</td><td class="num is-hero">7 h</td><td class="num">26 h</td></tr>
     </tbody>
   </table>
   <p class="srcline"><b>Sample figures.</b> Licence from the vendor’s price page, hours from one household’s time log, March–May.</p>
   <aside class="notes">
     <p class="src">Pattern <code>sourced-table</code>: A table of figures with the source of every number. Add it with <code>npm run add -- &lt;deck&gt; sourced-table</code>.</p>
     <p><b>12:00–13:00.</b> Read the total row first, then the licence row, and let the room do the sum.</p>
-    <p class="src">A <code>table.compare</code> with <code>.num</code> on number cells and their headers, so figures line up on the right in tabular digits. <code>p.srcline</code> sits above the footer and names where every number came from. It stacks under the table on a phone. The figures here are a sample: replace them with ones someone measured, and say who and when.</p>
+    <p class="src">A <code>table.compare</code> with <code>.num</code> on number cells and their headers, so figures line up on the right in tabular digits, and <code>.is-total</code> on the row that adds up. <code>p.srcline</code> sits above the footer and names where every number came from. It stacks under the table on a phone. The figures here are a sample: replace them with ones someone measured, and say who and when.</p>
   </aside>
 </section>
 
-<section class="slide" id="question-map" data-layout="columns" data-section="Push for more" data-title="Which questions to answer first">
+<section class="slide" id="question-map" data-layout="columns" data-ghost="off" data-section="Push for more" data-title="Which questions to answer first">
   <div class="eyebrow">Question map</div>
   <h2 class="title title--wide">Answer the <em>quick wins</em> first</h2>
   <div class="qmap">
