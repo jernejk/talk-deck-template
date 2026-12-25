@@ -1,0 +1,133 @@
+// What can go wrong on stage: a finger resting on a key, a click that leaves the focus on a button, a screen that sleeps.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { deckPage, openDeck as open, slide, where } from "./deck-page.mjs";
+
+const talk = deckPage(
+  slide("one", '<p id="first" data-step>First</p><p id="second" data-step>Second</p>') +
+  slide("two", '<button id="start" type="button" onclick="window.started=(window.started||0)+1">Start</button>') +
+  slide("shot", '<figure class="shot"><img src="/slides/assets/sample/demo-poster.png" alt="A sample screen"></figure>') +
+  slide("three", '<video id="clip" src="/slides/assets/sample/demo.mp4" muted playsinline></video>') +
+  slide("close", ""));
+
+for (const engine of ["chromium", "webkit"]) {
+  test(`${engine}: a held key moves once, and a toggle doesn't flicker`, async t => {
+    const p = await open(t, engine, talk);
+    for (let i = 0; i < 12; i++) await p.keyboard.down("ArrowRight");
+    await p.keyboard.up("ArrowRight");
+    assert.equal(await where(p), "one/1");
+    await p.keyboard.press("ArrowRight");
+    assert.equal(await where(p), "one/2", "the next press moves again");
+    for (let i = 0; i < 4; i++) await p.keyboard.down("n");
+    await p.keyboard.up("n");
+    const notesOpen = () => p.locator("#notes-panel").evaluate(el => el.classList.contains("is-open"));
+    assert.equal(await notesOpen(), true);
+    await p.locator('.deck-nav [data-action="notes"]').focus();
+    for (let i = 0; i < 4; i++) await p.keyboard.down("Enter");
+    await p.keyboard.up("Enter");
+    assert.equal(await notesOpen(), false, "a held Enter presses a toolbar button once");
+  });
+
+  test(`${engine}: B goes black, holds the slide and what it plays, and the next key only brings it back`, async t => {
+    const p = await open(t, engine, talk);
+    const black = () => p.evaluate(() => document.documentElement.classList.contains("is-blank"));
+    for (const [key, back] of [["b", " "], [".", "ArrowRight"], ["B", "b"]]) {
+      await p.keyboard.press(key);
+      assert.equal(await black(), true, `${key} blanks`);
+      await p.keyboard.press(back);
+      assert.equal(await black(), false, `${back} returns`);
+      assert.equal(await where(p), "one/0", `${back} doesn't move`);
+    }
+    await p.keyboard.press("b");
+    await p.mouse.click(640, 360);
+    assert.equal(await black(), false, "a click returns");
+    assert.equal(await where(p), "one/0");
+
+    await p.evaluate(() => Deck.goTo(document.getElementById("two")));
+    await p.locator("#start").focus();
+    for (const key of ["Enter", " "]) {
+      await p.keyboard.press("b");
+      await p.keyboard.press(key);
+      assert.equal(await black(), false);
+      assert.equal(await p.evaluate(() => window.started || 0), 0, "a button under the black screen isn't pressed");
+    }
+    await p.keyboard.press("Enter");
+    assert.equal(await p.evaluate(() => window.started), 1);
+
+    await p.evaluate(() => Deck.goTo(document.getElementById("three")));
+    if (!await p.evaluate(() => document.getElementById("clip").play().then(() => true, () => false))) return t.diagnostic("this browser build can't play the clip");
+    await p.keyboard.press("b");
+    assert.equal(await p.locator("#clip").evaluate(v => v.paused), true);
+    await p.keyboard.press("b");
+    await p.waitForFunction(() => !document.getElementById("clip").paused);
+  });
+
+  test(`${engine}: after a mouse click Space goes on with the slides; the keyboard keeps its button`, async t => {
+    const p = await open(t, engine, talk);
+    const notes = p.locator('.deck-nav [data-action="notes"]');
+    const isOpen = () => p.locator("#notes-panel").evaluate(el => el.classList.contains("is-open"));
+    await notes.click();
+    assert.equal(await isOpen(), true);
+    await p.keyboard.press(" ");
+    assert.equal(await isOpen(), true, "Space doesn't press Notes again");
+    assert.equal(await where(p), "one/1");
+
+    await p.locator('.deck-nav [data-action="overview"]').click();
+    await p.keyboard.press("Escape");
+    await p.keyboard.press(" ");
+    assert.equal(await p.locator("#overview").evaluate(d => d.open), false, "Space doesn't open the list again");
+    assert.equal(await where(p), "one/2");
+
+    await notes.focus();
+    await p.keyboard.press("Enter");
+    assert.equal(await isOpen(), false);
+    assert.equal(await p.evaluate(() => document.activeElement.dataset.action), "notes");
+    await p.keyboard.press(" ");
+    assert.equal(await isOpen(), true, "Space presses the button the keyboard is on");
+    await p.keyboard.press("n");
+
+    await p.evaluate(() => Deck.goTo(document.getElementById("shot")));
+    await p.locator("#shot .image-zoom").click();
+    assert.equal(await p.locator("#image-viewer").evaluate(d => d.open), true);
+    await p.keyboard.press("Escape");
+    assert.equal(await p.evaluate(() => document.activeElement.className), "image-zoom", "the focus returns to the picture");
+    await p.keyboard.press(" ");
+    assert.equal(await p.locator("#image-viewer").evaluate(d => d.open), false, "Space doesn't enlarge it again");
+    assert.equal(await where(p), "three/0");
+  });
+}
+
+test("a plugin's own B wins over the black screen", async t => {
+  const p = await open(t, "chromium", talk);
+  await p.evaluate(() => Deck.control({ label: "Bell", key: "b", action: () => { window.rang = (window.rang || 0) + 1; } }));
+  await p.keyboard.press("b");
+  assert.deepEqual(await p.evaluate(() => [window.rang, document.documentElement.classList.contains("is-blank")]), [1, false]);
+});
+
+test("full screen keeps the display awake and clears the toolbar while the mouse rests", async t => {
+  const p = await open(t, "chromium", talk, { init: () => {
+    window.locks = 0;
+    Object.defineProperty(navigator, "wakeLock", { value: { request: async () => {
+      window.locks++;
+      const lock = new EventTarget();
+      lock.release = async () => { window.locks--; lock.dispatchEvent(new Event("release")); };
+      return lock;
+    } } });
+  } });
+  assert.equal(await p.evaluate(() => window.locks), 0, "a window doesn't hold the display");
+  await p.locator('.deck-nav [data-action="fullscreen"]').click();
+  await p.waitForFunction(() => document.fullscreenElement && window.locks === 1);
+  const nav = p.locator(".deck-nav");
+  await p.waitForFunction(() => getComputedStyle(document.querySelector(".deck-nav")).opacity === "0");
+  assert.equal(await p.locator(".slide.is-active").evaluate(el => getComputedStyle(el).cursor), "none");
+  await p.keyboard.press(" ");
+  assert.equal(await where(p), "one/1");
+  assert.equal(await p.evaluate(() => Boolean(document.fullscreenElement)), true, "Space moves on, though Full was the last thing clicked");
+  assert.equal(await nav.evaluate(el => getComputedStyle(el).opacity), "0", "a key doesn't bring the toolbar back");
+  await p.mouse.move(620, 320);
+  await p.waitForFunction(() => getComputedStyle(document.querySelector(".deck-nav")).opacity !== "0");
+  await p.evaluate(() => document.exitFullscreen());
+  await p.waitForFunction(() => window.locks === 0);
+  await p.waitForTimeout(2700);
+  assert.notEqual(await nav.evaluate(el => getComputedStyle(el).opacity), "0", "a window keeps its toolbar");
+});

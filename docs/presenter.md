@@ -34,7 +34,29 @@ List every claim the deck makes and where it came from. The audience can't tell 
 
 ## Controls
 
-Arrow keys, Space or PageDown move forward, including step reveals. Left or PageUp goes back. N toggles notes, O opens the overview, H toggles extras, C jumps to the close, T opens the rehearsal timer, L takes a live-demo slide live and back, Home goes to the title and F requests fullscreen (use the browser menu if it's denied). The bar keeps the arrows, the slide counter, Slides, Notes, Options and Full; the counter opens a jump list grouped by section (`"picker"` in the config block: `"auto"`, `"visible"` or `"none"`); Options holds the size, Reduce motion (remembered on that device; already on if the system setting is), extras, the jump to the close and tools such as Rehearse, and every key still works. R previews the deck at a projector size: it cycles Auto, 1920×1080, 1280×720 and 1024×768, letterboxed to fit your screen, so a phone or a small laptop shows exactly what the room will see. Options shows the current size. You can also add `?res=1920x1080`, `?res=16:9`, `?res=4:3` or `?res=auto` to the URL. A deck can set its own default with `"resolution": "1920x1080"` in its config block. Touch-only devices ignore that default and show the native layout, so someone scanning the slides QR on a phone gets readable slides; the URL and R still override it. iPhone Safari has no page fullscreen, so Full there says to add the deck to the Home Screen (Share, then Add to Home Screen): opened from its icon, the deck runs without Safari's bars, keeps the screen awake and hides Full. Click any screenshot to enlarge it, and Esc to close. After 90 seconds without input the slide's looping animations rest to save battery; any key, tap or mouse move wakes them. Each slide's footer shows "● Live: …" where a switch is possible.
+| Key | Does |
+|---|---|
+| → Space PageDown | The next step, or the next slide. One press is one move: holding the key down doesn't run on |
+| ← PageUp | Back |
+| B or . | Black screen, so the room looks at you. Video pauses with it. Any key, click or tap returns to the slide |
+| N | Speaker notes, over the slide |
+| O | The list of all slides |
+| C, Home, End | The close, the title, the last slide |
+| H | Presenter extras on or off |
+| L | A live-demo slide goes live, and back |
+| T | Rehearsal timer |
+| F | Full screen. If the browser refuses, use its own menu |
+| R | The next preview size |
+
+**The bar** has the arrows, the slide counter, Slides, Notes, Options and Full. The counter opens a jump list grouped by section (`"picker"` in the config block: `"auto"`, `"visible"` or `"none"`). Options holds the size, Reduce motion (remembered on that device, and already on if the system setting is), extras, the jump to the close and tools such as Rehearse. In full screen the bar and the mouse pointer disappear once the mouse has rested for a moment, and moving the mouse brings them back. After a mouse click Space still belongs to the slides; press Tab first to work a button with it.
+
+**Preview sizes.** R cycles Auto, 1920×1080, 1280×720 and 1024×768, letterboxed to fit your screen, so a phone or a small laptop shows exactly what the room will see. Options shows the current size. You can also add `?res=1920x1080`, `?res=16:9`, `?res=4:3` or `?res=auto` to the URL, and a deck can set its own default with `"resolution": "1920x1080"` in its config block. Touch-only devices ignore that default and show the native layout, so someone who scans the slides QR on a phone gets readable slides; the URL and R still override it.
+
+**On an iPhone** Safari has no page full screen, so Full there says to add the deck to the Home Screen (Share, then Add to Home Screen). Opened from its icon, the deck runs without Safari's bars and hides Full.
+
+**The display** stays awake in full screen and in the Home Screen app. After 90 seconds without input the slide's looping animations rest to save battery; any key, tap or mouse move wakes them.
+
+Click any screenshot to enlarge it, and Esc to close. Each slide's footer shows "● Live: …" where a switch is possible.
 
 ## Before the talk
 

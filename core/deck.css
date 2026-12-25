@@ -199,15 +199,24 @@ dialog.overlay::backdrop{background:rgba(0,0,0,.7);backdrop-filter:blur(3px)}
 .ov-tag{grid-column:2;font:500 .72rem/1 var(--sans);color:var(--signal)}
 .ov-time{grid-column:2;font:500 .72rem/1 var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
 
+/* B: a black screen until the next key, click or tap. */
+:root.is-blank::after{content:"";position:fixed;inset:0;z-index:99;background:#000;cursor:none;animation:blank .25s ease-out}
+@keyframes blank{from{opacity:0}}
+/* Full screen, mouse at rest: the toolbar and the pointer step off the slide. */
+:root.is-quiet .deck-nav:not(:has(:focus-visible),.is-open){opacity:0;pointer-events:none}
+:root.is-quiet,:root.is-quiet .slide.is-active *{cursor:none!important}
+
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
-:root.is-still *,:root.is-still *::before,:root.is-still *::after{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important}
+:root.is-still::after,:root.is-still *,:root.is-still *::before,:root.is-still *::after{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important}
 @media (prefers-reduced-motion:reduce){
   .slide,.progress,.notes-panel,.deck-nav,[data-step],[data-step-hide],.slide-foot{transition:none!important}
   .slide{transform:none}
   .slide.is-active [data-r],.slide.is-active::before,.slide-glow::before,.slide-glow::after,.flow-arrow{animation:none!important}
   .slide [data-step]:not(.is-shown){transform:none}
+  :root.is-blank::after{animation:none}
 }
+@media print{:root.is-blank::after{content:none}}
 
 @media screen and (max-aspect-ratio:1/1), screen and (max-height:500px){
   html,body{overflow:hidden}

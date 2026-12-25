@@ -79,6 +79,7 @@ Open `examples/index.html`. It shows every example deck and the slide catalog in
 |---|---|
 | → Space PageDown | Next step or slide |
 | ← PageUp | Back |
+| B | Black screen, until the next key |
 | N | Speaker notes |
 | O | Overview of all slides |
 | H | Show or hide presenter extras |

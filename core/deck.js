@@ -594,7 +594,42 @@
     return Number.isFinite(n) ? deck.all[n - 1] || null : null;
   }
 
+  // B, or the full stop a clicker's black-screen button sends: a black screen, so the room looks at the speaker. Whatever
+  // plays pauses with it. The next key, click or tap brings the slide back and does nothing else.
+  let blanked = false, blankPaused = [];
+  function blank(on) {
+    if (on) {
+      if (!resting) rest();
+      blankPaused = [...deck.active.querySelectorAll("video, audio")].filter(m => !m.paused);
+      blankPaused.forEach(m => m.pause());
+    }
+    blanked = on;
+    document.documentElement.classList.toggle("is-blank", on);
+    ui.srStatus.textContent = on ? "Black screen. Press any key to return." : "Slide shown again";
+    if (on) return;
+    wake();
+    blankPaused.splice(0).forEach(m => m.play().catch(() => {}));
+  }
+
+  const MOVE_KEYS = new Set([" ", "ArrowRight", "ArrowLeft", "PageDown", "PageUp", "Home", "End"]);
+
   function wire() {
+    // The last button was pressed by mouse or touch, which leaves the focus on it (or a dialog hands it back). The next Space
+    // is meant for the slides, not for leaving full screen or opening the same picture again. Tab gives buttons their Space.
+    let byHand = false;
+    document.addEventListener("click", e => { byHand = e.detail > 0; }, true);
+    document.addEventListener("keydown", e => { if (e.key === "Tab") byHand = false; }, true);
+
+    // Before any button or component on the slide can act on the key or the click.
+    const unblank = e => {
+      if (!blanked || e.metaKey || e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!e.repeat) blank(false);
+    };
+    document.addEventListener("keydown", unblank, true);
+    document.addEventListener("click", unblank, true);
+
     document.addEventListener("click", e => {
       const btn = e.target.closest("[data-action]");
       if (btn && ACTIONS[btn.dataset.action]) {
@@ -609,11 +644,16 @@
 
     document.addEventListener("keydown", e => {
       if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (document.querySelector("dialog[open]")) return;
+      if ($("dialog[open]")) return;
       const t = e.target;
       if (isOwnedByControl(t)) return;
       const k = e.key;
-      if ((k === " " || k === "Enter") && t instanceof Element && t.closest("button, a, summary")) return;
+      const button = t instanceof Element && t.closest("button, a, summary");
+      if (button && byHand && MOVE_KEYS.has(k)) focusDeck();
+      const press = button && (k === "Enter" || k === " " && !byHand);
+      // One press, one move: a finger resting on a key would otherwise run through slides and flip toggles on and off.
+      if (e.repeat) { if (press || MOVE_KEYS.has(k)) e.preventDefault(); return; }
+      if (press) return;
 
       if (k === "ArrowRight" || k === "PageDown" || k === " ") { e.preventDefault(); next(); }
       else if (k === "ArrowLeft" || k === "PageUp") { e.preventDefault(); prev(); }
@@ -628,6 +668,8 @@
       else if (k === "Escape" && ui.notesPanel.classList.contains("is-open")) { toggleNotes(false); }
       else if (k === "r" || k === "R") { e.preventDefault(); cycleSize(); }
       else if (controlKeys.has(k.toLowerCase())) { e.preventDefault(); controlKeys.get(k.toLowerCase())(); }
+      // After the plugins' keys, so a deck that already binds B keeps it.
+      else if (k === "b" || k === "B" || k === ".") { e.preventDefault(); blank(true); }
     });
 
     let touch = null;
@@ -636,7 +678,7 @@
     const zoomed = () => hostZoomed() ?? (window.visualViewport?.scale ?? 1) > 1.01;
     document.addEventListener("touchstart", e => {
       const t = e.target;
-      if (e.defaultPrevented || e.touches.length !== 1 || zoomed() || isOwnedByControl(t, true) || (t instanceof Element && t.closest("button:not([data-deck-swipe]), a, input, details, dialog, .notes-panel, #deck-options, .rehearse, .tune, .deck-nav, .badge, .progress, .deck-hint"))) { touch = null; return; }
+      if (blanked || e.defaultPrevented || e.touches.length !== 1 || zoomed() || isOwnedByControl(t, true) || (t instanceof Element && t.closest("button:not([data-deck-swipe]), a, input, details, dialog, .notes-panel, #deck-options, .rehearse, .tune, .deck-nav, .badge, .progress, .deck-hint"))) { touch = null; return; }
       for (let el = t instanceof Element ? t : null; el && el !== deck.active; el = el.parentElement) {
         if (el.scrollWidth > el.clientWidth + 1 && /^(auto|scroll)$/.test(getComputedStyle(el).overflowX)) { touch = null; return; }
       }
@@ -677,7 +719,7 @@
   }
   function wake() {
     lastInput = Date.now();
-    if (!resting) return;
+    if (!resting || blanked) return;
     resting = false;
     document.documentElement.classList.remove("is-resting");
     restPaused.forEach(svg => svg.unpauseAnimations());
@@ -733,8 +775,31 @@
     img.src = icon.href;
   }
 
+  // Full screen, however it was entered: F, the browser's own full screen or the Home Screen app.
+  const filled = matchMedia("(display-mode: fullscreen)");
+  const isFull = () => filled.matches || Boolean(document.fullscreenElement);
+
+  // The display stays on meanwhile. The browser drops the lock itself when the page is hidden, so it's asked for again on return.
+  let awake = null;
   async function keepAwake() {
-    if (document.visibilityState === "visible") try { await navigator.wakeLock?.request("screen"); } catch {}
+    const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    if (document.visibilityState !== "visible" || !(installed || isFull())) {
+      const lock = awake;
+      awake = null;
+      try { (await lock)?.release(); } catch {}
+      return;
+    }
+    if (awake) return;
+    const asked = awake = navigator.wakeLock?.request("screen");
+    try { (await asked)?.addEventListener("release", () => { if (awake === asked) awake = null; }); } catch { if (awake === asked) awake = null; }
+  }
+
+  // The toolbar and the pointer leave a full-screen slide once the mouse has rested for a moment. A move, a tap or Tab brings them back.
+  let quiet = 0;
+  function stir() {
+    clearTimeout(quiet);
+    document.documentElement.classList.remove("is-quiet");
+    if (isFull()) quiet = setTimeout(() => document.documentElement.classList.add("is-quiet"), 2500);
   }
 
   let hosting = false;
@@ -752,7 +817,7 @@
     frame.title = document.title;
     frame.width = w;
     frame.height = h;
-    frame.allow = "fullscreen; autoplay; encrypted-media; picture-in-picture";
+    frame.allow = "fullscreen; autoplay; encrypted-media; picture-in-picture; screen-wake-lock";
     frame.allowFullscreen = true;
     frame.src = url.href;
     document.body.replaceChildren(frame);
@@ -851,10 +916,14 @@
     if (!framed) homeScreen();
     if (standalone) {
       if (!document.fullscreenEnabled) $('[data-action="fullscreen"]').hidden = true;
-      keepAwake();
-      document.addEventListener("visibilitychange", keepAwake);
       document.addEventListener("pointerdown", keepAwake, { once: true });
     }
+    const filledChanged = () => { stir(); keepAwake(); };
+    filledChanged();
+    document.addEventListener("fullscreenchange", filledChanged);
+    filled.addEventListener("change", filledChanged);
+    document.addEventListener("visibilitychange", keepAwake);
+    ["pointermove", "pointerdown"].forEach(type => document.addEventListener(type, stir, { passive: true, capture: true }));
     const entry = slideFromHash();
     deck.showExtras = entry?.hasAttribute("data-hidden") ?? false;
     refreshVisible(entry, { updateHash: false });
