@@ -90,7 +90,9 @@ It fails on:
 
 `--check` writes nothing, and can't be combined with `--init`.
 
-It also notes values no slide shows. `npm run qa` runs the check for every deck that has a ledger. `npm run add` and `npm run new` bring a pattern's sample data into the ledger and load the mirror, so adding the `measured` slide works at once; replace its sample values with your own.
+It also notes values no slide shows. `npm run qa` runs the check for every deck that has a ledger. `npm run add` and `npm run new` bring a pattern's sample data into the ledger and load the mirror, so adding the `measured` slide works at once; replace its sample values with your own. Where your ledger already has the group with another `batch` or `source`, the values it lacks arrive as TBD, so a sample never passes for a measurement.
+
+A deck can have a number script of its own that writes `data/numbers.js`. These tools never write over such a file: `npm run numbers` and QA say that it isn't checked, and `add`, `outline` and `--init` stop before they change anything.
 
 ## Readability checks
 

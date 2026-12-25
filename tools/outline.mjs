@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { attributes, htmlTags } from "./qa-scope.mjs";
-import { initLedger, patternSamples, usesNumbers } from "./numbers-lib.mjs";
+import { initLedger, patternSamples, planLedger, usesNumbers } from "./numbers-lib.mjs";
 import { copyAssets, coverTitleHtml, deckIndex, esc, fail, patterns, plainTitle, retime, routeTable, sectionsOf, slideSections, uniqueId, withId } from "./lib.mjs";
 
 const USAGE = `Usage: npm run outline -- <deck> <outline.json> [--dry-run] [--force]
@@ -138,6 +138,9 @@ if (outline.agenda === true || Array.isArray(config.agenda)) {
   config.agenda = parts;
 }
 
+const sample = slides.some(usesNumbers) ? await patternSamples(plan.map(p => p.pattern.name)) : null;
+const { errors: ledgerErrors } = sample ? await planLedger(index, sample) : { errors: [] };
+if (ledgerErrors.length) fail(`Nothing changed: the numbers of these slides can't go into this deck's ledger yet.\n  ${ledgerErrors.join("\n  ")}`);
 if (existing.length && !o.force && !o["dry-run"]) fail(`${index} already has ${existing.length} slides. Pass --force to replace them with the outline, or --dry-run to see the plan.`);
 
 console.log(`${o["dry-run"] ? "Plan for" : "Writing"} ${index}:`);
@@ -172,7 +175,7 @@ for (const edit of edits.sort((a, b) => b.start - a.start)) {
 }
 await writeFile(index, html);
 const copied = await copyAssets(slides.join("\n"), dirname(index));
-if (usesNumbers(html)) await initLedger(index, await patternSamples(plan.map(p => p.pattern.name)));
+if (sample) await initLedger(index, sample);
 
 const route = routeTable(slides);
 console.log(`\nWrote ${slides.length} slides${copied.length ? `, with ${copied.join(", ")}` : ""}. Route table for PRESENTER.md:\n`);

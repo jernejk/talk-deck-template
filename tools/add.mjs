@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { copyAssets, deckIndex, fail, patterns, slideSections, uniqueId, withId } from "./lib.mjs";
-import { initLedger, patternSample, usesNumbers } from "./numbers-lib.mjs";
+import { initLedger, patternSample, planLedger, usesNumbers } from "./numbers-lib.mjs";
 
 const USAGE = `Usage: npm run add -- <deck> <slide> [--before <id> | --after <id>]
        npm run add -- --list
@@ -48,11 +48,15 @@ else {
   if (mainEnd < 0) fail(`${index} has no </main>.`);
   at = isExtra ? mainEnd : close ? close.start : marker >= 0 ? marker : firstExtra ? firstExtra.start : mainEnd;
 }
+// A pattern that binds numbers brings its sample data into the deck's ledger and makes sure the deck loads it.
+const sample = usesNumbers(slide) ? await patternSample(name) : null;
+const { errors } = sample ? await planLedger(index, sample) : { errors: [] };
+if (errors.length) fail(`Nothing changed: the numbers of "${name}" can't go into this deck's ledger yet.\n  ${errors.join("\n  ")}`);
+
 html = `${html.slice(0, at).replace(/\s*$/, "\n\n")}${slide}\n\n${html.slice(at).replace(/^\s*/, "")}`;
 await writeFile(index, html);
 const copied = await copyAssets(slide, dirname(index));
-// A pattern that binds numbers brings its sample data into the deck's ledger and makes sure the deck loads it.
-const ledger = usesNumbers(slide) ? await initLedger(index, await patternSample(name)) : null;
+const ledger = sample ? await initLedger(index, sample) : null;
 
 console.log(`Added "${name}" as #${id} to ${index}${copied.length ? `, with ${copied.join(", ")}` : ""}.`);
 if (ledger) console.log(`Its numbers are in ${ledger.file}${ledger.scriptAdded ? " and index.html now loads data/numbers.js" : ""}. Replace the sample values with your measurements, then run npm run numbers.`);

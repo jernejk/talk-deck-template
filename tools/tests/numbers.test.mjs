@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
@@ -254,12 +254,49 @@ test("patterns that share a batch of sample numbers each bring theirs, in either
   }
 });
 
-test("npm run outline gives a deck with number slides its ledger", async t => {
+test("a sample value never stands under the owner's batch or source, nor the owner's under the sample's", async t => {
+  const dir = await scratch(t), index = join(dir, "index.html"), file = join(dir, "data/numbers.json"), sample = await patternSamples(["measured"]);
+  await writeFile(index, deck('<b data-n="measured.runs"></b>'));
+  for (const labels of [{ batch: "real", source: "Recorded" }, { source: "Recorded" }, {}]) {
+    await writeFile(file, JSON.stringify({ measured: { ...labels, runs: 87, baseline: { ms: 321 } } }));
+    await initLedger(index, sample);
+    assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { measured: { ...labels, runs: 87, baseline: { ms: 321 }, indexed: { ms: null }, cached: { ms: null } } });
+  }
+});
+
+// What a command says and how it ends, with a deck that already has a data folder.
+async function outlined(t, data) {
   const dir = await scratch(t), index = join(dir, "index.html"), outline = join(dir, "outline.json");
   await writeFile(index, deckHtml({ title: "Outline", template: "community", lib: pathToFileURL(REPO).href + "/", slides: [] }));
   await writeFile(outline, JSON.stringify({ slides: [{ pattern: "big-number", title: "Four times faster" }, { pattern: "measured", title: "Every version" }] }));
-  await promisify(execFile)(process.execPath, [join(REPO, "tools/outline.mjs"), dir, outline]);
-  assert.deepEqual((await checkDeck(index)).errors, []);
+  for (const [name, text] of Object.entries(data)) await writeFile(join(dir, "data", name), text);
+  const run = (tool, ...args) => promisify(execFile)(process.execPath, [join(REPO, "tools", tool), dir, ...args]).then(r => ({ code: 0, ...r }), r => r);
+  return { dir, index, run, outline: () => run("outline.mjs", outline) };
+}
+
+test("npm run outline gives a deck with number slides its ledger, also beside a list of batches", async t => {
+  for (const before of [undefined, { schema: 1, batches: { real: "Recorded" }, custom: { batch: "real", value: 94 } }]) {
+    const { dir, index, outline } = await outlined(t, before ? { "numbers.json": JSON.stringify(before) } : {});
+    assert.equal((await outline()).code, 0);
+    assert.deepEqual((await checkDeck(index, { check: true })).errors, []);
+    const { batches, custom } = JSON.parse(await readFile(join(dir, "data/numbers.json"), "utf8"));
+    if (before) assert.deepEqual([batches, custom], [{ real: "Recorded", "sample-1": "Synthetic sample data, not a measurement" }, before.custom]);
+  }
+});
+
+test("a data/numbers.js that a deck wrote itself stays, and a ledger that can't be used stops outline and add before they write", async t => {
+  const own = "window.ownerResults = [41, 42];\n";
+  for (const [data, why] of [[{ "numbers.js": own }, /wasn't written by npm run numbers/], [{ "numbers.json": "{ nope" }, /isn't valid JSON/]]) {
+    const { dir, index, run, outline } = await outlined(t, data);
+    const files = async () => Object.fromEntries(await Promise.all([index, ...(await readdir(join(dir, "data"))).map(f => join(dir, "data", f))].map(async f => [f, await readFile(f, "utf8")])));
+    const before = await files();
+    for (const r of [await outline(), await run("add.mjs", "measured"), await run("numbers.mjs", "--init")]) {
+      assert.equal(r.code, 1);
+      assert.match(r.stdout + r.stderr, why);
+    }
+    await run("numbers.mjs");
+    assert.deepEqual(await files(), before);
+  }
 });
 
 /* The checks that look at a rendered deck. */
