@@ -5,6 +5,11 @@
    its share of a larger screen. Phones keep 16px, and the controls (--ui) keep theirs. --px is a pixel that grows
    in the same way above 1920x1080, for widths that hold type. */
 :root[data-text="room"]{--ui:16px;--px:max(1px,1rem/34.344);--text-floor:.7rem;font-size:max(100%,min(1.79vw,3.18vh))}
+/* Component rules for room text stand in this same query, so phones keep their layout too. Wide blocks end where the footer
+   ends, a unit stands clear of its number, and connecting lines carry to the back row. */
+@media (min-aspect-ratio:1/1) and (min-height:501px){
+  :root:where([data-text="room"]){--wide:86vw;--unit-gap:.4em;--thread:color-mix(in srgb,var(--ink) 45%,transparent)}
+}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:clip;-webkit-font-smoothing:antialiased}
 /* iOS Safari's text autosizing inflates some text in a deck framed at 1920x1080 and scaled down, so code and numbers overflow. */

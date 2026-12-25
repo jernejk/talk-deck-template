@@ -2,10 +2,12 @@
 .compare th,.compare td{padding:var(--cell-pad,1.1vh .9vw);text-align:left;vertical-align:top;border-top:1px solid var(--rule)}
 .compare thead th{border-top:0;background:var(--panel-2);font-weight:600;font-size:1.05em}
 .compare tbody th{width:var(--row-head,13%);color:var(--muted);font-weight:600}
-.compare .is-hero{background:color-mix(in srgb,var(--ok) 8%,transparent)}
+.compare .is-hero{background:color-mix(in srgb,var(--ok) var(--hero,8%),transparent)}
 .compare .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .compare .is-total :is(th,td){border-top:2px solid color-mix(in srgb,var(--ink) 45%,transparent);color:var(--ink);font-weight:700}
-/* Room text: up to five rows of four columns leave room for larger type. */
-@media (min-aspect-ratio:1/1){
-  :where(:root[data-text="room"]) .compare:not(:has(tbody tr:nth-child(6),tr > :nth-child(5))){--cell-text:.87rem;--cell-pad:1.8vh 1.2vw;--row-head:17%}
+/* Room text: a stronger tint, the source right under the table, and larger type while the table has at most five rows of four. */
+@media (min-aspect-ratio:1/1) and (min-height:501px){
+  :where(:root[data-text="room"]) .compare{--hero:14%}
+  :where(:root[data-text="room"]) .compare:where(:not(:has(tbody tr:nth-child(6),tr > :nth-child(5)))){--cell-text:.87rem;--cell-pad:1.8vh 1.2vw;--row-head:17%}
+  :where(:root[data-text="room"]) .compare + .srcline{position:static;margin-top:2.2vh}
 }

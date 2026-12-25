@@ -22,6 +22,7 @@
   --m4:#fff;
   --m5:#fff;
   --ok:#8ef0b8;
+  --bad:#ffa08f;
   --signal:#ffd23f;
   --on-accent:#0d3b8c;
   --sticker:#ffa08f;
@@ -80,6 +81,7 @@
   --frame:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Cg stroke='white' stroke-width='1.6'%3E%3Cpath d='M0 7H60M0 53H60M7 0V60M53 0V60'/%3E%3C/g%3E%3C/svg%3E");
 }
 
+:root:where([data-text="room"]){--grid-minor:rgba(255,255,255,.06);--grid-major:rgba(255,255,255,.12)}
 .slide::before{
   inset:2.2vh 1.4vw;border:1px solid rgba(255,255,255,.3);
   background:radial-gradient(120% 100% at 50% 40%,transparent 55%,rgba(0,10,40,.35));
@@ -193,6 +195,7 @@
 .qr-ring{padding:0;border-radius:0;background:none;box-shadow:none}
 .slide.is-active .qr-ring{animation:qr-in .9s cubic-bezier(.34,1.56,.64,1) .2s both}
 .qr-card{border-radius:0;background:#fff}
+.qr .qr-card{border-image:none;border-radius:inherit} /* its ring is the frame */
 .qr-url{letter-spacing:.06em}
 
 .progress{height:3px;background:repeating-linear-gradient(90deg,var(--accent) 0 14px,transparent 14px 20px)}

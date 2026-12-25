@@ -22,6 +22,7 @@
   --m4:#ff5fa8;
   --m5:#c5f15f;
   --ok:#39ff88;
+  --bad:#ff7480;
   --signal:#ffb000;
   --on-accent:#03140a;
   --sticker:#39ff88;
@@ -70,7 +71,7 @@ body::after{
   background:repeating-linear-gradient(0deg,rgba(0,0,0,var(--scan,.22)) 0 1px,transparent 1px 3px),radial-gradient(120% 90% at 50% 50%,transparent 60%,rgba(0,0,0,.45));
 }
 /* Room text: a projector that scales the picture turns strong lines into bands. */
-:root[data-text="room"]{--scan:.12}
+:root:where([data-text="room"]){--scan:.12;--ui-muted:#7aa98a;--cli-muted:#7aa98a}
 /* Keep the scanlines off pictures, and the whole overlay off QR codes and code panels so they keep their measured contrast. */
 body:has(.slide.is-active :is(img,video,iframe)){--scan:0}
 body:has(.slide--close.is-active, .slide.is-active :is(.code,.diff,.hl-on))::after{opacity:0}

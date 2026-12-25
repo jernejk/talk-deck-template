@@ -24,7 +24,7 @@
 .numbers-bar.is-tbd{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--accent) 40%,transparent) 0 .5rem,transparent .5rem 1rem);width:100%;opacity:.5}
 .numbers-note{margin:2.4vh 0 0;font:400 clamp(.9rem,1.2vw,1.3rem)/1.4 var(--sans);color:var(--muted);max-width:60ch}
 /* Room text: a chart for the back row fills more of the slide. */
-@media screen and (min-aspect-ratio:1/1){
+@media (min-aspect-ratio:1/1) and (min-height:501px){
   :where(:root[data-text="room"]) .numbers{gap:3.6vh;margin-top:5vh;max-width:var(--w,86vw)}
   :where(:root[data-text="room"]) .numbers-row{grid-template-columns:minmax(10ch,18vw) minmax(0,1fr) minmax(6ch,14vw);font-size:2.1vw}
   :where(:root[data-text="room"]) .numbers-row b{font-size:3.6vw}

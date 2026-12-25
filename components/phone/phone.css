@@ -2,5 +2,8 @@
 .phone img{display:block;height:var(--ph,62vh);width:auto;border-radius:2.4vh}
 .phone figcaption{margin-top:1vh;text-align:center;font:500 max(var(--text-floor,0px),clamp(.66rem,.85vw,.92rem))/1.3 var(--sans);color:var(--phone-caption,var(--muted))}
 .phone figcaption b{margin-right:.5em}
-:root[data-text="room"] .phone{width:min-content}
+/* Room text: the caption wraps under the phone instead of widening it. */
+@media (min-aspect-ratio:1/1) and (min-height:501px){
+  :where(:root[data-text="room"]) .phone{width:min-content}
+}
 .slide.is-active .phone[data-r]{animation-name:shot-in;animation-duration:.9s}

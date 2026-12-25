@@ -1,5 +1,7 @@
 .diff{--rise:1;--diff-accent:color-mix(in srgb,var(--accent) 65%,var(--code-ink,#e6e6e6));--diff-add:var(--code-add,#4cc16d);--diff-del:var(--code-del,#ff8478);interpolate-size:allow-keywords;margin:0;width:100%;max-width:var(--w,46vw);border-radius:var(--code-radius,14px);overflow:hidden;background:var(--code-bg,#0d0f12);color:var(--code-ink,#e6e6e6);border:1px solid var(--code-border,#2a2d33);font:500 clamp(.8rem,1.14vw,1.26rem)/1.55 var(--mono);box-shadow:0 30px 70px -30px color-mix(in srgb,var(--accent) calc(var(--shot-glow) * .9),transparent),var(--drop)}
-:where(:root[data-text="room"]) .diff{max-width:var(--w,51vw)}
+@media (min-aspect-ratio:1/1) and (min-height:501px){
+  :where(:root[data-text="room"]) .diff{max-width:var(--w,51vw)}
+}
 .diff summary{display:flex;align-items:center;gap:.8em;cursor:pointer;list-style:none}
 .diff summary::-webkit-details-marker{display:none}
 .diff summary:focus-visible{outline-offset:-3px}

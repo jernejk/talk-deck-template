@@ -23,8 +23,10 @@
 .fold-cap{margin:0;font:500 clamp(.72rem,.92vw,.98rem)/1.3 var(--sans);color:var(--muted)}
 .fold-cap b{margin-right:.6em;color:var(--accent);font-weight:600}
 .slide .fold [data-step]:not(.is-shown){opacity:1;transform:none}
-/* Seven whole lines of a log, and its padding. */
-:where(:root[data-text="room"]) .fold{--fold-h:calc(7lh + 2.9vh + 1px)}
+/* Room text: seven whole lines of a log, and its padding. */
+@media (min-aspect-ratio:1/1) and (min-height:501px){
+  :where(:root[data-text="room"]) .fold{--fold-h:calc(7lh + 2.9vh + 1px)}
+}
 
 @supports (interpolate-size:allow-keywords) and selector(::details-content){
   .fold::details-content{block-size:0;overflow:clip;transition:block-size .38s var(--ease),content-visibility .38s allow-discrete}

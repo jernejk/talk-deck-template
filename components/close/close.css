@@ -6,7 +6,10 @@
 @keyframes shimmer{to{background-position:-200% 0}}
 .close-socials{--rise:1;display:flex;flex-wrap:wrap;gap:.7vw;margin-top:5vh}
 /* Room text: four links don't fit one line, and three and one look like a mistake. */
-@media (min-aspect-ratio:1/1){:where(:root[data-text="room"]) .close-socials:has(> :nth-child(4):last-child){display:grid;grid-template-columns:repeat(2,max-content)}}
+@media (min-aspect-ratio:1/1) and (min-height:501px){
+  :where(:root[data-text="room"]) .close-socials:where(:has(> :nth-child(4):last-child)){display:grid;grid-template-columns:repeat(2,fit-content(calc(50% - .35vw)));overflow-wrap:anywhere}
+  :where(:root[data-text="room"]) .close-socials a b{flex:none;overflow-wrap:normal}
+}
 .close-socials a{display:inline-flex;align-items:baseline;gap:.5em;padding:.9vh 1vw;border-radius:999px;background:color-mix(in srgb,var(--ink) 6%,transparent);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);text-decoration:none;font:600 clamp(.85rem,1.15vw,1.25rem)/1 var(--sans);transition:border-color .2s}
 .close-socials a b{font-weight:500;font-size:max(var(--text-floor,0px),.78em);color:var(--accent)}
 .close-socials a:hover{border-color:var(--accent)}

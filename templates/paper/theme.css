@@ -22,6 +22,7 @@
   --m4:#1d7a4c;
   --m5:#e0a526;
   --ok:#1d7a4c;
+  --bad:#ab2a16;
   --signal:#c03c22;
   --on-accent:#fff;
   --sticker:#f2d27c;
@@ -72,6 +73,8 @@
   --code-add:#166534;
   --code-del:#b42318;
 }
+/* Room text: the grey in drawn windows reads from the back. */
+:root:where([data-text="room"]){--ui-muted:#6a6156}
 
 html,body{background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.09 0 0 0 0 0.08 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 

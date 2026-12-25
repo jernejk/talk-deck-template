@@ -39,7 +39,7 @@ The `@import` does the inheriting. `"extends": "community"` in `template.json` r
 | `--bg` `--panel` `--panel-2` `--ink` `--muted` `--rule` | Surfaces and text |
 | `--a0` … `--a6` | Palette slots. Sections map to 1–6 in `#deck-config`, and 0 is the muted slot for extras. `--a6` is mostly a highlight: shimmer, sparks, QR ring |
 | `--m1` … `--m5` | Mascot colours, one per shape |
-| `--ok` `--signal` `--on-accent` `--sticker` `--on-sticker` | Ticks, the live and extras marker, text on colour, stickers |
+| `--ok` `--bad` `--signal` `--on-accent` `--sticker` `--on-sticker` | Ticks, what went wrong, the live and extras marker, text on colour, stickers |
 | `--sans` `--display` `--mono` | Body, headline and code type |
 | `--title-weight` `--title-leading` `--tight` `--em-style` | Headline weight, leading, tracking, and `normal` or `italic` for the accent |
 | `--radius` `--shot-bg` `--shot-border` `--shot-glow` `--drop` | Screenshots and cards: corner, backing, border, accent glow strength, drop shadow |
@@ -81,7 +81,7 @@ Core draws three layers on every slide. The engine adds a `.slide-glow` element 
 - **Every animation needs a reduced-motion rule.** Add `@media (prefers-reduced-motion:reduce){…}` for anything you animate.
 - **No web-font CDNs.** Use system stacks, or put font files in `assets/fonts/` with `@font-face` in `theme.css`.
 - **Fonts differ by machine.** `Iowan Old Style`, `Avenir Next` and `Avenir Next Condensed` are macOS fonts. Give every stack a fallback and accept a plainer look elsewhere. Avoid `DIN Condensed` for headlines: Chrome reports its advance widths about twice too wide, so highlights and underlines overshoot the text.
-- **Sizes grow with the room.** With `"text": "room"` in the config, the `rem` grows with the slide, so write a size as `clamp(rem, vw, rem)`, never in `px`. Small print set in `em` needs the floor: `font-size:max(var(--text-floor,0px),.85em)`. A width in pixels that holds type grows with `860*var(--px,1px)` inside `min()` or `calc()`, or a screen larger than 1920×1080 wraps the text differently. Buttons and panels that shouldn't grow use `var(--ui)` instead of `rem`. `npm run textsize` lists what is still too small.
+- **Sizes grow with the room.** With `"text": "room"` in the config, the `rem` grows with the slide, so write a size as `clamp(rem, vw, rem)`, never in `px`. Small print set in `em` needs the floor: `font-size:max(var(--text-floor,0px),.85em)`. A width in pixels that holds type grows with `860*var(--px,1px)` inside `min()` or `calc()`, or a screen larger than 1920×1080 wraps the text differently. Buttons and panels that shouldn't grow use `var(--ui)` instead of `rem`. A layout that only the larger type needs goes after the base rule, in `@media (min-aspect-ratio:1/1) and (min-height:501px)` and behind `:where(:root[data-text="room"])`: phones and older decks keep theirs, and a deck's own styles still win. `npm run textsize` lists what is still too small.
 - **`--drop` must stay a valid shadow.** Components splice it into `box-shadow` lists, so `none` breaks the whole declaration. Turn it off with `0 0 0 0 transparent`.
 
 ## template.json
