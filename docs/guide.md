@@ -89,7 +89,8 @@ Start at the lowest level that gets you what you want:
 
 ## Removing what you don't need
 
-- **In a standalone deck:** delete slides from `index.html`. The copied library in `site/lib/` is small: the engine and all components come to about 65 KB. Templates you don't use can go from `site/lib/templates/`. `community-codex` is the largest, at about 245 KB, because of an extra pet spritesheet.
+- **To restyle a component in a standalone deck:** put the rule in the deck's own `<style>`. A deck loads all components from one stylesheet and one script, so a change to `site/lib/components/<name>/` has no effect, and `npm run upgrade` replaces everything in `site/lib/`.
+- **In a standalone deck:** delete slides from `index.html`. The copied library in `site/lib/` is small: the engine and all components come to about 80 KB compressed. Templates you don't use can go from `site/lib/templates/`. `community-codex` is the largest, at about 245 KB, because of an extra pet spritesheet.
 - **In your fork of this repo:** to remove a pattern, delete its file, its entry in `slides/index.json` and its row in `docs/slides.md`. Remove a component once no slide uses it: delete its folder and its row in `docs/components.md`. Then run `npm run build`, which fails if anything is left half-removed.
 
 ## Keeping up

@@ -1,6 +1,6 @@
 # Components
 
-A component is a folder in `components/` holding `<name>.css`, plus `<name>.js` when it needs behaviour. `npm run build` adds it to `components/components.css` and `components/components.js`, which every deck loads. The build also checks that some slide in `slides/` uses it, so every component appears in the catalog.
+A component is a folder in `components/` holding `<name>.css`, plus `<name>.js` when it needs behaviour. `npm run build` adds it to `components/components.css` and `components/components.js`, the two files every deck loads, so build after each change to see it. The build also checks that some slide in `slides/` uses it, so every component appears in the catalog.
 
 The core (`core/deck.css`, `core/deck.js`) owns the slide frame, base type (`.eyebrow`, `.title`, `.sub`, `.lede`, `.hint`, `.ask`), layout (`.split`, `.cols` with `.card`, `.flow`, `.stage`), step reveals, the controls and the plugin API. Everything else is a component.
 
