@@ -113,7 +113,7 @@ npm run new -- ~/talks/my-talk --template community-codex \
   --url https://my-talk.surge.sh
 ```
 
-Outside this repo, `new` makes a self-contained folder: `site/` is the deck you publish, with the engine, components and templates copied into `site/lib/`. It also writes `PRESENTER.md`, `AGENTS.md`, the deck agent skills and its own tooling: `npm run qa`, `stills`, `perf`, `lint`, `inline` and `route`, which need no deck path there. `npm run upgrade` brings a standalone deck up to date with this repo later. Inside `examples/`, the deck links the shared library instead. In `--title`, `|` starts a new cover line and `*…*` marks the accent. Without `--slides`, the deck gets the template's default slide list.
+Outside this repo, `new` makes a self-contained folder: `site/` is the deck you publish, with the engine, components and templates copied into `site/lib/`. It also writes `PRESENTER.md`, `AGENTS.md`, the deck agent skills and its own tooling: `npm run qa`, `stills`, `perf`, `lint`, `inline`, `pdf` and `route`, which need no deck path there. `npm run upgrade` brings a standalone deck up to date with this repo later. Inside `examples/`, the deck links the shared library instead. In `--title`, `|` starts a new cover line and `*…*` marks the accent. Without `--slides`, the deck gets the template's default slide list.
 
 | Task | Command |
 |---|---|
@@ -123,6 +123,7 @@ Outside this repo, `new` makes a self-contained folder: `site/` is the deck you 
 | Make an example standalone | `npm run export -- examples/codex-lightning ~/talks/codex` |
 | Bring a standalone deck up to date | `npm run upgrade -- ~/talks/my-talk` (lists the changes; `--write` applies them) |
 | One offline HTML file to email or put on a USB stick | `npm run inline -- examples/codex-lightning` (writes `standalone.html` next to `index.html`) |
+| A PDF for the organisers or as a handout | `npm run pdf -- examples/codex-lightning` (writes `slides.pdf` next to `index.html`: a page per slide with every step shown, and text you can search; `--steps` makes a page for every press, `--extras` adds the presenter extras) |
 | Refresh the PRESENTER.md route table after editing slides | `npm run route -- examples/my-talk` (`--check` only reports) |
 | Check offline demo files and fallbacks without opening the deck | `npm run preflight -- examples/catalog` ([compare with a reviewed run](docs/rehearsal.md#check-the-offline-demo-before-rehearsal)) |
 | Time the notes or make a rehearsal video | `npm run rehearse -- examples/my-talk --script-only` ([rehearsal guide](docs/rehearsal.md)) |

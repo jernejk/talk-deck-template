@@ -14,6 +14,7 @@
 .swap > [data-step]{transition:opacity .5s var(--ease)}
 .swap > .shot[data-step]:not(.is-shown){transform:none}
 .swap:has(> .shot[data-step].is-shown) > .shot:not([data-step]) figcaption{visibility:hidden}
+@media print{.swap > .shot:not(:last-child) figcaption{visibility:hidden}}
 
 .inset{position:absolute;right:-1vw;bottom:var(--inset-b,4vh);width:15vw;rotate:4deg;z-index:3}
 .inset img{width:100%;max-height:none}

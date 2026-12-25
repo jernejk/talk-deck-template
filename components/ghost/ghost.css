@@ -9,3 +9,4 @@
 .slide[data-slot="3"] .ghost{--m:var(--outline-diamond)}
 .slide[data-slot="4"] .ghost{--m:var(--outline-hexagon)}
 .slide[data-slot="5"] .ghost{--m:var(--outline-triangle)}
+@media print{.ghost{display:none}}

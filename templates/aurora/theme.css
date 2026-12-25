@@ -102,6 +102,7 @@ html,body{background:linear-gradient(150deg,#070b22 0%,#0b1026 45%,#141a52 100%)
 .title em,.ask{background:linear-gradient(100deg,var(--accent) 20%,color-mix(in srgb,var(--accent) 50%,#fff));-webkit-background-clip:text;background-clip:text;color:transparent}
 .ask::before,.ask::after{-webkit-text-fill-color:var(--accent)}
 .close-title em{background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3),var(--a1));background-size:200% 100%;-webkit-background-clip:text;background-clip:text}
+@media print{.title em,.close-title em,.ask{background:none;color:var(--accent)}}
 .chapter-num{filter:drop-shadow(0 0 1.4vw color-mix(in srgb,var(--accent) 45%,transparent))}
 
 /* Glass */

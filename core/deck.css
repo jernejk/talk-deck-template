@@ -250,10 +250,16 @@ dialog.overlay::backdrop{background:rgba(0,0,0,.7);backdrop-filter:blur(3px)}
   .deck-nav button{padding:calc(.45*var(--ui)) calc(.5*var(--ui))}
 }
 
+/* Printing from the browser: a page is a slide at 1920x1080, in its own colours and with every step shown. The presenter
+   extras print while they're on. For a PDF to share, `npm run pdf` keeps the shadows and glows, which a Mac draws as boxes. */
+@page{size:1920px 1080px;margin:0}
 @media print{
+  html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   html,body{overflow:visible;height:auto}
-  .slide{position:relative;opacity:1;visibility:visible;transform:none;break-after:page;height:100vh}
-  .deck-nav,.deck-options,.progress,.notes-panel,.badge{display:none}
+  *,*::before,*::after{box-shadow:none!important;text-shadow:none!important}
+  .slide{position:relative;opacity:1;visibility:visible;transform:none;height:100vh;break-inside:avoid}
+  .slide ~ .slide{break-before:page}
+  .slide.is-excluded,.sr-only,.deck-nav,.deck-options,.progress,.notes-panel,.badge,.deck-hint{display:none}
   [data-r],[data-step]{animation:none!important;opacity:1!important;transform:none!important}
   /* Print shows each slide at its end state: every step revealed, so step-hidden elements and stepped-off footers are gone. */
   .slide [data-step-hide],.slide[data-chrome-off] .slide-foot{display:none!important}

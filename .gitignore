@@ -6,4 +6,5 @@ rehearsal/
 .env.*
 *.log
 standalone.html
+slides.pdf
 PENDING.json

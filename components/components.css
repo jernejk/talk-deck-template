@@ -301,6 +301,8 @@
 }
 
 @media screen and (max-height:500px){.slide--close{overflow-y:auto}}
+/* A Mac draws gradient text in a PDF as a solid box. */
+@media print{.close-title em{background:none;color:var(--accent)}}
 
 /* code/code.css */
 .code{--rise:1;--code-accent:var(--accent);margin:0;width:100%;max-width:var(--w,46vw);border-radius:var(--code-radius,14px);overflow:hidden;background:var(--code-bg,#0d0f12);color:var(--code-ink,#e6e6e6);border:1px solid var(--code-border,#2a2d33);box-shadow:0 30px 70px -30px color-mix(in srgb,var(--accent) calc(var(--shot-glow) * .9),transparent),var(--drop)}
@@ -646,6 +648,7 @@
 .slide[data-slot="3"] .ghost{--m:var(--outline-diamond)}
 .slide[data-slot="4"] .ghost{--m:var(--outline-hexagon)}
 .slide[data-slot="5"] .ghost{--m:var(--outline-triangle)}
+@media print{.ghost{display:none}}
 
 /* highlight/highlight.css */
 /* Syntax colours for blocks the highlight component coloured (.hl-on), taken from the --code-* tokens of the code theme
@@ -1327,6 +1330,7 @@ pre:is(.hl-on,[data-lang]):not([data-lang="off" i],[data-lang="none" i],:is(.cod
 .swap > [data-step]{transition:opacity .5s var(--ease)}
 .swap > .shot[data-step]:not(.is-shown){transform:none}
 .swap:has(> .shot[data-step].is-shown) > .shot:not([data-step]) figcaption{visibility:hidden}
+@media print{.swap > .shot:not(:last-child) figcaption{visibility:hidden}}
 
 .inset{position:absolute;right:-1vw;bottom:var(--inset-b,4vh);width:15vw;rotate:4deg;z-index:3}
 .inset img{width:100%;max-height:none}

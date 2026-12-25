@@ -39,8 +39,8 @@ export async function withBrowser(fn) {
 }
 
 // A page showing the deck at 1920×1080 with reduced motion, offline, over file://.
-export async function openDeck(browser, index, { theme, size = [1920, 1080] } = {}) {
-  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: "reduce", offline: true });
+export async function openDeck(browser, index, { theme, size = [1920, 1080], scale = 1 } = {}) {
+  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: scale, reducedMotion: "reduce", offline: true });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));

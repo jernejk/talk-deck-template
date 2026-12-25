@@ -46,3 +46,5 @@
 }
 
 @media screen and (max-height:500px){.slide--close{overflow-y:auto}}
+/* A Mac draws gradient text in a PDF as a solid box. */
+@media print{.close-title em{background:none;color:var(--accent)}}

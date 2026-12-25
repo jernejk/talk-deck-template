@@ -75,6 +75,8 @@
 
 html,body{background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.09 0 0 0 0 0.08 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 
+@media print{html,body{background-image:none}} /* the grain alone would make a PDF of 100 MB */
+
 .eyebrow{font-variant-caps:all-small-caps;letter-spacing:.07em;font-size:clamp(1.05rem,1.5vw,1.6rem)}
 .title,.ask,.about-name{font-feature-settings:"onum" 0,"lnum" 1}
 .quote,.callout p{font-family:var(--display);font-weight:600;letter-spacing:-.01em}
