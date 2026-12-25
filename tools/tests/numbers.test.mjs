@@ -322,6 +322,17 @@ test("numbers component: bindings render in the browser, TBD is marked, counters
   assert.ok(messages.some(m => m.includes('data-n="r.nope"')), "a missing path warns in the console");
 });
 
+test("numbers component: a deck that fills its numbers itself keeps them after an upgrade", async t => {
+  const dir = await scratch(t), index = join(dir, "index.html");
+  await writeFile(index, deckHtml({ title: "Own numbers", template: "community", lib: pathToFileURL(REPO).href + "/", slides: [slide("s", '<b id="own" data-n="r.ms">840 ms</b><b id="empty" data-n="r.nope"></b>', 'data-section="Demo" data-title="S"')] }));
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(pathToFileURL(index).href);
+  await page.waitForFunction(() => window.Deck && document.querySelector(".slide.is-active"));
+  assert.deepEqual(await page.$$eval("#own, #empty", els => els.map(el => el.textContent)), ["840 ms", "–"]);
+});
+
 test("the blueprint example lists every presenter extra in PRESENTER.md", async () => {
   const dir = join(REPO, "examples/blueprint-architecture");
   const html = await readFile(join(dir, "index.html"), "utf8"), notes = await readFile(join(dir, "PRESENTER.md"), "utf8");
