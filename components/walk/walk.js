@@ -14,7 +14,12 @@ function draw(walk, deck) {
   if (!list || !box) return;
   const rows = [...list.children], notes = [...box.querySelectorAll("[data-lines]")];
   const now = notes.filter(n => n.classList.contains("is-shown")).pop();
-  notes.forEach(n => n.classList.toggle("is-past", n !== now && n.classList.contains("is-shown")));
+  // One note at a time, for a keyboard and a screen reader too.
+  notes.filter(n => n.classList.contains("is-shown")).forEach(n => {
+    n.classList.toggle("is-past", n !== now);
+    n.inert = n !== now;
+    n.setAttribute("aria-hidden", String(n !== now));
+  });
   const lit = now ? litLines(now.dataset.lines, rows.length) : [];
   rows.forEach((row, i) => row.classList.toggle("is-lit", lit.includes(i)));
 
@@ -34,7 +39,7 @@ function draw(walk, deck) {
   const scroll = room > 1 ? Math.max(0, Math.min(room, lit.length ? top + height / 2 - list.clientHeight / 2 : 0)) : 0;
   if (room > 1) list.scrollTo({ top: scroll, behavior: deck.reducedMotion() || !now ? "auto" : "smooth" });
   if (!now) return;
-  if (getComputedStyle(now).position !== "absolute") return now.scrollIntoView({ block: "nearest" });
+  if (getComputedStyle(now).position !== "absolute") { if (walk.closest(".slide") === deck.current()) now.scrollIntoView({ block: "nearest" }); return; }
   const centre = lit.length ? top + height / 2 - scroll : list.clientHeight / 2;
   const at = list.getBoundingClientRect().top - box.getBoundingClientRect().top + centre;
   const y = Math.max(0, Math.min(at - now.offsetHeight / 2, box.clientHeight - now.offsetHeight));

@@ -312,7 +312,7 @@
 /* Listings that size themselves: in a .walk, and in every card of a deck with "text": "room". The type grows until the
    longest line fills the card or the lines fill the height (code.js counts both), so nothing is cut off. */
 .walk .code,:root[data-text="room"] .code{container-type:inline-size}
-:root[data-text="room"] .code{max-width:var(--w,none)}
+:root[data-text="room"] .code{max-width:var(--w,none);tab-size:4}
 .walk .code ol,:root[data-text="room"] .code ol{font-size:min(2.1vw,(100cqi - 1.4vw)/(var(--cols,60)*.61 + 4.7),var(--code-h,54vh)/(min(var(--rows,99),var(--lines,12))*1.55))}
 .code li{counter-increment:ln;padding:0 1.4vw 0 0;white-space:pre}
 .code li::before{content:counter(ln);display:inline-block;width:3.2em;padding-right:1.2em;text-align:right;color:var(--code-muted,#8b9099)}

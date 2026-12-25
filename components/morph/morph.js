@@ -2,15 +2,16 @@
 // one was and travels to its own place (FLIP), while the rest of the old slide fades out and the rest of the new one fades in.
 const TRAVEL = { duration: 800, easing: "cubic-bezier(.4,0,.2,1)" }, FADE = { duration: 320, easing: "ease" };
 const PICTURE = "img,video,svg,canvas,picture,figure";
-let from = null, running = [];
+let from = null, running = [], marked = [];
 
 const shown = el => !el.closest("[data-step]:not(.is-shown), .is-step-hidden");
 const named = slide => new Map([...slide.querySelectorAll("[data-morph]")].filter(shown).map(el => [el.dataset.morph, el]));
 const run = (el, frames, timing) => running.push(el.animate(frames, timing));
+const mark = (el, name) => { el.classList.add(name); marked.push([el, name]); };
 
 function settle() {
   running.splice(0).forEach(a => a.cancel());
-  document.querySelectorAll(".is-morphing, .is-traveller").forEach(el => el.classList.remove("is-morphing", "is-traveller"));
+  marked.splice(0).forEach(([el, name]) => el.classList.remove(name));
 }
 
 // A picture is measured by its box, a text by its words, wherever they stand in the box.
@@ -53,8 +54,8 @@ Deck.use({
     const pairs = [...named(slide)].filter(([name]) => old.has(name)).map(([name, b]) => [old.get(name), b]);
     if (!pairs.length) return;
     const travellers = pairs.map(([, b]) => b);
-    slide.classList.add("is-morphing");
-    travellers.forEach(b => { for (let el = b; el !== slide; el = el.parentElement) el.classList.add("is-traveller"); });
+    mark(slide, "is-morphing");
+    travellers.forEach(b => { for (let el = b; el !== slide; el = el.parentElement) mark(el, "is-traveller"); });
     pairs.forEach(([a, b]) => travel(a, b));
     // The slide is there at once, for the traveller's sake, so the rest of it fades in on its own.
     others(slide, travellers).forEach(el => { if (!el.matches("[data-r]") && !el.querySelector("[data-r]")) run(el, [{ opacity: 0 }, { opacity: getComputedStyle(el).opacity }], FADE); });

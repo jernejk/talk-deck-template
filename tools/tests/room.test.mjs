@@ -45,15 +45,16 @@ for (const theme of ["community", "aurora", "blueprint", "keynote", "paper", "te
 });
 
 test("a listing in a room deck grows until its longest line fills the card", async t => {
-  const code = n => `<figure class="code"><figcaption>a.ts</figcaption><ol><li>${"y".repeat(n)}</li><li>}</li></ol></figure>`;
-  const p = await openDeck(t, "chromium", deckPage(slide("a", code(30)) + slide("b", code(70)), { text: "room" }), { viewport: { width: 1920, height: 1080 } });
+  const code = (n, indent = "") => `<figure class="code"><figcaption>a.ts</figcaption><ol><li>${indent}${"y".repeat(n)}</li><li>}</li></ol></figure>`;
+  const p = await openDeck(t, "chromium", deckPage(slide("a", code(30)) + slide("b", code(70)) + slide("tabs", code(60, "\t\t\t")), { text: "room" }), { viewport: { width: 1920, height: 1080 } });
   const size = id => p.evaluate(id => {
     Deck.goTo(document.getElementById(id));
     const li = document.querySelector(`#${id} li`), r = document.createRange();
     r.selectNodeContents(li);
     return { px: parseFloat(getComputedStyle(li).fontSize), room: li.getBoundingClientRect().right - r.getBoundingClientRect().right };
   }, id);
-  const a = await size("a"), b = await size("b");
+  const a = await size("a"), b = await size("b"), tabs = await size("tabs");
   assert(a.px > b.px, `${a.px}px and ${b.px}px`);
   assert(b.room > 0 && b.room < 90, `the longest line ends ${Math.round(b.room)}px before the edge`);
+  assert(tabs.room > 0 && tabs.room < 150, `with tabs it ends ${Math.round(tabs.room)}px before the edge`);
 });

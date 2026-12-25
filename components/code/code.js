@@ -4,7 +4,8 @@ Deck.use({
   name: "code",
   init(slide) {
     slide.querySelectorAll(".code ol").forEach(list => {
-      const lines = [...list.children].map(li => li.textContent.length);
+      const tab = list.textContent.includes("\t") ? " ".repeat(parseFloat(getComputedStyle(list).tabSize) || 8) : "";
+      const lines = [...list.children].map(li => li.textContent.replaceAll("\t", tab).length);
       list.style.setProperty("--cols", Math.max(24, ...lines));
       list.style.setProperty("--lines", lines.length);
     });

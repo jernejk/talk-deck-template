@@ -11,6 +11,7 @@ const state = p => p.evaluate(() => {
   const box = el => { const r = el.getBoundingClientRect(); return { top: r.top, mid: (r.top + r.bottom) / 2, bottom: r.bottom }; };
   return {
     lit, on: w.classList.contains("is-walking"), notes: shown.map(n => n.textContent),
+    readable: [...w.querySelectorAll(".walk-notes li")].filter(n => !n.inert && n.getAttribute("aria-hidden") !== "true").map(n => n.textContent),
     litMid: lit.length ? (box(list.children[lit[0] - 1]).top + box(list.children[lit.at(-1) - 1]).bottom) / 2 : null,
     noteMid: shown.length ? box(shown[0]).mid : null, list: box(list), last: lit.length ? box(list.children[lit.at(-1) - 1]) : null, scroll: list.scrollTop
   };
@@ -26,10 +27,13 @@ for (const engine of ["chromium", "webkit"]) {
       assert.deepEqual(s.lit, want);
       assert.equal(s.notes.length, 1, "one note at a time");
       assert.match(s.notes[0], new RegExp(note));
+      assert.deepEqual(s.readable, s.notes, "for a keyboard and a screen reader too");
       assert.ok(Math.abs(s.noteMid - s.litMid) < 30, `the note sits beside its lines (${Math.round(s.noteMid - s.litMid)}px off)`);
     }
     await p.keyboard.press("ArrowLeft");
-    assert.deepEqual((await state(p)).lit, [4, 5]);
+    const back = await state(p);
+    assert.deepEqual(back.lit, [4, 5]);
+    assert.deepEqual(back.readable, back.notes);
     await p.keyboard.press("Home");
     await p.keyboard.press("End");
     await p.keyboard.press("ArrowLeft");

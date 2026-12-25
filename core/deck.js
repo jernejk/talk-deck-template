@@ -1044,6 +1044,7 @@
     sizeButtons();
     decorate();
     deck.all.forEach(slide => {
+      initialised++;
       emit("init", slide);
       // Native playback can begin asynchronously after a rapid Back or jump.
       slide.addEventListener("play", e => {
@@ -1076,12 +1077,15 @@
     touchHint();
   }
 
+  // A plugin that comes late catches up. Inside another plugin's init the start is still under way, and does the rest.
+  let initialised = 0;
   function use(plugin) {
     plugins.push(plugin);
     if (!deck.started || hosting) return;
-    deck.all.forEach(slide => {
+    deck.all.slice(0, initialised).forEach(slide => {
       try { plugin.init?.(slide, api); } catch (e) { console.error(e); }
     });
+    if (!deck.active) return;
     entrances = new WeakSet();
     prepareEntrances(current());
     try { plugin.enter?.(current(), api); } catch (e) { console.error(e); }

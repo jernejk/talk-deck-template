@@ -363,7 +363,8 @@ Deck.use({
   name: "code",
   init(slide) {
     slide.querySelectorAll(".code ol").forEach(list => {
-      const lines = [...list.children].map(li => li.textContent.length);
+      const tab = list.textContent.includes("\t") ? " ".repeat(parseFloat(getComputedStyle(list).tabSize) || 8) : "";
+      const lines = [...list.children].map(li => li.textContent.replaceAll("\t", tab).length);
       list.style.setProperty("--cols", Math.max(24, ...lines));
       list.style.setProperty("--lines", lines.length);
     });
@@ -1089,15 +1090,16 @@ Deck.use({
 // one was and travels to its own place (FLIP), while the rest of the old slide fades out and the rest of the new one fades in.
 const TRAVEL = { duration: 800, easing: "cubic-bezier(.4,0,.2,1)" }, FADE = { duration: 320, easing: "ease" };
 const PICTURE = "img,video,svg,canvas,picture,figure";
-let from = null, running = [];
+let from = null, running = [], marked = [];
 
 const shown = el => !el.closest("[data-step]:not(.is-shown), .is-step-hidden");
 const named = slide => new Map([...slide.querySelectorAll("[data-morph]")].filter(shown).map(el => [el.dataset.morph, el]));
 const run = (el, frames, timing) => running.push(el.animate(frames, timing));
+const mark = (el, name) => { el.classList.add(name); marked.push([el, name]); };
 
 function settle() {
   running.splice(0).forEach(a => a.cancel());
-  document.querySelectorAll(".is-morphing, .is-traveller").forEach(el => el.classList.remove("is-morphing", "is-traveller"));
+  marked.splice(0).forEach(([el, name]) => el.classList.remove(name));
 }
 
 // A picture is measured by its box, a text by its words, wherever they stand in the box.
@@ -1140,8 +1142,8 @@ Deck.use({
     const pairs = [...named(slide)].filter(([name]) => old.has(name)).map(([name, b]) => [old.get(name), b]);
     if (!pairs.length) return;
     const travellers = pairs.map(([, b]) => b);
-    slide.classList.add("is-morphing");
-    travellers.forEach(b => { for (let el = b; el !== slide; el = el.parentElement) el.classList.add("is-traveller"); });
+    mark(slide, "is-morphing");
+    travellers.forEach(b => { for (let el = b; el !== slide; el = el.parentElement) mark(el, "is-traveller"); });
     pairs.forEach(([a, b]) => travel(a, b));
     // The slide is there at once, for the traveller's sake, so the rest of it fades in on its own.
     others(slide, travellers).forEach(el => { if (!el.matches("[data-r]") && !el.querySelector("[data-r]")) run(el, [{ opacity: 0 }, { opacity: getComputedStyle(el).opacity }], FADE); });
@@ -2391,7 +2393,12 @@ function draw(walk, deck) {
   if (!list || !box) return;
   const rows = [...list.children], notes = [...box.querySelectorAll("[data-lines]")];
   const now = notes.filter(n => n.classList.contains("is-shown")).pop();
-  notes.forEach(n => n.classList.toggle("is-past", n !== now && n.classList.contains("is-shown")));
+  // One note at a time, for a keyboard and a screen reader too.
+  notes.filter(n => n.classList.contains("is-shown")).forEach(n => {
+    n.classList.toggle("is-past", n !== now);
+    n.inert = n !== now;
+    n.setAttribute("aria-hidden", String(n !== now));
+  });
   const lit = now ? litLines(now.dataset.lines, rows.length) : [];
   rows.forEach((row, i) => row.classList.toggle("is-lit", lit.includes(i)));
 
@@ -2411,7 +2418,7 @@ function draw(walk, deck) {
   const scroll = room > 1 ? Math.max(0, Math.min(room, lit.length ? top + height / 2 - list.clientHeight / 2 : 0)) : 0;
   if (room > 1) list.scrollTo({ top: scroll, behavior: deck.reducedMotion() || !now ? "auto" : "smooth" });
   if (!now) return;
-  if (getComputedStyle(now).position !== "absolute") return now.scrollIntoView({ block: "nearest" });
+  if (getComputedStyle(now).position !== "absolute") { if (walk.closest(".slide") === deck.current()) now.scrollIntoView({ block: "nearest" }); return; }
   const centre = lit.length ? top + height / 2 - scroll : list.clientHeight / 2;
   const at = list.getBoundingClientRect().top - box.getBoundingClientRect().top + centre;
   const y = Math.max(0, Math.min(at - now.offsetHeight / 2, box.clientHeight - now.offsetHeight));
