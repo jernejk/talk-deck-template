@@ -41,6 +41,11 @@ test("Terminal's cursor follows the title's last word, also when the payoff wrap
   assert.deepEqual(wrong, []);
 });
 
+test("Blueprint's grid covers every slide", async t => {
+  const p = await openDeck(t, "chromium", "", { path: "/examples/catalog/index.html?theme=blueprint" });
+  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll("section.slide")].filter(s => getComputedStyle(s, "::after").maskImage !== "none").map(s => s.id)), []);
+});
+
 test("on a phone the pet and the mascots stay off the text", async t => {
   const p = await openDeck(t, "chromium", "", { path: "/examples/catalog/index.html", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const covered = await p.evaluate(() => {
