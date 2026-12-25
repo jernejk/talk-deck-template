@@ -107,7 +107,7 @@
 .close-title{font-size:clamp(3rem,6vw,7rem)}
 .title em,.close-title em{
   display:inline;color:var(--bg);padding:0 .14em;margin:0 -.04em;animation:none;
-  background:linear-gradient(var(--accent),var(--accent)) 0 .2em/100% .78em no-repeat;-webkit-background-clip:border-box;background-clip:border-box;
+  background:linear-gradient(var(--accent),var(--accent)) 0 .2em/100% .88em no-repeat;-webkit-background-clip:border-box;background-clip:border-box;
   -webkit-box-decoration-break:clone;box-decoration-break:clone;
 }
 .slide--cover .title em{display:inline}
