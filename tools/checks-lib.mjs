@@ -44,6 +44,8 @@ export async function openDeck(browser, index, { theme, size = [1920, 1080], sca
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
+  // A script or stylesheet of the deck that isn't there: nothing on the slides says so.
+  page.on("requestfailed", r => { if (/^file:/.test(r.url()) && /^(script|stylesheet)$/.test(r.resourceType()) && r.frame() === page.mainFrame()) errors.push(`${decodeURIComponent(new URL(r.url()).pathname.split("/").pop())} didn't load`); });
   await page.goto(pathToFileURL(index).href + `?res=auto${theme ? `&theme=${encodeURIComponent(theme)}` : ""}`, { waitUntil: "load" });
   await page.waitForFunction(() => window.Deck && document.querySelector(".slide.is-active"));
   await loadPictures(page);

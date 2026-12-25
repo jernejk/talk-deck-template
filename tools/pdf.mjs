@@ -6,7 +6,7 @@
 //   --steps   a page for every press, so a slide that builds up or a scene can be followed
 //   --extras  the presenter extras too
 // The exit code is 1 when a picture, a scene or a script failed; the PDF is written all the same.
-import { realpath, stat } from "node:fs/promises";
+import { realpath, rename, rm, stat } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -15,17 +15,23 @@ import { openDeck, slideList, withBrowser } from "./checks-lib.mjs";
 
 // The text of the open slide, line by line, the descriptions of its pictures, and its links, where they stand. Only what is
 // in view: a listing that scrolls has more lines than the picture shows.
-function readSlide() {
+async function readSlide() {
   const slide = Deck.current(), lines = [], range = document.createRange();
   const box = el => { const { x, y, width, height } = el.getBoundingClientRect(); return { x, y, width, height }; };
-  const visible = el => !el.closest("aside.notes") && el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  const visible = el => {
+    while (getComputedStyle(el).display === "contents") el = el.parentElement; // no box of its own to be seen
+    return !el.closest("aside.notes") && el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  };
+  // The part of a box that everything around it leaves in view, or null.
   const inView = (el, { x, y, width, height }) => {
-    for (const cx = x + width / 2, cy = y + height / 2; el; el = el.parentElement) {
-      if (getComputedStyle(el).overflow === "visible") continue;
-      const { left, top, right, bottom } = el.getBoundingClientRect();
-      if (cx < left || cx > right || cy < top || cy > bottom) return false;
+    let left = x, top = y, right = x + width, bottom = y + height;
+    for (; el; el = el.parentElement) {
+      const { display, overflowX, overflowY } = getComputedStyle(el), edge = el.getBoundingClientRect();
+      if (display === "contents") continue;
+      if (overflowX !== "visible") [left, right] = [Math.max(left, edge.left), Math.min(right, edge.right)];
+      if (overflowY !== "visible") [top, bottom] = [Math.max(top, edge.top), Math.min(bottom, edge.bottom)];
     }
-    return true;
+    return right > left && bottom > top ? { x: left, y: top, width: right - left, height: bottom - top } : null;
   };
   const walk = document.createTreeWalker(slide, NodeFilter.SHOW_TEXT);
   for (let node; (node = walk.nextNode());) {
@@ -35,20 +41,23 @@ function readSlide() {
     for (const { 0: word, index } of node.data.matchAll(/\S+/g)) {
       range.setStart(node, index);
       range.setEnd(node, index + word.length);
-      const { x, y, width, height } = box(range);
-      if (!inView(node.parentElement, { x, y, width, height })) continue;
+      const { x, y, width, height } = box(range), part = inView(node.parentElement, { x, y, width, height });
+      if (!part || part.width * part.height < width * height / 2) continue;
       if (line && Math.abs(line.y - y) < 2) line.text += ` ${word}`;
       else lines.push(line = { x, y, height, text: word, style: `font:${font};letter-spacing:${letterSpacing};text-transform:${textTransform}` });
     }
   }
-  const seen = selector => [...slide.querySelectorAll(selector)].filter(el => visible(el) && inView(el, box(el)));
-  seen("img[alt], [aria-label]:is([role=img], video), iframe[title]").forEach(el => {
+  const seen = selector => [...slide.querySelectorAll(selector)].filter(visible);
+  const parts = selector => seen(selector).map(el => ({ el, ...inView(el, box(el)) })).filter(p => p.width);
+  parts("img[alt], [aria-label]:is([role=img], video), iframe[title]").forEach(({ el, x, y }) => {
     const text = el.alt || el.getAttribute("aria-label") || el.title;
-    if (text) lines.push({ ...box(el), height: 20, width: 0, text, style: "font-size:12px" });
+    if (text) lines.push({ x, y, height: 20, width: 0, text, style: "font-size:12px" });
   });
   // To the web, to a mail address, or to another slide. A file on this computer means nothing to the reader.
-  const links = seen("a[href]").map(a => ({ ...box(a), href: a.getAttribute("href") })).filter(l => /^(https?:|mailto:|tel:|#.)/i.test(l.href));
-  const lost = [...slide.querySelectorAll("img[src]")].filter(img => !img.naturalWidth).map(img => `${img.getAttribute("src")} didn't load`);
+  const links = parts("a[href]").map(({ el, ...at }) => ({ ...at, href: el.getAttribute("href") })).filter(l => /^(https?:|mailto:|tel:|#.)/i.test(l.href));
+  const loads = src => new Promise(done => Object.assign(new Image(), { onload: () => done(true), onerror: () => done(false), src }));
+  const lost = seen("img:is([src], [srcset])").filter(img => !img.naturalWidth).map(img => `${img.getAttribute("src") || img.getAttribute("srcset")} didn't load`);
+  for (const video of seen("video[poster]")) if (!await loads(video.poster)) lost.push(`${video.getAttribute("poster")} didn't load`);
   if (slide.querySelector('.scene[data-state="failed"]')) lost.push("a scene didn't load, so its page shows a fallback");
   return { id: slide.id, title: slide.dataset.title || slide.id, lines, links, lost };
 }
@@ -64,8 +73,12 @@ export async function pdf(browser, index, out, { steps, extras, slides: selector
   try {
     await page.addStyleTag({ content: ".deck-nav,.progress,.badge,.deck-hint{visibility:hidden!important}" });
     const picked = await slideList(page, { extras: true, selectors }), slides = picked.filter(s => extras || !s.hidden), pages = [];
+    const goTo = (id, stepMode) => page.evaluate(([id, stepMode]) => Deck.goTo(document.getElementById(id), { stepMode }), [id, stepMode]);
+    // Opening an extra puts the extras in the flow. Do it first, so that every footer counts the same slides.
+    const extra = slides.find(s => s.hidden);
+    if (extra) await goTo(extra.id, "start");
     for (const { id } of slides) {
-      await page.evaluate(([id, steps]) => Deck.goTo(document.getElementById(id), { stepMode: steps ? "start" : "end" }), [id, steps]);
+      await goTo(id, steps ? "start" : "end");
       // Press by press while the slide has steps left: a scene that doesn't load takes its own away.
       const press = () => page.evaluate(() => { const s = Deck.current(), more = Number(s.dataset.shown) < Deck.stepGroups(s).length; if (more) Deck.next(); return more; });
       for (let tag = "h1"; tag === "h1" || await press(); tag = "p") {
@@ -73,9 +86,11 @@ export async function pdf(browser, index, out, { steps, extras, slides: selector
         await page.waitForFunction(() => [...Deck.current().querySelectorAll(".scene")].every(f => f.dataset.state === "failed" || f.dataset.sceneAt === String(f.querySelectorAll(".scene-step.is-shown").length)), null, { timeout: 15000 })
           .catch(() => errors.push(`#${id}: a scene never drew its step, so the page shows what was there`));
         await page.waitForTimeout(150);
-        const { lost, ...read } = await page.evaluate(readSlide);
+        const picture = await page.screenshot({ type: "jpeg", quality: 80 }), { lost, ...read } = await page.evaluate(readSlide);
+        // A step can lead away, even to an extra nobody asked for.
+        if (read.id !== id) { errors.push(`#${id}: a step went on to #${read.id}, so there is no page for it`); break; }
         errors.push(...lost.map(what => `#${id}: ${what}`));
-        pages.push({ ...read, tag, picture: (await page.screenshot({ type: "jpeg", quality: 80 })).toString("base64") });
+        pages.push({ ...read, tag, picture: picture.toString("base64") });
       }
     }
     for (const p of pages) p.links = p.links.filter(l => l.href[0] !== "#" || slides.some(s => `#${s.id}` === l.href));
@@ -85,7 +100,10 @@ export async function pdf(browser, index, out, { steps, extras, slides: selector
 body{margin:0}section{position:relative;width:${width}px;height:${height}px;overflow:hidden;break-inside:avoid}section + section{break-before:page}
 section > *{position:absolute;left:0;top:0;margin:0;white-space:pre;font-size:12px}img{width:100%;height:100%}
 </style>${pages.map(section).join("")}`, { waitUntil: "load" });
-      await page.pdf({ path: out, preferCSSPageSize: true, printBackground: true, tagged: true, outline: true });
+      // Beside its place first: `out` may be a link to the deck itself, and a run that fails leaves the PDF you had.
+      const draft = `${out}.${process.pid}.tmp`;
+      try { await page.pdf({ path: draft, preferCSSPageSize: true, printBackground: true, tagged: true, outline: true }); await rename(draft, out); }
+      finally { await rm(draft, { force: true }); }
     }
     return { pages, left: picked.filter(s => !slides.includes(s)).map(s => s.id), problems: [...new Set(errors)] };
   } finally { await context.close(); }

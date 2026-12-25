@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { link, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -95,17 +95,17 @@ for (const engine of ["chromium", "webkit"]) test(`${engine}: at a fixed size, C
 });
 
 // A deck on disk, because the PDF tool opens files.
-async function deckOnDisk(t, body) {
+async function deckOnDisk(t, body, scripts = "") {
   const dir = await mkdtemp(join(tmpdir(), "talk-deck-pdf-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  await writeFile(join(dir, "index.html"), deckPage(body).replaceAll('="/', `="${pathToFileURL(resolve("."))}/`));
+  await writeFile(join(dir, "index.html"), deckPage(body).replaceAll('="/', `="${pathToFileURL(resolve("."))}/`).replace("</body>", scripts + "</body>"));
   return { index: join(dir, "index.html"), out: join(dir, "slides.pdf") };
 }
 
 test("npm run pdf writes a page per slide with the text and links its picture shows, or a page per press", async t => {
   const rows = Array.from({ length: 100 }, (_, i) => `<li>row${i + 1}</li>`).join("");
   const { index, out } = await deckOnDisk(t, [
-    slide("one", `<p data-step>now with <b>a word</b> in bold</p><p data-step-hide="1">before</p><p><a href="https://example.com/">web</a> <a href="mailto:me@example.com">mail</a> <a href="#two">next</a> <a href="#extra">extra</a> <a href="plan.docx">file</a></p><aside class="notes">private</aside>`),
+    slide("one", `<p data-step>now with <b>a word</b> in bold</p><p data-step-hide="1">before</p><p><a href="https://example.com/">web</a> <a href="mailto:me@example.com">mail</a> <a href="#two">next</a> <a href="#extra">extra</a> <a href="plan.docx">file</a></p><p style="display:contents">boxless</p><div style="width:120px;overflow:hidden"><a href="https://example.com/wide" style="display:block;width:400px">wide</a></div><aside class="notes">private</aside>`),
     slide("extra", "", "data-hidden"),
     slide("two", `<div class="walk" style="--rows:10"><figure class="code"><ol>${rows}</ol></figure><ol class="walk-notes"><li data-step data-lines="2">start</li><li data-step data-lines="100">end</li></ol></div>`)
   ].join(""));
@@ -113,9 +113,10 @@ test("npm run pdf writes a page per slide with the text and links its picture sh
   const file = read(await readFile(out)), words = p => p.lines.map(l => l.text).join(" ");
   assert.deepEqual([file.pages, file.sizes], [2, ["/MediaBox [0 0 1440 810]"]], "a long listing doesn't make more pages");
   assert.deepEqual([pages.map(p => p.id), left, problems], [["one", "two"], ["extra"], []]);
-  assert.match(words(pages[0]), /now with a word in bold/);
+  assert.match(words(pages[0]), /now with a word in bold.*\bboxless\b/);
   assert.doesNotMatch(words(pages[0]), /before|private/);
-  assert.deepEqual(pages[0].links.map(l => l.href), ["https://example.com/", "mailto:me@example.com", "#two"], "links that lead somewhere from the PDF");
+  assert.deepEqual(pages[0].links.map(l => l.href), ["https://example.com/", "mailto:me@example.com", "#two", "https://example.com/wide"], "links that lead somewhere from the PDF");
+  assert.equal(pages[0].links.at(-1).width, 120, "as much of a link as can be seen");
   assert.match(file.text, /\/URI \(https:\/\/example\.com\/\)/);
   assert.match(words(pages[1]), /row100\b.*\bend\b/);
   assert.doesNotMatch(words(pages[1]), /row2\b|start/, "lines that have scrolled away");
@@ -124,15 +125,26 @@ test("npm run pdf writes a page per slide with the text and links its picture sh
   assert.match(words(steps.pages[0]), /before/);
 });
 
-test("npm run pdf says what is missing from a page", async t => {
+test("npm run pdf says what is missing from a page, and not what nobody sees", async t => {
   const { index, out } = await deckOnDisk(t, [
-    slide("picture", `<img src="gone.png" alt="">`),
+    slide("picture", `<img src="gone.png" alt=""><img src="unseen.png" alt="" hidden><aside class="notes"><img src="note.png" alt=""></aside>`),
+    slide("sharp", `<img srcset="gone@1x.png 1x" alt="">`),
+    slide("clip", `<video poster="gone.jpg" preload="none"></video>`),
     slide("scene", `<figure class="scene" data-steps="2" data-timeout="300"><iframe class="scene-frame" data-src="gone.html" title="Gone"></iframe></figure>`),
     slide("next", "")
-  ].join(""));
+  ].join(""), `<script src="gone.js"></script>`);
   const { pages, problems } = await pdf(engines.chromium, index, out, { steps: true });
-  assert.deepEqual(pages.map(p => p.id), ["picture", "scene", "next"], "no page for a step nobody can see, and none of another slide");
-  assert.match(problems.join("\n"), /#picture: gone\.png.*\n#scene: /);
+  assert.deepEqual(pages.map(p => p.id), ["picture", "sharp", "clip", "scene", "next"], "no page for a step nobody can see, and none of another slide");
+  assert.deepEqual(problems.map(p => p.split(/ (?:didn't|never) /)[0]), ["gone.js", "#picture: gone.png", "#sharp: gone@1x.png 1x", "#clip: gone.jpg", "#scene: a scene"]);
+});
+
+test("npm run pdf stays with the slides it was asked for, and every footer counts the same ones", async t => {
+  const { index, out } = await deckOnDisk(t, slide("one", "") + slide("go", `<p data-step>on</p><p data-step>and on</p>`) + slide("extra", "", "data-hidden") + slide("two", ""),
+    `<script>Deck.use({ name: "away", step(els, slide) { if (slide.id === "go") Deck.goTo(document.getElementById("extra")); } })</script>`);
+  const { pages, problems } = await pdf(engines.chromium, index, out, { slides: "go", steps: true });
+  assert.deepEqual([pages.map(p => p.id), problems], [["go"], ["#go: a step went on to #extra, so there is no page for it"]]);
+  const all = await pdf(engines.chromium, index, out, { slides: "one,extra,two", extras: true });
+  assert.deepEqual(all.pages.map(p => p.lines.map(l => l.text).join(" ").match(/\d+ \/ \d+/)[0]), ["1 / 4", "3 / 4", "4 / 4"]);
 });
 
 test("npm run pdf from the command line", async t => {
@@ -144,6 +156,14 @@ test("npm run pdf from the command line", async t => {
   assert.deepEqual([wrong.code, /ends in \.pdf/.test(wrong.stderr)], [1, true], "a slip in the arguments never writes over the deck");
   const { code, stdout } = await run(out);
   assert.deepEqual([code, /slides\.pdf: 1 page,/.test(stdout)], [0, true]);
+  const deck = await readFile(index, "utf8");
+  for (const alias of [symlink, link]) {
+    await rm(out);
+    await alias(index, out);
+    assert.equal((await run()).code, 0);
+    assert.deepEqual([await readFile(index, "utf8") === deck, (await readFile(out)).subarray(0, 5).toString()], [true, "%PDF-"], "a link to the deck under the PDF's name");
+  }
+  assert.deepEqual((await readdir(dirname(out))).filter(f => /tmp/.test(f)), []);
   const extra = await run(out, "--slides", "extra");
   assert.deepEqual([extra.code, /Left out, as presenter extras: extra\./.test(extra.stdout)], [1, true]);
 });
