@@ -47,7 +47,10 @@ a{color:inherit}
 :where(:root[data-text="room"]) .slide{text-wrap:pretty}
 :where(:root[data-text="room"]) .slide [data-type]{text-wrap:wrap} /* typed text keeps its lines while it grows */
 :where(:root[data-text="room"]) :is(.title,.close-title){text-wrap:balance}
-:where(:root[data-text="room"]) :is(.title,.close-title) em{display:inline-block;padding-block:.12em;margin-block:-.12em}
+/* Not in Firefox, which balances a title as if such a piece were a single letter and leaves one word alone on the first line. */
+@supports not (-moz-appearance:none){
+  :where(:root[data-text="room"]) :is(.title,.close-title) em{display:inline-block;padding-block:.12em;margin-block:-.12em}
+}
 .title--wide{max-width:none}
 .title--small{font-size:clamp(1.8rem,3vw,3.2rem)}
 .sub{--rise:1;font-size:clamp(1.1rem,1.75vw,1.95rem);line-height:1.32;color:var(--muted);max-width:44ch;margin:2.4vh 0 0;letter-spacing:-.01em}
