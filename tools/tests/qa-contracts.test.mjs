@@ -383,16 +383,16 @@ async function author(tool, dir, ...args) {
   return r;
 }
 
-test("upgrade refreshes this repo's scripts and keeps the owner's, also under a name this repo uses", async t => {
+test("upgrade adds the commands a deck lacks and keeps every one its owner wrote", async t => {
   const deck = join(await authoringFixture(t), "talk"), file = join(deck, "package.json");
   assert.equal((await author("new", deck, "--title", "A talk")).status, 0);
-  const before = JSON.parse(await readFile(file, "utf8"));
-  await writeFile(file, JSON.stringify({ ...before, scripts: { ...before.scripts, qa: "node tools/qa.mjs --jobs 1", pdf: "decktape site/index.html", deploy: "surge site" } }));
+  const { words, ...scripts } = JSON.parse(await readFile(file, "utf8")).scripts;
+  const mine = { qa: "node tools/qa.mjs --jobs 1", pdf: "node tools/pdf.mjs && node tools/watermark.mjs", inline: "node tools/my-handout.mjs", deploy: "surge site" };
+  await writeFile(file, JSON.stringify({ ...JSON.parse(await readFile(file, "utf8")), scripts: { ...scripts, ...mine } }));
   const r = await author("upgrade", deck, "--write");
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /"pdf" stays as you wrote it\. This repo has one too: node tools\/pdf\.mjs/);
-  const { scripts } = JSON.parse(await readFile(file, "utf8"));
-  assert.deepEqual([scripts.qa, scripts.pdf, scripts.deploy], [before.scripts.qa, "decktape site/index.html", "surge site"]);
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")).scripts, { ...scripts, ...mine, words });
   assert.match((await author("upgrade", deck)).stdout, /up to date/);
 });
 
