@@ -1,4 +1,4 @@
-.threads{--rise:1;width:min(50vw,960px);max-width:100%;margin:0;font-family:var(--ui-font);color:var(--ui-ink)}
+.threads{--rise:1;width:min(50vw,960*var(--px,1px));max-width:100%;margin:0;font-family:var(--ui-font);color:var(--ui-ink)}
 .threads-app{display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr);height:var(--h,46vh);border-radius:var(--radius);overflow:hidden;background:var(--ui-bg);border:1px solid var(--ui-border);box-shadow:0 24px 60px -24px color-mix(in srgb,var(--accent) calc(var(--shot-glow) * 1.2),transparent),var(--drop)}
 .threads-side{display:flex;flex-direction:column;gap:.5vh;min-width:0;padding:1.8vh .9vw;background:color-mix(in srgb,var(--ui-ink) 5%,var(--ui-bg));border-right:1px solid var(--ui-border)}
 .threads-name{margin:0 0 .8vh;font:600 max(var(--text-floor,0px),clamp(.66rem,.82vw,.9rem))/1.2 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ui-muted)}

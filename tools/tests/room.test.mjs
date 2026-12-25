@@ -21,6 +21,17 @@ for (const engine of ["chromium", "webkit"]) test(`${engine}: room text grows th
   assert.deepEqual(await look(await openDeck(t, engine, deckPage(body, { text: "room" }), phone)), await look(await openDeck(t, engine, deckPage(body), phone)));
 });
 
+test("above 1920x1080 the boxes around the text grow with it", async t => {
+  const boxes = [".about-panel", ".about-links", ".presenter-panel", ".presenter-links", ".threads", ".scores", ".cover--center .text"];
+  const shares = async (width, height) => (await openDeck(t, "chromium", "", { path: "/examples/catalog/index.html?text=room", viewport: { width, height } })).evaluate(boxes => boxes.map(box => {
+    const el = document.querySelector(box);
+    if (!el) return `${box}: not in the catalog`;
+    Deck.goTo(el.closest(".slide"), { stepMode: "end" });
+    return `${box}: ${(el.offsetWidth / innerWidth).toFixed(2)}`;
+  }), boxes);
+  assert.deepEqual(await shares(2560, 1440), await shares(1920, 1080));
+});
+
 test("?text=room tries it on any deck, and ?text=off shows a room deck without it", async t => {
   const root = async (config, path) => (await openDeck(t, "chromium", deckPage(body, config), { path, viewport: { width: 1920, height: 1080 } })).evaluate(() => document.documentElement.dataset.text);
   assert.equal(await root({}, "/?text=room"), "room");

@@ -1,9 +1,10 @@
 @property --rise{syntax:"<integer>";inherits:false;initial-value:0}
-:root{--accent:var(--a1);--ease:cubic-bezier(.2,.7,.2,1);--ui:1rem}
+:root{--accent:var(--a1);--ease:cubic-bezier(.2,.7,.2,1);--ui:1rem;--px:1px}
 /* "text": "room" in the config. The type sizes are clamp(rem, vw, rem), and their rem minimum is a phone's size: 11px of a
    1080px slide. Here the rem grows with the slide instead, so the smallest text is 24px at 1920x1080 and every size keeps
-   its share of a larger screen. Phones keep 16px, and the controls (--ui) keep theirs. */
-:root[data-text="room"]{--ui:16px;--text-floor:.7rem;font-size:max(100%,min(1.79vw,3.18vh))}
+   its share of a larger screen. Phones keep 16px, and the controls (--ui) keep theirs. --px is a pixel that grows
+   in the same way above 1920x1080, for widths that hold type. */
+:root[data-text="room"]{--ui:16px;--px:max(1px,1rem/34.344);--text-floor:.7rem;font-size:max(100%,min(1.79vw,3.18vh))}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:clip;-webkit-font-smoothing:antialiased}
 /* iOS Safari's text autosizing inflates some text in a deck framed at 1920x1080 and scaled down, so code and numbers overflow. */

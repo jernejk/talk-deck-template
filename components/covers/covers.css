@@ -22,7 +22,7 @@
 .cover-links a b{font-weight:500;font-size:max(var(--text-floor,0px),.85em);color:var(--accent)}
 
 .cover--center{align-items:center;text-align:center;padding-right:7vw}
-.cover--center .text{display:flex;flex-direction:column;align-items:center;max-width:min(84vw,1400px)}
+.cover--center .text{display:flex;flex-direction:column;align-items:center;max-width:min(84vw,1400*var(--px,1px))}
 .cover--center .title{margin-top:2.4vh}
 .cover--center .cover-meta{justify-content:center;margin-top:4vh}
 .cover-rule{--rise:1;width:6vw;height:max(3px,.3vw);margin:3.6vh 0 0;background:var(--accent);border-radius:999px}
