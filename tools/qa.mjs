@@ -296,6 +296,44 @@ function watch(page, where, problems, warnings) {
   return watchPage(page, where, problems, warnings);
 }
 
+// What the open slide's layout looks like now. Runs in the page.
+function layout([id, checked, motion]) {
+  const slide = document.getElementById(id);
+  const vw = innerWidth, vh = innerHeight;
+  const scrolls = ["auto", "scroll"].includes(getComputedStyle(slide).overflowY);
+  const foot = slide.querySelector(".slide-foot");
+  const footTop = foot && getComputedStyle(foot).display !== "none" ? foot.getBoundingClientRect().top : vh;
+  const out = [];
+  slide.querySelectorAll(checked).forEach(el => {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || el.closest(".fan .shot, .inset")) return;
+    if (r.right > vw + 1 || r.left < -1 || (!scrolls && (r.bottom > footTop + 1 || r.top < -1)))
+      out.push(`${el.className.split(" ")[0]} [${Math.round(r.left)},${Math.round(r.top)} → ${Math.round(r.right)},${Math.round(r.bottom)}] foot ${Math.round(footTop)}`);
+  });
+  slide.querySelectorAll(".code ol").forEach(ol => { if (ol.scrollWidth > ol.clientWidth + 1) out.push(`code line clipped by ${ol.scrollWidth - ol.clientWidth}px`); });
+  const imgs = [...slide.querySelectorAll("img")].filter(img => !img.complete || img.naturalWidth === 0).map(img => img.src);
+  const videos = [...slide.querySelectorAll("video")].filter(v => v.error || v.readyState < 1 || (motion && v.closest(".video") && (v.paused || v.currentTime === 0))).map(v => v.currentSrc || v.src);
+  const scroll = (!scrolls && slide.scrollHeight > slide.clientHeight + 1) || slide.scrollWidth > slide.clientWidth + 1;
+  // Lines are counted from text fragments only: an element box (a block <em>) would otherwise count as a line of its own.
+  const lineCount = el => {
+    const size = parseFloat(getComputedStyle(el).fontSize) || 16, tops = [];
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode());) {
+      if (!n.textContent.trim()) continue;
+      const r = document.createRange();
+      r.selectNodeContents(n);
+      for (const box of r.getClientRects()) if (box.width) tops.push(box.top);
+    }
+    tops.sort((a, b) => a - b);
+    return tops.reduce((acc, t) => t - acc.last > size * .5 ? { n: acc.n + 1, last: t } : acc, { n: 0, last: -Infinity }).n;
+  };
+  const title = slide.querySelector("h2.title:not(.title--stack)");
+  const em = title?.querySelector("em");
+  const titleLines = title?.getBoundingClientRect().width ? lineCount(title) : 0;
+  const emSplit = em ? lineCount(em) > 1 : false;
+  return { out, imgs, videos, scroll, scrolls, titleLines, emSplit };
+}
+
 // One job = one deck in one template at one size. Each job returns its own findings, and they are merged in job order, so --jobs never changes the report.
 async function render(deck, theme, [w, h]) {
   const found = { problems: [], warnings: [], qrShots: [], artifacts: [], checkedIds: [], qrIds: [] };
@@ -313,48 +351,20 @@ async function render(deck, theme, [w, h]) {
   const shots = [];
   for (const [i, id] of ids.entries()) {
     if (!deck.selectedIds.includes(id)) continue;
+    // A slide that swaps blocks (data-step-hide) has another layout before each swap, and every one must fit.
+    for (const step of await page.evaluate(id => document.getElementById(id)._parts?.slice(1).map(part => part.from - 1) ?? [], id)) {
+      await page.evaluate(([id, step]) => { const slide = document.getElementById(id); Deck.goTo(slide); while (Number(slide.dataset.shown) < step) Deck.next(); }, [id, step]);
+      await page.waitForTimeout(opt.motion ? 1700 : 120);
+      const { out, scroll } = await page.evaluate(layout, [id, CHECKED, false]);
+      if (out.length || scroll) found.problems.push({ where: `${where} #${id}, step ${step}`, out, scroll });
+    }
     await page.evaluate(id => Deck.goTo(document.getElementById(id), { stepMode: "end" }), id);
     if (deck.info.slides.find(s => s.id === id).features.length) {
       try { await readySlide(page, id); }
       catch (e) { found.problems.push({ where: `${where} #${id}`, check: "readiness", errors: [e.message] }); }
     }
     await page.waitForTimeout(opt.motion ? 1700 : 120);
-    const report = await page.evaluate(([id, checked, motion]) => {
-      const slide = document.getElementById(id);
-      const vw = innerWidth, vh = innerHeight;
-      const scrolls = ["auto", "scroll"].includes(getComputedStyle(slide).overflowY);
-      const foot = slide.querySelector(".slide-foot");
-      const footTop = foot && getComputedStyle(foot).display !== "none" ? foot.getBoundingClientRect().top : vh;
-      const out = [];
-      slide.querySelectorAll(checked).forEach(el => {
-        const r = el.getBoundingClientRect();
-        if (r.width === 0 || el.closest(".fan .shot, .inset")) return;
-        if (r.right > vw + 1 || r.left < -1 || (!scrolls && (r.bottom > footTop + 1 || r.top < -1)))
-          out.push(`${el.className.split(" ")[0]} [${Math.round(r.left)},${Math.round(r.top)} → ${Math.round(r.right)},${Math.round(r.bottom)}] foot ${Math.round(footTop)}`);
-      });
-      slide.querySelectorAll(".code ol").forEach(ol => { if (ol.scrollWidth > ol.clientWidth + 1) out.push(`code line clipped by ${ol.scrollWidth - ol.clientWidth}px`); });
-      const imgs = [...slide.querySelectorAll("img")].filter(img => !img.complete || img.naturalWidth === 0).map(img => img.src);
-      const videos = [...slide.querySelectorAll("video")].filter(v => v.error || v.readyState < 1 || (motion && v.closest(".video") && (v.paused || v.currentTime === 0))).map(v => v.currentSrc || v.src);
-      const scroll = (!scrolls && slide.scrollHeight > slide.clientHeight + 1) || slide.scrollWidth > slide.clientWidth + 1;
-      // Lines are counted from text fragments only: an element box (a block <em>) would otherwise count as a line of its own.
-      const lineCount = el => {
-        const size = parseFloat(getComputedStyle(el).fontSize) || 16, tops = [];
-        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-        for (let n; (n = walk.nextNode());) {
-          if (!n.textContent.trim()) continue;
-          const r = document.createRange();
-          r.selectNodeContents(n);
-          for (const box of r.getClientRects()) if (box.width) tops.push(box.top);
-        }
-        tops.sort((a, b) => a - b);
-        return tops.reduce((acc, t) => t - acc.last > size * .5 ? { n: acc.n + 1, last: t } : acc, { n: 0, last: -Infinity }).n;
-      };
-      const title = slide.querySelector("h2.title:not(.title--stack)");
-      const em = title?.querySelector("em");
-      const titleLines = title?.getBoundingClientRect().width ? lineCount(title) : 0;
-      const emSplit = em ? lineCount(em) > 1 : false;
-      return { out, imgs, videos, scroll, scrolls, titleLines, emSplit };
-    }, [id, CHECKED, opt.motion]);
+    const report = await page.evaluate(layout, [id, CHECKED, opt.motion]);
     const { titleLines, emSplit, scrolls, ...checks } = report;
     if ((checks.out.length || checks.scroll) || checks.imgs.length || checks.videos.length) found.problems.push({ where: `${where} #${id}`, ...checks });
     // The catalog's placeholder titles wrap by design; real decks follow the two-line rule.
