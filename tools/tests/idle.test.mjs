@@ -31,8 +31,9 @@ const clashes = ids => {
   return [...new Set(found)];
 };
 
+const themes = (await readdir(new URL("../../templates/", import.meta.url), { withFileTypes: true })).filter(d => d.isDirectory()).map(d => d.name);
+
 test("no loop shares a property with another animation on its element, in any template", async t => {
-  const themes = (await readdir(new URL("../../templates/", import.meta.url), { withFileTypes: true })).filter(d => d.isDirectory()).map(d => d.name);
   const found = [];
   for (const theme of themes) {
     const p = await openDeck(t, "chromium", "", { path: `/examples/catalog/index.html?theme=${theme}`, reducedMotion: "no-preference" });
@@ -41,4 +42,23 @@ test("no loop shares a property with another animation on its element, in any te
     found.push(...(await p.evaluate(clashes, ids)).map(x => `${theme} ${x}`));
   }
   assert.deepEqual(found, []);
+});
+
+// Every slide with its steps shown and its entrance over: what is there and can't be seen. Sparks come and go.
+const unseen = () => Deck.slides().flatMap(slide => {
+  Deck.goTo(slide, { stepMode: "end" });
+  slide.getAnimations({ subtree: true }).forEach(a => { if (a.effect.getComputedTiming().endTime !== Infinity) a.finish(); });
+  return [...slide.querySelectorAll("*")].flatMap((el, i) =>
+    el.checkVisibility() && getComputedStyle(el).opacity < .05 && !el.closest(".sparks") ? [`#${slide.id} ${i} .${el.getAttribute("class")}`] : []);
+});
+
+test("an entrance ends with everything the slide shows without motion, in any template", async t => {
+  const lost = [];
+  for (const theme of themes) {
+    const open = reducedMotion => openDeck(t, "chromium", "", { path: `/examples/catalog/index.html?theme=${theme}`, reducedMotion });
+    const [moving, still] = await Promise.all([open("no-preference"), open("reduce")]);
+    const without = new Set(await still.evaluate(unseen));
+    lost.push(...(await moving.evaluate(unseen)).filter(x => !without.has(x)).map(x => `${theme} ${x}`));
+  }
+  assert.deepEqual(lost, []);
 });
