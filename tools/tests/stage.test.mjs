@@ -134,6 +134,8 @@ for (const engine of ["chromium", "webkit"]) {
 
     await p.locator('.deck-nav [data-action="overview"]').click();
     await p.keyboard.press("Escape");
+    // A dialog reports that it closed with the next frame, and only then hands the focus back. A test can type faster than that.
+    await p.evaluate(() => new Promise(done => requestAnimationFrame(() => setTimeout(done))));
     await p.keyboard.press(" ");
     assert.equal(await p.locator("#overview").evaluate(d => d.open), false, "Space doesn't open the list again");
     assert.equal(await where(p), "one/2");
