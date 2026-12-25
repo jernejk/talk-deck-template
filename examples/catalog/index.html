@@ -966,6 +966,18 @@
   </aside>
 </section>
 
+<section class="slide" id="big-number" data-layout="statement" data-ghost="off" data-section="How it works" data-title="840 ms, every time">
+  <div class="eyebrow">One measured number</div>
+  <p class="stat stat--big"><strong data-morph="baseline" data-n="measured.baseline.ms" data-n-format="ms"></strong></p>
+  <h2 class="title title--small">One request. <em>Every single time.</em></h2>
+  <p class="sub">Median of <span data-n="measured.runs" data-n-format="int"></span> runs. Sample data.</p>
+  <aside class="notes">
+    <p class="src">Pattern <code>big-number</code>: One measured number, as large as the slide allows, that travels into the chart on the next slide. Add it with <code>npm run add -- &lt;deck&gt; big-number</code>.</p>
+    <p><b>3:40–3:50.</b> Let the number stand for a second before you explain it. Next: the same number moves into the chart, and the fixes line up under it.</p>
+    <p class="src">The number comes from <code>data/numbers.json</code> (<code>data-n</code>), like every figure here. It has <code>data-morph="baseline"</code>, and so has the first figure on the next slide: elements with the same name on two slides are one to the eye, so it travels from here to there. For a number of more than seven characters, set a smaller <code>--size</code> on the <code>.stat--big</code>.</p>
+  </aside>
+</section>
+
 <section class="slide" id="measured" data-layout="list" data-section="How it works" data-title="Three versions, one batch">
   <div class="eyebrow">Measured numbers</div>
   <h2 class="title title--wide">Three versions. <em>One batch.</em></h2>
@@ -973,7 +985,7 @@
     <div class="numbers-row">
       <span>Baseline</span>
       <span class="numbers-track"><i class="numbers-bar" data-n-width="measured.baseline.ms" data-n-max="1000"></i></span>
-      <b data-n="measured.baseline.ms" data-n-format="ms"></b>
+      <b data-morph="baseline" data-n="measured.baseline.ms" data-n-format="ms"></b>
     </div>
     <div class="numbers-row" data-step style="--c:var(--a2)">
       <span>With an index</span>
@@ -989,7 +1001,7 @@
   </div>
   <aside class="notes">
     <p class="src">Pattern <code>measured</code>: Bars and figures read from the deck's number ledger, one batch per chart. Add it with <code>npm run add -- &lt;deck&gt; measured</code>.</p>
-    <p><b>3:40–4:20.</b> One row per Space. Say what the bar measures first (median request time), then the number, then the ratio. Every figure on this slide comes from <code>data/numbers.json</code>, so rewriting the story never touches a measurement.</p>
+    <p><b>3:50–4:20.</b> One row per Space. Say what the bar measures first (median request time), then the number, then the ratio. Every figure on this slide comes from <code>data/numbers.json</code>, so rewriting the story never touches a measurement.</p>
     <p class="src">Elements with <code>data-n="path"</code> show that value, shaped by <code>data-n-format</code> (<code>int</code>, <code>ms</code>, <code>s</code>, <code>percent</code>, <code>ratio</code> …); <code>data-n-width</code> and <code>data-n-max</code> size a bar. <code>data-n-group</code> marks values that must come from one batch: <code>npm run numbers</code> fails if they don’t. An unmeasured value shows as a hatched TBD.</p>
   </aside>
 </section>

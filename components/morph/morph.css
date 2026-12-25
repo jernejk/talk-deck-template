@@ -1,0 +1,5 @@
+/* Elements with the same data-morph on two slides are one object to the eye: it travels from its old place to its new one.
+   The new slide is there at once, so that the traveller is never see-through. */
+.slide.is-active.is-morphing{transition:none}
+/* The traveller and what it sits in skip their own entrance. */
+.slide .is-traveller{animation:none!important}

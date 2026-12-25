@@ -29,6 +29,16 @@ The cover, speaker and close slides carry `data-fill` markers (`title`, `event`,
 
 A name that matches no step on the slide never fires, and `npm run lint` warns about it (`step-refs`). Print shows each slide at its end state, so step-hidden elements and stepped-off footers are left out. The `make-room` pattern shows both.
 
+## Carrying an object to the next slide
+
+Give an element on two slides the same `data-morph="name"`, and it travels from its old place and size to the new one while the rest of the slide changes around it. It works in both directions. Use it when the thing is the same thing: a number that becomes the first bar of a chart, a screenshot that shrinks to make room for its explanation, a part of a diagram that becomes the next diagram.
+
+- Text and pictures keep their shape. A text scales with its font size, so keep the wording the same; a picture scales with its width, so keep its proportions.
+- An element inside a step that isn't shown yet doesn't travel.
+- One or two objects a slide are enough. Reduced motion changes the slide as usual.
+
+`big-number` and `measured` show it.
+
 ## Layouts
 
 Every pattern names its shape, so you can see at a glance which slides look alike. Vary the layout between neighbouring slides: a `media` slide after a `media` slide reads as one long slide. The layout is a label for people and tools. It doesn't change how the slide renders, and it isn't a class: a `media` slide often uses `.split` too.
@@ -125,7 +135,8 @@ It warns, but still writes, when two neighbouring slides share a layout, when th
 | `exercise` | split | A workshop task with three steps, a hint and a countdown timer | facts, timer |
 | `rule` | table | A table whose columns reveal one step at a time | ledger |
 | `at-a-glance` | columns | KPI cards that build up one at a time, with a note | kpis |
-| `measured` | list | Bars and figures read from the deck's number ledger, one batch per chart | numbers |
+| `big-number` | statement | One measured number, as large as the slide allows, that travels into the chart on the next slide | morph, numbers, stats |
+| `measured` | list | Bars and figures read from the deck's number ledger, one batch per chart | morph, numbers |
 | `numbers` | media | Count-up stats next to a phone capture | count, phone, stats |
 | `poll` | columns | Poll results as big percentages, with who answered | count, stats |
 | `quote` | split | A real quote, with the chat that followed | bubbles, quote |

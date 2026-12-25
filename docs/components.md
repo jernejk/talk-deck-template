@@ -70,6 +70,7 @@ The core (`core/deck.css`, `core/deck.js`) owns the slide frame, base type (`.ey
 | `memo` | Transcript with annotated mistakes | `figure.memo > .label + .wave[data-n] + p > mark > i` | yes |
 | `milestones` | Horizontal timeline of dots | `ol.milestones > li > time + strong + span` (`--n` columns, `--c` per item, `.is-now`, `data-step`) | |
 | `mock` | Drawn app card with tiles | `.mock > .mock-title + .mock-sub + .tiles > .tile` (`--t`, `.is-hit`) | |
+| `morph` | One object on two slides: an element travels from its place on the slide before to its place on this one, forwards and back | `data-morph="name"` on one element of each slide; see [slides.md](slides.md#carrying-an-object-to-the-next-slide) | |
 | `motion` | Animated helpers for drawn SVG diagrams: strokes that draw in, a pulse, orbiting dots and dots that travel along a path; they stop off the slide and stand still with reduced motion. Recipes in [motion.md](motion.md) | `figure.motion > svg + figcaption > b` (`--w`, `--h`; `.mx-node`, `.mx-hub`, `.mx-line`); `path.mx-draw[pathLength="1"]` (`--t`, `--d`, on a step it draws when revealed); `.mx-pulse` (`--t`, `--d`, `--s`); `g.mx-orbit[transform] > circle` (`--r`, `--t`, `--i`); `g.mx-travel > path + circle` (`--t`, `--i`); `--c` colours any of them | yes |
 | `numbers` | Number ledger: elements show values from the deck's `data/numbers.json`, so a story rewrite never touches a measurement; unmeasured values read TBD; `npm run numbers` checks them (docs/numbers.md) | `[data-n="path"]` (`data-n-format` `int` `decimal` `ms` `s` `duration` `percent` `ratio` `raw`, `data-n-digits`, `data-n-per`, `data-n-tbd`), `[data-n-width="path"]` (`data-n-max`, sets `--n-w`), `[data-n-hide-tbd="path"]`, `[data-n-group="chart"]`; `.numbers > .numbers-row > span + .numbers-track > .numbers-bar + b`, `.numbers-note` | yes |
 | `pet` | Pixel sprite in four poses; templates bring their own images, and the default is a drawn robot | `i.pet[data-pose="wave"]` (`coding`, `thinking`, `facepalm`), `.pet--corner`, `--pw`; `p.pet-say` speech bubble (`--tail`); `ol.pets > li > p.pet-say + i.pet + b + span` lineup; `"petWalk": true` in the config walks the pet along the progress bar | yes |
@@ -90,7 +91,7 @@ The core (`core/deck.css`, `core/deck.js`) owns the slide frame, base type (`.ey
 | `shot` | Screenshot with caption; click to zoom | `figure.shot > img + figcaption > b` (`--h`), `.swap`, `.inset` | yes |
 | `srcline` | One line above the footer that names where the slide’s numbers came from | `p.srcline` with an optional `b` label | |
 | `stages` | Stage cards with the current one lit | `ol.stages > li` (`strong`, `span`, `i.pin[aria-hidden]`); `li.is-current`, or with `data-step` the last revealed is current | |
-| `stats` | Big numbers | `.stats > .stat` (`--n`, `--w`), `.counters` | |
+| `stats` | Big numbers | `.stats > .stat` (`--n`, `--w`), `.counters`; `.stat--big > strong` for one number that fills the slide (`--size`) | |
 | `sticker` | Tilted label | `.sticker` (`small`), often `data-step` | |
 | `strip` | Three to five captioned images with a metric row | `.strip > figure > img + .strip-badge + figcaption > b` (`--n`, `--h`), `.strip-metrics > div > b + span` | |
 | `tags` | Pills, ticks and colour legends | `.tags > span > b`, `.chips > span`, `.legend > span` (`--c`) | |

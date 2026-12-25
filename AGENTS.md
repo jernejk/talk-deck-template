@@ -48,6 +48,7 @@ In the template repo, `core/`, `components/`, `slides/` and `templates/` are the
 | `data-step-hide="name"` | Fades and leaves the layout when that step is shown (or the n-th step: `"2"`), so the step can take its place; back on the way back. The title stays still |
 | `data-chrome-off="name"` on a slide | The footer steps aside from that step on, for late content near the bottom |
 | `data-lang="ts"` | On a `.code` or `.diff` card, a slide or `<body>`: colours its code for you (`csharp`, `sql`, `js`/`ts`, `json`, `sh`, `auto`; `off` opts out). Colours follow the dark or light code theme (`data-code-theme="light"` on a slide or card lights just that part) |
+| `data-morph="name"` | On one element of two neighbouring slides: it travels from its place on the first to its place on the second, and back |
 | `data-count="83"` | Counts up from zero when the slide opens |
 | `data-type="…"` | Types the text when shown (`data-delay` ms, `data-ph` placeholder) |
 | `data-pose` on `.pet` | Which pet pose the template shows: `wave`, `coding`, `thinking`, `facepalm` |

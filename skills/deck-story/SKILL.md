@@ -72,7 +72,7 @@ A slide can hold a lot of information without feeling crowded, if it has one pla
 - **A picture for each mechanism.** When you explain how something works, draw it: boxes, arrows and the data that moves between them. Bullets are for lists, not for how things work.
 - **Reveal in the order you speak.** Use `data-step` to build a diagram one part at a time. The final frame can be dense because the room watched it grow.
 - **Label in place.** Put labels next to the thing they name. Avoid legends and footnotes.
-- **Motion that explains.** Animate what really moves: a request travelling a pipeline, a loop going round, a gate closing. Use the `motion` component (`docs/motion.md`). Drop motion that is only decoration.
+- **Motion that explains.** Animate what really moves: a request travelling a pipeline, a loop going round, a gate closing. Use the `motion` component (`docs/motion.md`). Drop motion that is only decoration. When a number, a picture or a part of a diagram carries over to the next slide, `data-morph` moves it there, so the room sees that it is the same thing (`docs/slides.md`).
 - **Reuse a diagram.** Draw the system once, then come back to the same drawing with a different part lit. The room learns the map once and then follows you around it.
 
 ## 6. Make it feel alive
