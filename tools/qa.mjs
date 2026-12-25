@@ -331,7 +331,24 @@ function layout([id, checked, motion]) {
   const em = title?.querySelector("em");
   const titleLines = title?.getBoundingClientRect().width ? lineCount(title) : 0;
   const emSplit = em ? lineCount(em) > 1 : false;
-  return { out, imgs, videos, scroll, scrolls, titleLines, emSplit };
+  // Text that the edge of a box cuts through, such as a log one line too long for its card. The letters fill about the
+  // middle 70% of their line.
+  const cut = new Set(), texts = document.createTreeWalker(slide, NodeFilter.SHOW_TEXT), range = document.createRange();
+  for (let n; (n = texts.nextNode());) {
+    const host = n.parentElement;
+    if (!n.data.trim() || host.closest("aside.notes, svg, select") || !host.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    range.selectNodeContents(n);
+    for (let el = host; el !== slide; el = el.parentElement) {
+      if (getComputedStyle(el).overflow === "visible") continue;
+      const box = el.getBoundingClientRect();
+      for (const r of range.getClientRects()) {
+        const high = (Math.min(r.bottom - r.height * .15, box.bottom) - Math.max(r.top + r.height * .15, box.top)) / (r.height * .7);
+        const wide = (Math.min(r.right, box.right) - Math.max(r.left, box.left)) / r.width;
+        if (r.width > 4 && high > .02 && wide > .02 && (high < .95 || wide < .985)) cut.add(n.data.trim().replace(/\s+/g, " ").slice(0, 60));
+      }
+    }
+  }
+  return { out, imgs, videos, scroll, scrolls, titleLines, emSplit, cut: [...cut] };
 }
 
 // One job = one deck in one template at one size. Each job returns its own findings, and they are merged in job order, so --jobs never changes the report.
@@ -376,8 +393,9 @@ async function render(deck, theme, [w, h]) {
     }
     await page.waitForTimeout(opt.motion ? 1700 : 120);
     const report = await page.evaluate(layout, [id, CHECKED, opt.motion]);
-    const { titleLines, emSplit, scrolls, ...checks } = report;
+    const { titleLines, emSplit, scrolls, cut, ...checks } = report;
     if ((checks.out.length || checks.scroll) || checks.imgs.length || checks.videos.length) found.problems.push({ where: `${where} #${id}`, ...checks });
+    for (const text of cut) found.warnings.push({ where: `${where} #${id}`, check: "cut-text", message: `the edge of a box cuts through “${text}”; shorten it or give it more room` });
     // The catalog's placeholder titles wrap by design; real decks follow the two-line rule.
     if (!scrolls && titleLines > 2 && deck.name !== "catalog") found.warnings.push({ where: `${where} #${id}`, check: "title-lines", message: `the title wraps to ${titleLines} lines; keep it to two` });
     else if (opt.titles && !scrolls && emSplit) found.warnings.push({ where: `${where} #${id}`, check: "title-break", message: "the <em> payoff breaks across lines; shorten it or put it on its own line" });

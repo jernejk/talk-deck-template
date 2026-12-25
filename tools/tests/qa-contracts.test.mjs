@@ -166,10 +166,12 @@ test("a slide that swaps blocks is checked before the swap as well as after", { 
   let result = await qa(root, "swap-too-tall", ["--slides", "swap", "--fast"], { code: 1 });
   assert.equal(result.json.problems.length, 1);
   assert.match(result.json.problems[0].where, /community 1920x1080 #swap, step 0$/);
-  await write("20vh", '<p data-step-hide="9">No step has this number, so I stay.</p>');
+  await write("20vh", '<p data-step-hide="9">No step has this number, so I stay.</p><p style="height:1.5lh;overflow:hidden">A whole line<br>and half of one</p>');
   result = await qa(root, "swap-fits", ["--slides", "swap", "--fast"], { code: 0 });
   assert.deepEqual(result.json.problems, []);
-  assert.ok(result.json.warnings.some(w => w.check === "step-refs"), JSON.stringify(result.json.warnings));
+  const warned = check => result.json.warnings.filter(w => w.check === check).map(w => w.message).join();
+  assert.match(warned("step-refs"), /="9" names no step/);
+  assert.match(warned("cut-text"), /^the edge of a box cuts through “and half of one”[^“]*$/);
 });
 
 test("real QA receipts distinguish full/scoped/fast, stale and tampered evidence", { timeout: 90000 }, async t => {
