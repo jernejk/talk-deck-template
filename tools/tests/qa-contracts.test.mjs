@@ -827,7 +827,7 @@ test("QA rejects an explicit repository deck outside the fingerprinted examples"
   await assert.rejects(readFile(join(output, "latest.json")), { code: "ENOENT" });
 });
 
-test("repository QA fingerprints ignore generated rehearsal folders", async t => {
+test("repository QA fingerprints ignore generated rehearsal folders, PDFs and single-file decks", async t => {
   const root = await authoringFixture(t);
   const deck = join(root, "examples", "keynote");
   const index = join(deck, "index.html");
@@ -838,6 +838,8 @@ test("repository QA fingerprints ignore generated rehearsal folders", async t =>
   const before = await fingerprint(plan, {});
   await mkdir(out);
   await writeFile(join(out, "rehearsal.mp4"), "generated video");
+  await writeFile(join(deck, "slides.pdf"), "generated PDF");
+  await writeFile(join(deck, "standalone.html"), "<title>Keynote</title>");
   assert.equal((await fingerprint(plan, {})).digest, before.digest);
   const excluded = join(out, "index.html");
   await writeFile(excluded, "<title>Excluded</title>");

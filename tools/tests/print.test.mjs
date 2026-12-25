@@ -2,11 +2,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { deckPage, openDeck, pattern, slide, where } from "./deck-page.mjs";
+import { pdf } from "../pdf.mjs";
+import { deckPage, engines, openDeck, pattern, slide, where } from "./deck-page.mjs";
 
 const read = pdf => {
   const text = pdf.toString("latin1");
@@ -66,18 +68,56 @@ for (const engine of ["chromium", "webkit"]) test(`${engine}: at a fixed size, C
   assert.match(await p.evaluate(() => getComputedStyle(document.body, "::after").content), /Ctrl\+P/);
 });
 
-test("npm run pdf writes a page per slide, or a page per press, with text and links behind the picture", async t => {
+// A deck on disk, because the PDF tool opens files.
+async function deckOnDisk(t, body) {
   const dir = await mkdtemp(join(tmpdir(), "talk-deck-pdf-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const pdf = async (...args) => {
-    const out = join(dir, `${args.length}.pdf`);
-    await promisify(execFile)(process.execPath, ["tools/pdf.mjs", "examples/starter", out, "--slides", "speaker,rule", ...args]);
-    return read(await readFile(out));
-  };
-  const { pages, sizes, text } = await pdf();
-  assert.equal(pages, 2);
-  assert.deepEqual(sizes, ["/MediaBox [0 0 1440 810]"]);
-  assert.match(text, /\/URI \(https:\/\/github\.com\/\)/);
-  assert.match(text, /\/ToUnicode/, "text you can search and copy");
-  assert.equal((await pdf("--steps")).pages, 4, "speaker, and rule with its two presses");
+  await writeFile(join(dir, "index.html"), deckPage(body).replaceAll('="/', `="${pathToFileURL(resolve("."))}/`));
+  return { index: join(dir, "index.html"), out: join(dir, "slides.pdf") };
+}
+
+test("npm run pdf writes a page per slide with the text and links its picture shows, or a page per press", async t => {
+  const rows = Array.from({ length: 100 }, (_, i) => `<li>row${i + 1}</li>`).join("");
+  const { index, out } = await deckOnDisk(t, [
+    slide("one", `<p data-step>now with <b>a word</b> in bold</p><p data-step-hide="1">before</p><p><a href="https://example.com/">web</a> <a href="mailto:me@example.com">mail</a> <a href="#two">next</a> <a href="#extra">extra</a> <a href="plan.docx">file</a></p><aside class="notes">private</aside>`),
+    slide("extra", "", "data-hidden"),
+    slide("two", `<div class="walk" style="--rows:10"><figure class="code"><ol>${rows}</ol></figure><ol class="walk-notes"><li data-step data-lines="2">start</li><li data-step data-lines="100">end</li></ol></div>`)
+  ].join(""));
+  const { pages, left, problems } = await pdf(engines.chromium, index, out);
+  const file = read(await readFile(out)), words = p => p.lines.map(l => l.text).join(" ");
+  assert.deepEqual([file.pages, file.sizes], [2, ["/MediaBox [0 0 1440 810]"]], "a long listing doesn't make more pages");
+  assert.deepEqual([pages.map(p => p.id), left, problems], [["one", "two"], ["extra"], []]);
+  assert.match(words(pages[0]), /now with a word in bold/);
+  assert.doesNotMatch(words(pages[0]), /before|private/);
+  assert.deepEqual(pages[0].links.map(l => l.href), ["https://example.com/", "mailto:me@example.com", "#two"], "links that lead somewhere from the PDF");
+  assert.match(file.text, /\/URI \(https:\/\/example\.com\/\)/);
+  assert.match(words(pages[1]), /row100\b.*\bend\b/);
+  assert.doesNotMatch(words(pages[1]), /row2\b|start/, "lines that have scrolled away");
+  const steps = await pdf(engines.chromium, index, out, { steps: true });
+  assert.deepEqual(steps.pages.map(p => p.id), ["one", "one", "two", "two", "two"]);
+  assert.match(words(steps.pages[0]), /before/);
+});
+
+test("npm run pdf says what is missing from a page", async t => {
+  const { index, out } = await deckOnDisk(t, [
+    slide("picture", `<img src="gone.png" alt="">`),
+    slide("scene", `<figure class="scene" data-steps="2" data-timeout="300"><iframe class="scene-frame" data-src="gone.html" title="Gone"></iframe></figure>`),
+    slide("next", "")
+  ].join(""));
+  const { pages, problems } = await pdf(engines.chromium, index, out, { steps: true });
+  assert.deepEqual(pages.map(p => p.id), ["picture", "scene", "next"], "no page for a step nobody can see, and none of another slide");
+  assert.match(problems.join("\n"), /#picture: gone\.png.*\n#scene: /);
+});
+
+test("npm run pdf from the command line", async t => {
+  const { index, out } = await deckOnDisk(t, slide("one", "") + slide("extra", "", "data-hidden"));
+  // This file holds a place for its browsers already, so the command needn't wait for one of its own.
+  const env = { ...process.env, TALK_DECK_RESOURCE_DIR: join(dirname(index), "locks") };
+  const run = (...args) => promisify(execFile)(process.execPath, ["tools/pdf.mjs", index, ...args], { env }).then(({ stdout }) => ({ code: 0, stdout }), ({ code, stdout, stderr }) => ({ code, stdout, stderr }));
+  const wrong = await run(index);
+  assert.deepEqual([wrong.code, /ends in \.pdf/.test(wrong.stderr)], [1, true], "a slip in the arguments never writes over the deck");
+  const { code, stdout } = await run(out);
+  assert.deepEqual([code, /slides\.pdf: 1 page,/.test(stdout)], [0, true]);
+  const extra = await run(out, "--slides", "extra");
+  assert.deepEqual([extra.code, /Left out, as presenter extras: extra\./.test(extra.stdout)], [1, true]);
 });

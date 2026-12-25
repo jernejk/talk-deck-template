@@ -43,7 +43,8 @@ export async function snapshot(paths, { examples } = {}) {
       if (examples && within(examples, label) && basename(label) === "rehearsal") return;
       files.push({ path: label + "/", directory: true });
       for (const name of (await readdir(path)).sort()) {
-        if ([".git", "node_modules", ".DS_Store"].includes(name)) continue;
+        // What npm run pdf and inline write beside the deck isn't part of it.
+        if ([".git", "node_modules", ".DS_Store", "slides.pdf", "standalone.html"].includes(name)) continue;
         await walk(join(path, name), join(label, name), ancestors);
       }
     } else if (info.isFile()) {
