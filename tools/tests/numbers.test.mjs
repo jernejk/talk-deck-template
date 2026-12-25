@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { chromium } from "playwright";
 import { REPO, deckHtml } from "../lib.mjs";
-import { initLedger, loadApi, mirrorText, scanBindings, usesNumbers, validateNumbers } from "../numbers-lib.mjs";
+import { initLedger, loadApi, mirrorText, patternSamples, scanBindings, usesNumbers, validateNumbers } from "../numbers-lib.mjs";
 import { checkDeck } from "../numbers.mjs";
 import { countWords, limitFor, words } from "../words.mjs";
 import { contrast } from "../contrast.mjs";
@@ -243,6 +245,21 @@ test("numbers --init: creates the ledger, loads the mirror once, merges a sample
   const second = await initLedger(index, { a: 1, group: { x: 2 } });
   assert.equal(second.scriptAdded, false);
   assert.deepEqual(JSON.parse(await readFile(join(dir, "data/numbers.json"), "utf8")), { a: 9, group: { y: 3, x: 2 } });
+});
+
+test("patterns that share a batch of sample numbers each bring theirs, in either order", async () => {
+  for (const names of [["measured", "big-number"], ["big-number", "statement", "measured"]]) {
+    const { measured } = await patternSamples(names);
+    assert.deepEqual([measured.baseline.ms, measured.indexed?.ms, measured.cached?.ms], [840, 210, 35], names.join());
+  }
+});
+
+test("npm run outline gives a deck with number slides its ledger", async t => {
+  const dir = await scratch(t), index = join(dir, "index.html"), outline = join(dir, "outline.json");
+  await writeFile(index, deckHtml({ title: "Outline", template: "community", lib: pathToFileURL(REPO).href + "/", slides: [] }));
+  await writeFile(outline, JSON.stringify({ slides: [{ pattern: "big-number", title: "Four times faster" }, { pattern: "measured", title: "Every version" }] }));
+  await promisify(execFile)(process.execPath, [join(REPO, "tools/outline.mjs"), dir, outline]);
+  assert.deepEqual((await checkDeck(index)).errors, []);
 });
 
 /* The checks that look at a rendered deck. */

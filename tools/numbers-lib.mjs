@@ -86,10 +86,26 @@ export function scanBindings(html) {
 
 export const usesNumbers = html => scanBindings(html).length > 0;
 
+// Adds what `to` doesn't have yet, however deep. What it has stays as it is.
+const merge = (to, from) => {
+  for (const [k, v] of Object.entries(from)) {
+    if (!(k in to)) to[k] = v;
+    else if (isObject(to[k]) && isObject(v) && !Object.hasOwn(to[k], "value")) merge(to[k], v);
+  }
+  return to;
+};
+
 // The sample data a pattern ships, slides/data/<pattern>.json, so a deck that adds it has numbers to show.
 export async function patternSample(name) {
   const file = join(REPO, "slides/data", `${name}.json`);
   return await exists(file) ? JSON.parse(await readFile(file, "utf8")) : null;
+}
+
+// The same for several patterns, which may share a batch.
+export async function patternSamples(names) {
+  const data = {};
+  for (const name of names) merge(data, await patternSample(name) ?? {});
+  return data;
 }
 
 // Things that must not ship in public data: commit ids, local paths, emails. leaksIn(text) returns what it found as
@@ -252,7 +268,6 @@ export async function initLedger(index, sample = null) {
   const had = await exists(file);
   const data = had ? JSON.parse(await readFile(file, "utf8")) : { schema: 1 };
   const before = JSON.stringify(data);
-  const merge = (to, from) => { for (const [k, v] of Object.entries(from)) { if (!(k in to)) to[k] = v; else if (isObject(to[k]) && isObject(v) && !Object.hasOwn(to[k], "value")) merge(to[k], v); } };
   if (sample) merge(data, sample);
   // A ledger you already wrote keeps its own formatting unless the sample adds something to it.
   if (!had || JSON.stringify(data) !== before) await writeFile(file, JSON.stringify(data, null, 2) + "\n");

@@ -2,6 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { attributes, htmlTags } from "./qa-scope.mjs";
+import { initLedger, patternSamples, usesNumbers } from "./numbers-lib.mjs";
 import { copyAssets, coverTitleHtml, deckIndex, esc, fail, patterns, plainTitle, retime, routeTable, sectionsOf, slideSections, uniqueId, withId } from "./lib.mjs";
 
 const USAGE = `Usage: npm run outline -- <deck> <outline.json> [--dry-run] [--force]
@@ -171,6 +172,7 @@ for (const edit of edits.sort((a, b) => b.start - a.start)) {
 }
 await writeFile(index, html);
 const copied = await copyAssets(slides.join("\n"), dirname(index));
+if (usesNumbers(html)) await initLedger(index, await patternSamples(plan.map(p => p.pattern.name)));
 
 const route = routeTable(slides);
 console.log(`\nWrote ${slides.length} slides${copied.length ? `, with ${copied.join(", ")}` : ""}. Route table for PRESENTER.md:\n`);

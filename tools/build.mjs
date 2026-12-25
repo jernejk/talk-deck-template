@@ -2,8 +2,8 @@ import { readdir, readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { LAYOUTS, REPO, USED_BY, assetRefs, assetSource, assetTree, copyAssets, deckHtml, esc, exists, patterns, readDeck, templates } from "./lib.mjs";
-import { mirrorText, patternSample, usesNumbers } from "./numbers-lib.mjs";
-import { cssReferences } from "./resource-refs.mjs";
+import { mirrorText, patternSample, patternSamples, usesNumbers } from "./numbers-lib.mjs";
+import { cssReferences, stringImageSet } from "./resource-refs.mjs";
 
 const { values: opt } = parseArgs({ options: { check: { type: "boolean", default: false } } });
 
@@ -11,6 +11,7 @@ const { values: opt } = parseArgs({ options: { check: { type: "boolean", default
 function bundled(css, name) {
   const bare = css.replace(/\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'/g, "");
   if (bare.includes("/*") || bare.split("{").length !== bare.split("}").length) throw new Error(`components/${name}/${name}.css: a brace or a comment isn't closed, so it would swallow the components after it.`);
+  if (stringImageSet(css)) throw new Error(`components/${name}/${name}.css: write each picture in image-set() as url("…"). The bundle can't follow a bare string.`);
   for (const { start, end, ref, importTail } of [...cssReferences(css, true)].reverse()) {
     if (importTail !== undefined) throw new Error(`components/${name}/${name}.css: @import has no effect inside the bundle. Put the rules in the file.`);
     if (!/^(?:[a-z][a-z\d+.-]*:|[#/])/i.test(ref)) css = css.slice(0, start) + JSON.stringify(`${name}/${ref}`) + css.slice(end);
@@ -37,13 +38,9 @@ async function componentBundles() {
 
 // Patterns that bind numbers (data-n) ship sample data in slides/data/<name>.json; the catalog merges them into one ledger.
 async function catalogNumbers(list) {
-  const data = { schema: 1 };
-  for (const p of list.filter(p => usesNumbers(p.html))) {
-    const sample = await patternSample(p.name);
-    if (!sample) throw new Error(`slides/${p.name}.html binds numbers with data-n, so it needs sample data in slides/data/${p.name}.json.`);
-    Object.assign(data, sample);
-  }
-  return Object.keys(data).length > 1 ? data : null;
+  const names = list.filter(p => usesNumbers(p.html)).map(p => p.name);
+  for (const name of names) if (!await patternSample(name)) throw new Error(`slides/${name}.html binds numbers with data-n, so it needs sample data in slides/data/${name}.json.`);
+  return names.length ? { schema: 1, ...await patternSamples(names) } : null;
 }
 
 function catalogHtml(list, numbers) {
