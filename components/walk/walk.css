@@ -1,0 +1,43 @@
+/* A code walk: Space moves a light through the lines and sets one note beside them. Each note names its lines in data-lines. */
+.walk{--rise:1;--walk-gap:2.8vw;display:grid;grid-template-columns:minmax(0,var(--code-w,1.8fr)) minmax(0,1fr);column-gap:var(--walk-gap);margin-top:4.4vh}
+.walk > .code{max-width:none;container-type:inline-size}
+/* The listing is the slide, so it grows until its longest line fills the card or its lines fill the height (code.js counts
+   both). --rows on .walk shows that many lines of a longer listing, and the listing scrolls to the lit ones. */
+.walk .code ol{position:relative;font-size:min(2.1vw,(100cqi - 1.4vw)/(var(--cols,60)*.61 + 4.7),54vh/(min(var(--rows,99),var(--lines,12))*1.55));max-height:calc(var(--rows)*1.55em + 3.2vh);overflow:auto;scrollbar-width:none}
+.walk .code li{position:relative;transition:opacity .45s var(--ease)}
+.walk.is-walking .code li:not(.is-lit){opacity:.38}
+.walk .code ol::before{
+  content:"";position:absolute;inset:0 0 auto;height:100px;pointer-events:none;opacity:0;
+  transform-origin:0 0;transform:translateY(var(--light-y,0)) scaleY(var(--light-h,0));
+  background:linear-gradient(90deg,var(--code-accent) 0 4px,color-mix(in srgb,var(--code-accent) 20%,transparent) 4px);
+  transition:opacity .35s var(--ease);
+}
+/* Slow enough to follow with the eye. The note comes in once the light is on its way. */
+.walk.is-walking .code ol::before{opacity:1;transition:transform .7s cubic-bezier(.4,0,.2,1),opacity .35s var(--ease)}
+
+.walk-notes{position:relative;list-style:none;margin:0;padding:0;font-size:clamp(1.1rem,1.7vw,1.9rem);line-height:1.3;color:var(--ink)}
+.walk-notes li{position:absolute;left:0;right:0;top:var(--at,0);padding:.15em 0 .15em .8em;border-left:4px solid var(--accent)}
+/* The tie: a line from the lit code to its note. */
+.walk-notes li::before{content:"";position:absolute;right:100%;top:var(--tie,50%);width:calc(var(--walk-gap) + 3px);height:2px;background:var(--accent)}
+.walk-notes li.is-shown:not(.is-past){transition-delay:.22s}
+.walk-notes li.is-past{opacity:0}
+.walk-notes b{color:var(--accent)}
+
+@media (prefers-reduced-motion:reduce){
+  .walk .code li,.walk .code ol::before,.walk.is-walking .code ol::before{transition:none}
+}
+@media screen and (max-aspect-ratio:1/1), screen and (max-height:500px){
+  .walk{display:flex;flex-direction:column;gap:2.4vh}
+  .walk .code ol{font-size:max(.85rem,1.26vw)}
+  .walk-notes{display:grid}
+  .walk-notes li{grid-area:1/1;position:relative;top:auto}
+  .walk-notes li::before{content:none}
+}
+@media print{
+  .walk .code ol{max-height:none}
+  .walk .code ol::before{content:none}
+  .walk .code li,.walk-notes li{opacity:1!important}
+  .walk-notes{display:grid;gap:1.6vh;align-content:start}
+  .walk-notes li{position:static}
+  .walk-notes li::before{content:"Line " attr(data-lines);display:block;position:static;width:auto;height:auto;background:none;color:var(--accent);font-size:.7em}
+}

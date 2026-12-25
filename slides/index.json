@@ -275,6 +275,11 @@
     "summary": "A code card with the line that matters highlighted"
   },
   {
+    "name": "code-walk",
+    "layout": "split",
+    "summary": "Code read one part at a time: Space moves a light through the lines, with a note beside them"
+  },
+  {
     "name": "diff",
     "layout": "split",
     "summary": "What changed: added and removed lines, with the context folded"

@@ -139,6 +139,7 @@ It warns, but still writes, when two neighbouring slides share a layout, when th
 | `milestones` | timeline | A horizontal timeline whose dots reveal one by one | milestones |
 | `how-its-made` | media | Numbered steps beside a fan of screenshots | fan, pipe, shot |
 | `code` | split | A code card with the line that matters highlighted | callout, code |
+| `code-walk` | split | Code read one part at a time: Space moves a light through the lines, with a note beside them | code, walk |
 | `diff` | split | A small code diff with added lines on Space and folded context | diff |
 | `fold` | split | Long output folded away: the plan, the test log and the diff summary | fold |
 | `make-room` | list | Results take the setup card’s place on Space, then the footer steps aside for a last line | code, findings |

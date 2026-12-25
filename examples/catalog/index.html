@@ -1258,6 +1258,37 @@
   </aside>
 </section>
 
+<section class="slide" id="code-walk" data-layout="split" data-section="How it works" data-title="Read it one line at a time">
+  <div class="eyebrow">How it works · code walk</div>
+  <h2 class="title title--wide">Read it <em>one line at a time.</em></h2>
+  <div class="walk">
+    <figure class="code" data-lang="ts">
+      <figcaption>src/pantry.ts</figcaption>
+      <ol>
+        <li>export function apply(stock, e) {</li>
+        <li>  if (e.kind === "planned") return stock</li>
+        <li></li>
+        <li>  const have = stock[e.item] ?? 0</li>
+        <li>  if (have &lt; e.qty) throw new Short(e.item)</li>
+        <li></li>
+        <li>  return { ...stock, [e.item]: have - e.qty }</li>
+        <li>}</li>
+      </ol>
+    </figure>
+    <ol class="walk-notes">
+      <li data-step data-lines="1">Every change to the pantry comes through here.</li>
+      <li data-step data-lines="2"><b>Plans change nothing.</b> Friday’s dinner isn’t eaten yet.</li>
+      <li data-step data-lines="4-5"><b>Not enough left?</b> It stops here, before anything is written.</li>
+      <li data-step data-lines="7">Eating takes it off the shelf, once.</li>
+    </ol>
+  </div>
+  <aside class="notes">
+    <p class="src">Pattern <code>code-walk</code>: Code read one part at a time: Space moves a light through the lines, with a note beside them. Add it with <code>npm run add -- &lt;deck&gt; code-walk</code>.</p>
+    <p><b>9:00–9:50.</b> Let the room see the whole function first. Then Space ×4: read only the lit lines, then the note, then stop.</p>
+    <p class="src">Each step in <code>.walk-notes</code> names its lines in <code>data-lines</code>: <code>3</code>, <code>4-6</code>, <code>2,5</code> or <code>all</code>. The light moves there, the other lines dim and the note sits beside them. For a long listing put <code>style="--rows:12"</code> on <code>.walk</code>: it shows 12 lines and scrolls to the lit ones. <code>--code-w</code> sets the width of the code column.</p>
+  </aside>
+</section>
+
 <section class="slide" id="diff" data-layout="split" data-section="How it works" data-title="The agent changed four lines">
   <div class="split split--wide">
     <div class="text">
