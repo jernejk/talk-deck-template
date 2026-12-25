@@ -22,6 +22,25 @@ test("Terminal's cursor never pushes a title onto another line", async t => {
   }
 });
 
+test("Terminal's cursor follows the title's last word, also when the payoff wraps", async t => {
+  const p = await openDeck(t, "chromium", "", { path: "/examples/catalog/index.html?theme=terminal", viewport: { width: 390, height: 844 } });
+  const wrong = await p.evaluate(() => [...document.querySelectorAll("section.slide")].filter(slide => {
+    const title = slide.querySelector(".title");
+    if (!title) return false;
+    Deck.goTo(slide);
+    const cursors = [title, ...title.querySelectorAll("*")].filter(el => {
+      const after = getComputedStyle(el, "::after");
+      return after.content !== "none" && after.display !== "none";
+    });
+    let last = title;
+    while (last.lastElementChild && !last.lastElementChild.nextSibling?.data?.trim()) last = last.lastElementChild;
+    // A box of its own between the word and the cursor would hold the cursor at its edge.
+    for (; last !== cursors[0] && last !== title; last = last.parentElement) if (getComputedStyle(last).display !== "inline") return true;
+    return cursors.length !== 1 || last !== cursors[0];
+  }).map(s => s.id));
+  assert.deepEqual(wrong, []);
+});
+
 test("on a phone the pet and the mascots stay off the text", async t => {
   const p = await openDeck(t, "chromium", "", { path: "/examples/catalog/index.html", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const covered = await p.evaluate(() => {

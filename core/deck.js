@@ -234,6 +234,9 @@
       const slot = slotFor(slide.dataset.section || "");
       slide.dataset.slot = slot;
       if (!slide.style.getPropertyValue("--accent")) slide.style.setProperty("--accent", `var(--a${slot})`);
+      // CSS can't tell a title that ends on its payoff from one that goes on after it; Terminal's cursor needs to know.
+      const payoff = slide.querySelector(".title > em:last-child");
+      if (payoff && !payoff.nextSibling?.data?.trim()) payoff.classList.add("is-end");
       if (!slide.querySelector(":scope > .slide-glow")) slide.insertAdjacentHTML("afterbegin", `<div class="slide-glow" aria-hidden="true"></div>`);
       if (!slide.querySelector(".slide-foot")) {
         const foot = document.createElement("div");
