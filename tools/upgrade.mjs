@@ -78,7 +78,9 @@ async function upgrade(fresh) {
   const pkgPath = join(target, "package.json");
   const pkg = await exists(pkgPath) ? JSON.parse(await readFile(pkgPath, "utf8")) : { name: basename(target), private: true };
   const ours = JSON.parse(await readFile(join(fresh, "package.json"), "utf8"));
-  const nextPkg = { ...pkg, type: ours.type, scripts: { ...pkg.scripts, ...ours.scripts }, devDependencies: { ...pkg.devDependencies, ...ours.devDependencies } };
+  // A command the owner wrote stays, also where this repo has one by that name.
+  const own = Object.entries(pkg.scripts ?? {}).filter(([name, run]) => ours.scripts[name] && !/\bnode tools\/[\w-]+\.mjs\b/.test(run));
+  const nextPkg = { ...pkg, type: ours.type, scripts: { ...pkg.scripts, ...ours.scripts, ...Object.fromEntries(own) }, devDependencies: { ...pkg.devDependencies, ...ours.devDependencies } };
   const pkgChanged = JSON.stringify(pkg) !== JSON.stringify(nextPkg);
 
   const ignorePath = join(target, ".gitignore");
@@ -98,6 +100,7 @@ async function upgrade(fresh) {
   if (lib.length) console.log(`  ${lib.length} changed file(s) in site/lib/:\n${lib.map(f => `    ${f}`).join("\n")}`);
   if (other.length) console.log(`  ${other.length} changed file(s) elsewhere: ${other.join(", ")}`);
   if (pkgChanged) console.log("  package.json: scripts and devDependencies from this repo; the name and other keys stay");
+  for (const [name] of own) console.log(`  package.json: "${name}" stays as you wrote it. This repo has one too: ${ours.scripts[name]}`);
   if (ignoreAdd.length) console.log(`  .gitignore: adds ${ignoreAdd.join(", ")}`);
   if (links.length) console.log(`  new link(s): ${links.join(", ")}`);
 

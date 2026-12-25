@@ -51,7 +51,9 @@ A deck runs for an hour on a laptop or a phone battery. Hidden slides pause thei
 
 ## Standalone decks
 
-`npm run new` and `npm run export` copy the library into `site/lib/`, the tools into `tools/`, the agent guide into `AGENTS.md`, and the deck skills into `skills/`. These copies do not change when this repo changes. `npm run upgrade -- <deck>` shows what a refresh would change, and `--write` applies it. It never touches the deck's `index.html`, `PRESENTER.md` or assets. In a batch, one person refreshes each deck, after the engine's tools have stopped changing: a dry run, a read of the list, then `--write`. Never copy tools or bundles by hand.
+`npm run new` and `npm run export` copy the library into `site/lib/`, the tools into `tools/`, the agent guide into `AGENTS.md`, and the deck skills into `skills/`. These copies do not change when this repo changes. `npm run upgrade -- <deck>` shows what a refresh would change, and `--write` applies it. It leaves the deck's `index.html`, `PRESENTER.md`, assets and your own `package.json` commands alone, and refreshes only the `scene-frame.js` beside its scenes. In a batch, one person refreshes each deck, after the engine's tools have stopped changing: a dry run, a read of the list, then `--write`. Never copy tools or bundles by hand.
+
+Two improvements need a change in the deck itself, because an upgrade doesn't edit slides: `loading="lazy"` on the pictures, which `npm run lint` lists (`lazy-pictures`), and sizes for the back row, which you can try with `?text=room` before you set `"text": "room"`.
 
 ## Delegating work
 

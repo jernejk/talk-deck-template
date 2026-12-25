@@ -1,6 +1,7 @@
 // "text": "room" sizes the slides for the back row. Decks without it, phones and the controls keep their sizes.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
 import { deckPage, engines, openDeck, slide } from "./deck-page.mjs";
 import { textsize } from "../textsize.mjs";
 
@@ -25,7 +26,7 @@ test("above 1920x1080 the boxes around the text grow with it", async t => {
   const boxes = [".about-panel", ".about-links", ".presenter-panel", ".presenter-links", ".threads", ".scores", ".cover--center .text"];
   const shares = async (width, height) => (await openDeck(t, "chromium", "", { path: "/examples/catalog/index.html?text=room", viewport: { width, height } })).evaluate(boxes => boxes.map(box => {
     const el = document.querySelector(box);
-    if (!el) return `${box}: not in the catalog`;
+    if (!el) throw new Error(`${box} is not in the catalog`);
     Deck.goTo(el.closest(".slide"), { stepMode: "end" });
     return `${box}: ${(el.offsetWidth / innerWidth).toFixed(2)}`;
   }), boxes);
@@ -39,7 +40,7 @@ test("?text=room tries it on any deck, and ?text=off shows a room deck without i
 });
 
 for (const theme of ["community", "aurora", "blueprint", "keynote", "paper", "terminal"]) test(`${theme}: no pattern has text under 24px at 1920x1080`, async () => {
-  const r = await textsize(engines.chromium, new URL("../../examples/catalog/index.html", import.meta.url).pathname, { theme, extras: true });
+  const r = await textsize(engines.chromium, fileURLToPath(new URL("../../examples/catalog/index.html", import.meta.url)), { theme, extras: true });
   assert.equal(r.min, 24);
   assert.deepEqual(r.over.map(o => `${o.where} ${o.message}`), []);
 });
