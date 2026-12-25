@@ -409,11 +409,15 @@
     });
   }
 
+  function reveal(slide, groups, shown) {
+    slide.dataset.shown = shown;
+    groups.forEach((g, i) => g.forEach(el => setStepVisible(el, i < shown)));
+  }
+
   function setSteps(slide, mode) {
     const groups = stepGroups(slide);
     const shown = mode === "end" ? groups.length : 0;
-    slide.dataset.shown = shown;
-    groups.forEach((g, i) => g.forEach(el => setStepVisible(el, i < shown)));
+    reveal(slide, groups, shown);
     if (slide.classList.contains("is-near")) measureParts(slide, groups); // the others have no layout to measure yet
     syncStepHides(slide, groups, shown);
     return groups;
@@ -421,6 +425,7 @@
 
   // Dress a copy of a slide, already in its page, as the slide looks with that many steps shown: for the presenter window's
   // pictures. Components that draw their own steps do the same in `still`.
+  const atRest = { ...api, reducedMotion: () => true };
   function still(copy, shown, slide) {
     const groups = stepGroups(copy);
     if (!slide._parts && slide.querySelector("[data-step-hide]")) {
@@ -430,9 +435,19 @@
     }
     copy._parts = slide._parts;
     copy.classList.add("is-active");
-    groups.forEach((g, i) => g.forEach(el => setStepVisible(el, i < shown)));
+    reveal(copy, groups, shown);
     syncStepHides(copy, groups, shown);
-    emit("still", copy, { ...api, reducedMotion: () => true });
+    emit("still", copy, atRest);
+  }
+
+  // The browser's own print shows every step (deck.css). So do the components that draw theirs, and then go back.
+  function paper(on) {
+    document.documentElement.classList.toggle("is-still", on || motionForced);
+    deck.visible.forEach(slide => {
+      const groups = stepGroups(slide), shown = on ? groups.length : Number(slide.dataset.shown) || 0;
+      groups.forEach((g, i) => g.forEach(el => el.classList.toggle("is-shown", i < shown)));
+      emit("still", slide, atRest);
+    });
   }
 
   function show(n, { updateHash = true, stepMode = "start" } = {}) {
@@ -946,13 +961,20 @@
   let hosting = false;
   const previewZoomed = () => hosting && (window.visualViewport?.width ?? Infinity) < document.documentElement.clientWidth * 0.99;
 
+  // The browser prints the page around the frame, so the keys print the frame itself.
+  const printKey = slides => addEventListener("keydown", e => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "p") return;
+    try { slides.print(); e.preventDefault(); } catch {} // a file:// page can't reach into its frame
+  });
+
   // Reloads the deck in a frame of exactly w×h so vw and vh resolve as they would on the projector.
   function hostPreview([w, h]) {
     hosting = true;
     const url = new URL(location.href);
     url.searchParams.set("framed", "1");
     document.head.insertAdjacentHTML("beforeend", `<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}
-      .res-frame{position:fixed;left:50%;top:50%;border:0;transform-origin:center;background:#000}</style>`);
+      .res-frame{position:fixed;left:50%;top:50%;border:0;transform-origin:center;background:#000}
+      @media print{.res-frame{display:none}body::after{content:"To print the slides, click the deck and press Ctrl+P (⌘P on a Mac). The menu prints only this page around it.";font:40px sans-serif;margin:80px}}</style>`);
     const frame = document.createElement("iframe");
     frame.className = "res-frame";
     frame.title = document.title;
@@ -981,6 +1003,7 @@
     addEventListener("hashchange", () => { try { frame.contentWindow.location.hash = location.hash; } catch {} });
     frame.addEventListener("load", () => frame.contentWindow?.focus());
     document.addEventListener("pointerdown", () => frame.contentWindow?.focus());
+    printKey(frame.contentWindow);
     addEventListener("keydown", e => {
       if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || isOwnedByControl(e.target) || e.target?.closest?.("button, a, [role=button]")) return;
       if (e.key.toLowerCase() === "r") cycleSize(); else frame.contentWindow?.focus();
@@ -1067,7 +1090,10 @@
     toggleNotes(false);
     applyMotion();
     osMotion.addEventListener("change", applyMotion);
-    if (!framed) homeScreen();
+    if (framed) printKey(window);
+    else homeScreen();
+    addEventListener("beforeprint", () => paper(true));
+    addEventListener("afterprint", () => paper(false));
     if (standalone) {
       if (!document.fullscreenEnabled) $('[data-action="fullscreen"]').hidden = true;
       document.addEventListener("pointerdown", keepAwake, { once: true });

@@ -58,7 +58,7 @@ List every claim the deck makes and where it came from. The audience can't tell 
 
 **The display** stays awake in full screen and in the Home Screen app. After 90 seconds without input the slide's looping animations rest to save battery; any key, tap or mouse move wakes them.
 
-**As a PDF**, for the organisers or as a handout: `npm run pdf -- <deck>` writes `slides.pdf` beside `index.html`, a picture of each slide with every step shown. Search, copying and links work. `--steps` makes a page for every press. Print in the browser works too: it leaves out shadows and glows, and has the extras only while H shows them.
+**As a PDF**, for the organisers or as a handout: `npm run pdf -- <deck>` writes `slides.pdf` beside `index.html`, a picture of each slide with every step shown. Search, copying and links work. `--steps` makes a page for every press. Print in the browser works too: it leaves out shadows and glows, and has the extras only while H shows them. In a deck shown at a fixed size use the keys, Ctrl+P or ⌘P: the browser's menu prints the page around the slides.
 
 Click any screenshot to enlarge it, and Esc to close. Each slide's footer shows "● Live: …" where a switch is possible.
 

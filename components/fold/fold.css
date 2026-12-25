@@ -31,6 +31,9 @@
 @media (prefers-reduced-motion:reduce){
   .fold::details-content,.fold summary::before{transition:none!important}
 }
+@media print{
+  .fold::details-content{transition:none}
+}
 @media screen and (max-aspect-ratio:1/1){
   .fold{--fold-h:30vh}
 }

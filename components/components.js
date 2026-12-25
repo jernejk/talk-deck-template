@@ -1824,8 +1824,8 @@ function post(fig, { type, ...msg }) {
   const to = frameOf(fig)?.contentWindow, s = info(fig), view = fig.ownerDocument.defaultView;
   if (!to || !s.ready) return;
   // A scene listens only to the window it sits in, so in a picture of the slide that window has to be the sender.
-  const send = view === window ? (...args) => to.postMessage(...args) : view.Function("...args", "this.postMessage(...args)").bind(to);
-  send({ deckScene: type, ...msg }, s.origin ?? "*");
+  const send = view === window ? (to, ...rest) => to.postMessage(...rest) : view.sceneSend ??= view.Function("to", "...rest", "to.postMessage(...rest)");
+  send(to, { deckScene: type, ...msg }, s.origin ?? "*");
 }
 
 function theme(fig) {
@@ -1994,8 +1994,9 @@ Deck.use({
     });
     figures(nextSlide(slide)).forEach(load);
   },
-  // The copy's own window hears its scene. It loads once, then only follows the steps.
+  // The copy's own window hears its scene. It loads once, then only follows the steps. Paper can't wait for a frame.
   still(slide) {
+    if (slide.ownerDocument === document) return;
     slide.ownerDocument.defaultView.addEventListener("message", onMessage);
     figures(slide).forEach(fig => { load(fig); sync(fig, true); });
   },

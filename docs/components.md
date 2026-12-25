@@ -24,7 +24,7 @@ The core (`core/deck.css`, `core/deck.js`) owns the slide frame, base type (`.ey
      wake(slide, deck) {},             // idle rest ended
      blank(slide, on, deck) {},        // B made the screen black, or brought the slide back
      motion(reduced, deck) {},         // reduced motion turned on or off (Options or system setting)
-     still(copy, deck) {}              // a copy of the slide for the presenter window: draw its shown steps, without motion
+     still(slide, deck) {}             // draw the steps that are shown, at once and without motion: on a copy of the slide for the presenter window, and on the slide itself before and after printing
    });
    ```
 

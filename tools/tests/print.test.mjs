@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { deckPage, openDeck, slide } from "./deck-page.mjs";
+import { deckPage, openDeck, pattern, slide, where } from "./deck-page.mjs";
 
 const read = pdf => {
   const text = pdf.toString("latin1");
@@ -25,6 +25,45 @@ test("a printed deck has a landscape page per slide, and the extras only while H
   assert.equal((await print()).pages, 4);
   await p.emulateMedia({ media: "print" });
   assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll("#one p")].map(el => [el.textContent, getComputedStyle(el).display !== "none" && getComputedStyle(el).opacity === "1"])), [["later", true], ["first", false]], "every step shown");
+});
+
+test("components that draw their own steps print the last one, and the talk stands where it was", async t => {
+  const names = ["agents", "fold", "zoom", "code-walk"], p = await openDeck(t, "chromium", deckPage((await Promise.all(names.map(pattern))).join("")), { reducedMotion: "no-preference" });
+  const look = () => p.evaluate(() => ({
+    agents: [...document.querySelectorAll(".agent-state")].map(el => el.textContent),
+    folds: [...document.querySelectorAll(".fold")].filter(el => el.open).length,
+    zoom: document.querySelector(".zoom").style.getPropertyValue("--zs"),
+    shown: document.querySelectorAll("[data-step].is-shown").length
+  }));
+  await p.keyboard.press("Space");
+  await p.waitForTimeout(600);
+  const before = await look();
+  await p.evaluate(() => addEventListener("beforeprint", () => { window.paper = document.querySelectorAll("[data-step].is-shown").length; }));
+  await p.pdf();
+  assert.equal(await p.evaluate(() => paper), await p.locator("[data-step]").count());
+  assert.deepEqual(await look(), before);
+  assert.equal(await where(p), "agents/1");
+  await p.evaluate(() => dispatchEvent(new Event("beforeprint")));
+  const paper = await look();
+  assert.deepEqual([...new Set(paper.agents)], ["Done"]);
+  assert.ok(paper.folds > before.folds && paper.zoom > before.zoom, JSON.stringify({ before, paper }));
+});
+
+for (const engine of ["chromium", "webkit"]) test(`${engine}: at a fixed size, Ctrl+P and ⌘P print the slides, not the page around them`, async t => {
+  const p = await openDeck(t, engine, deckPage(slide("one", ""), { resolution: "1920x1080" }), { path: "/?res=auto", init: () => { window.print = () => { window.printed = (window.printed || 0) + 1; }; } });
+  await p.goto("http://deck.test/");
+  const slides = await (await p.waitForSelector(".res-frame")).contentFrame();
+  await slides.waitForFunction(() => window.Deck?.current());
+  for (const key of ["Meta+p", "Control+p"]) {
+    await p.locator(".res-frame").evaluate(frame => frame.contentWindow.focus());
+    await p.keyboard.press(key);
+    await p.evaluate(() => { document.querySelector(".res-frame").blur(); window.focus(); });
+    await p.evaluate(key => { dispatchEvent(new KeyboardEvent("keydown", { key: "p", metaKey: key[0] === "M", ctrlKey: key[0] === "C" })); }, key);
+  }
+  assert.deepEqual([await slides.evaluate(() => window.printed), await p.evaluate(() => window.printed)], [4, undefined]);
+  await p.emulateMedia({ media: "print" });
+  assert.equal(await p.locator(".res-frame").isVisible(), false);
+  assert.match(await p.evaluate(() => getComputedStyle(document.body, "::after").content), /Ctrl\+P/);
 });
 
 test("npm run pdf writes a page per slide, or a page per press, with text and links behind the picture", async t => {
