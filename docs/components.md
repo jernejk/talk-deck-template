@@ -15,7 +15,7 @@ The core (`core/deck.css`, `core/deck.js`) owns the slide frame, base type (`.ey
    ```js
    Deck.use({
      name: "cli",
-     init(slide, deck) {},             // once per slide, before the first render
+     init(slide, deck) {},             // once per slide, before the first render; a far slide has no layout yet, so measure in enter
      enter(slide, deck) {},            // the slide became active
      leave(slide, deck) {},            // it stopped being active
      step(elements, slide, deck) {},   // Space revealed a step group

@@ -170,19 +170,49 @@
 
   function accentOf(slide) { return slide.style.getPropertyValue("--accent") || "var(--a1)"; }
 
-  function prepareEntrances() {
-    // Finish all computed-style reads before writing the first animation index.
-    // Only the outermost match in each subtree should move.
-    const targets = deck.all.map(slide => [...slide.querySelectorAll("*")].filter(el =>
-      getComputedStyle(el).getPropertyValue("--rise").trim() === "1" && !el.closest("[data-step]")));
-    targets.forEach(elements => {
-      let i = 0;
-      for (const el of elements) {
-        if (el.parentElement.closest("[data-r]")) continue;
-        el.dataset.r = "";
-        el.style.setProperty("--i", Math.min(i++, 9));
-      }
+  // An entrance is set up when its slide is first shown. Finish all computed-style reads before writing the first animation
+  // index. Only the outermost match in each subtree should move.
+  let entrances = new WeakSet();
+  function prepareEntrances(slide) {
+    if (entrances.has(slide)) return;
+    entrances.add(slide);
+    const rising = [...slide.querySelectorAll("*")].filter(el =>
+      getComputedStyle(el).getPropertyValue("--rise").trim() === "1" && !el.closest("[data-step]"));
+    let i = 0;
+    for (const el of rising) {
+      if (el.parentElement.closest("[data-r]")) continue;
+      el.dataset.r = "";
+      el.style.setProperty("--i", Math.min(i++, 9));
+    }
+  }
+
+  /* The browser skips what's on a slide that is neither shown nor near (deck.css), so a long deck opens as fast as a short
+     one, and a loading="lazy" picture waits until its slide is near. Once a slide has faded in, its neighbours get ready
+     and the one that left is let go. */
+  let arriving;
+  const isNear = slide => { const at = visibleIndex.get(slide); return at >= deck.index - 1 && at <= deck.index + 2; };
+  function prepareNear() {
+    clearTimeout(arriving);
+    arriving = setTimeout(() => deck.all.forEach(slide => slide.classList.toggle("is-near", isNear(slide))), 400);
+  }
+
+  /* A talk must not wait for the room's network: once the deck is up, a laptop loads the rest, and so does a touch device
+     that fills its screen. That's every picture, and one frame of layout for each far slide, because the pictures in its
+     styles load only then. A phone in the audience loads what's near the slide it shows. */
+  let loadedRest = false;
+  function loadRest() {
+    if (loadedRest || document.readyState !== "complete" || touchOnly && !standalone && !isFull()) return;
+    loadedRest = true;
+    document.querySelectorAll('.slide img[loading="lazy"]').forEach(img => { img.loading = "eager"; });
+    const far = [...deck.all];
+    const next = () => requestAnimationFrame(() => {
+      while (far[0]?.classList.contains("is-near")) far.shift();
+      const slide = far.shift();
+      if (!slide) return;
+      slide.classList.add("is-near");
+      setTimeout(() => { slide.classList.toggle("is-near", isNear(slide)); next(); });
     });
+    next();
   }
 
   function setSlideActive(slide, on) {
@@ -375,7 +405,7 @@
     const shown = mode === "end" ? groups.length : 0;
     slide.dataset.shown = shown;
     groups.forEach((g, i) => g.forEach(el => setStepVisible(el, i < shown)));
-    measureParts(slide, groups);
+    if (slide.classList.contains("is-near")) measureParts(slide, groups); // the others have no layout to measure yet
     syncStepHides(slide, groups, shown);
     return groups;
   }
@@ -384,6 +414,11 @@
   // pictures. Components that draw their own steps do the same in `still`.
   function still(copy, shown, slide) {
     const groups = stepGroups(copy);
+    if (!slide._parts && slide.querySelector("[data-step-hide]")) {
+      const own = stepGroups(slide);
+      measureParts(slide, own);
+      syncStepHides(slide, own, Number(slide.dataset.shown) || 0);
+    }
     copy._parts = slide._parts;
     copy.classList.add("is-active");
     groups.forEach((g, i) => g.forEach(el => setStepVisible(el, i < shown)));
@@ -405,8 +440,12 @@
     if (before !== active) activation++;
     const version = activation;
     let groups;
-    if (before !== active) groups = setSteps(active, stepMode);
-    else if (stepMode === "end") {
+    prepareNear();
+    if (before !== active) {
+      active.classList.add("is-near");
+      prepareEntrances(active);
+      groups = setSteps(active, stepMode);
+    } else if (stepMode === "end") {
       const was = Number(active.dataset.shown) || 0;
       groups = setSteps(active, "end");
       syncArrows(groups);
@@ -968,7 +1007,10 @@
       measureParts(slide, groups);
       syncStepHides(slide, groups, Number(slide.dataset.shown) || 0);
     };
-    addEventListener("resize", remeasure);
+    addEventListener("resize", () => {
+      deck.all.forEach(slide => { if (slide !== current()) slide._parts = null; });
+      remeasure();
+    });
     document.addEventListener("load", e => { if (current()?.contains(e.target)) remeasure(); }, true);
     measureNav();
     if (PICKER === "none") nav.querySelector(".nav-picker")?.remove();
@@ -1009,7 +1051,6 @@
         if (slide === deck.active) syncMedia(slide);
       }));
     });
-    prepareEntrances();
     wire();
     toggleNotes(false);
     applyMotion();
@@ -1019,11 +1060,12 @@
       if (!document.fullscreenEnabled) $('[data-action="fullscreen"]').hidden = true;
       document.addEventListener("pointerdown", keepAwake, { once: true });
     }
-    const filledChanged = () => { stir(); keepAwake(); };
+    const filledChanged = () => { stir(); keepAwake(); loadRest(); };
     filledChanged();
     document.addEventListener("fullscreenchange", filledChanged);
     filled.addEventListener("change", filledChanged);
     document.addEventListener("visibilitychange", keepAwake);
+    addEventListener("load", loadRest);
     ["pointermove", "pointerdown"].forEach(type => document.addEventListener(type, stir, { passive: true, capture: true }));
     const entry = slideFromHash();
     deck.showExtras = entry?.hasAttribute("data-hidden") ?? false;
@@ -1037,7 +1079,8 @@
     deck.all.forEach(slide => {
       try { plugin.init?.(slide, api); } catch (e) { console.error(e); }
     });
-    prepareEntrances();
+    entrances = new WeakSet();
+    prepareEntrances(current());
     try { plugin.enter?.(current(), api); } catch (e) { console.error(e); }
   }
 

@@ -20,6 +20,12 @@ a{color:inherit}
   transition:opacity .32s ease,transform .32s ease,visibility 0s linear .32s;
 }
 .slide:focus{outline:none}
+/* The browser skips slides far from the current one: prepareNear in deck.js. WebKit then misplaces list numbers and bullets,
+   unless something about them changes on the way back. */
+@media screen{
+  .slide:not(.is-active,.is-near){content-visibility:hidden}
+  .slide:not(.is-active,.is-near) *{list-style-position:inside!important}
+}
 .slide.is-active{opacity:1;pointer-events:auto;transform:none;visibility:visible;transition:opacity .32s ease,transform .32s ease}
 .slide aside.notes{display:none}
 

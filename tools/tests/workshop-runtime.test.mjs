@@ -141,8 +141,6 @@ test("generated agenda jumps skip extras, retain order and work with keys and to
     for (const sel of ["#interlude", "#close"]) {
       assert.equal(await p.locator(sel + " [aria-current] .agenda-title").textContent(), "Run it");
     }
-    assert.equal(await p.locator("#demo .sub[data-r]").count(), 1);
-    assert.equal(await p.locator("#demo .sub b[data-r]").count(), 0);
     assert.ok(await p.locator('[data-action="prev"]').isDisabled());
     // The last agenda item jumps to close on tap. A drag on it should just go forward one.
     await p.locator("#index button").last().evaluate(button => {
@@ -157,6 +155,8 @@ test("generated agenda jumps skip extras, retain order and work with keys and to
     await go(p, "index");
     await p.getByRole("button", { name: "Run it" }).press("Enter");
     assert.equal(await p.evaluate(() => Deck.current().id), "demo");
+    assert.equal(await p.locator("#demo .sub[data-r]").count(), 1);
+    assert.equal(await p.locator("#demo .sub b[data-r]").count(), 0);
     assert.equal(await p.locator("#badge").isHidden(), true);
     assert.equal(await p.locator("#demo").getAttribute("data-shown"), "0");
     assert.equal(await p.evaluate(() => document.activeElement.id), "demo");
