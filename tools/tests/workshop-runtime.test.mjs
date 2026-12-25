@@ -598,7 +598,7 @@ test("YouTube Play creates an HTTP embed and opens a file fallback without scrip
       await p.locator("#youtube .player-big").click();
       assert.equal(await p.locator('#youtube iframe[src^="https://www.youtube-nocookie.com/embed/"]').count(), 1);
       assert.equal(await p.frameLocator("#youtube iframe").locator("title").textContent(), "Local video fixture");
-      assert.deepEqual(requests, ["https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?autoplay=1&start=0&rel=0"]);
+      assert.deepEqual(requests, ["https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?autoplay=1&start=0&rel=0&enablejsapi=1"]);
       await go(p, "close");
       assert.equal(await p.locator("#youtube iframe").count(), 0);
     }

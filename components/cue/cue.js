@@ -42,10 +42,9 @@ Deck.use({
     const mine = onStep(slide);
     if (jump) mine.forEach(stop); else mine.filter(at(slide, group)).forEach(play);
   },
-  unstep(group, slide) {
-    const due = at(slide, group);
-    cues(slide).filter(a => a.closest(".timer") ? group.some(el => el.contains(a)) : due(a)).forEach(stop);
-  },
+  unstep(group, slide) { onStep(slide).filter(at(slide, group)).forEach(stop); },
+  // A timer's bell stops when its timer leaves, whichever way the step went.
+  media(slide) { cues(slide).filter(a => a.closest(".timer") && !deck.mediaVisible(a.closest(".timer"))).forEach(stop); },
   leave(slide) { cues(slide).forEach(stop); }
 });
 

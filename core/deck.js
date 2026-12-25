@@ -111,7 +111,9 @@
       try { p[hook]?.(...args, api); } catch (e) { console.error(`Deck plugin "${p.name || "?"}" failed in ${hook}:`, e); }
     });
     // Folds and other plugins have now applied their final visibility.
-    if (activation === version && (hook === "enter" || hook === "step" || hook === "unstep")) syncMedia(deck.active);
+    if (activation !== version || hook !== "enter" && hook !== "step" && hook !== "unstep") return;
+    syncMedia(deck.active);
+    if (blanked) hush(); // a jump behind the black screen: what it starts waits for the slide to be seen
   }
 
   function current() { return deck.visible[deck.index]; }
@@ -423,11 +425,17 @@
     return groups;
   }
 
-  // Dress a copy of a slide, already in its page, as the slide looks with that many steps shown: for the presenter window's
-  // pictures. Components that draw their own steps do the same in `still`.
+  // A slide as it looks with that many steps shown, at once. Components that draw their own steps do their part in `still`.
   const atRest = { ...api, reducedMotion: () => true };
+  function pose(slide, shown) {
+    const groups = stepGroups(slide);
+    reveal(slide, groups, shown);
+    syncStepHides(slide, groups, shown);
+    emit("still", slide, atRest);
+  }
+
+  // For the presenter window's pictures: a copy of a slide, already in its page.
   function still(copy, shown, slide) {
-    const groups = stepGroups(copy);
     if (!slide._parts && slide.querySelector("[data-step-hide]")) {
       const own = stepGroups(slide);
       measureParts(slide, own);
@@ -435,19 +443,20 @@
     }
     copy._parts = slide._parts;
     copy.classList.add("is-active");
-    reveal(copy, groups, shown);
-    syncStepHides(copy, groups, shown);
-    emit("still", copy, atRest);
+    pose(copy, shown);
   }
 
-  // The browser's own print shows every step (deck.css). So do the components that draw theirs, and then go back.
+  // The browser's own print shows every step (deck.css), and afterwards each slide stands where it was.
+  let printed = null;
   function paper(on) {
+    if (on === Boolean(printed)) return;
     document.documentElement.classList.toggle("is-still", on || motionForced);
-    deck.visible.forEach(slide => {
-      const groups = stepGroups(slide), shown = on ? groups.length : Number(slide.dataset.shown) || 0;
-      groups.forEach((g, i) => g.forEach(el => el.classList.toggle("is-shown", i < shown)));
-      emit("still", slide, atRest);
+    printed ??= deck.visible.map(slide => ({ slide, shown: Number(slide.dataset.shown) || 0, open: [...slide.querySelectorAll("details[open]")] }));
+    printed.forEach(({ slide, shown, open }) => {
+      pose(slide, on ? stepGroups(slide).length : shown);
+      if (!on) slide.querySelectorAll("details").forEach(fold => { fold.open = open.includes(fold); }); // also the ones opened by hand
     });
+    if (!on) printed = null;
   }
 
   function show(n, { updateHash = true, stepMode = "start" } = {}) {
@@ -469,7 +478,7 @@
       active.classList.add("is-near");
       prepareEntrances(active);
       groups = setSteps(active, stepMode);
-    } else if (stepMode === "end") {
+    } else if (stepMode === "end" && (Number(active.dataset.shown) || 0) < stepGroups(active).length) {
       const was = Number(active.dataset.shown) || 0;
       groups = setSteps(active, "end");
       syncArrows(groups);
@@ -751,12 +760,16 @@
   // plays pauses with it, in the deck's own embedded pages too (another site's page can't be reached). The next key, click
   // or tap brings the slide back and does nothing else.
   let blanked = false, blankPaused = [];
+  function hush() {
+    const pages = [deck.active, ...[...deck.active.querySelectorAll("iframe")].map(frame => frame.contentDocument)].filter(Boolean);
+    const playing = pages.flatMap(page => [...page.querySelectorAll("video, audio")]).filter(m => !m.paused);
+    playing.forEach(m => m.pause());
+    blankPaused.push(...playing);
+  }
   function blank(on) {
     if (on) {
       if (!resting) rest();
-      const pages = [deck.active, ...[...deck.active.querySelectorAll("iframe")].map(frame => frame.contentDocument)].filter(Boolean);
-      blankPaused = pages.flatMap(page => [...page.querySelectorAll("video, audio")]).filter(m => !m.paused);
-      blankPaused.forEach(m => m.pause());
+      hush();
     }
     blanked = on;
     document.documentElement.classList.toggle("is-blank", on);
@@ -974,7 +987,7 @@
     url.searchParams.set("framed", "1");
     document.head.insertAdjacentHTML("beforeend", `<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}
       .res-frame{position:fixed;left:50%;top:50%;border:0;transform-origin:center;background:#000}
-      @media print{.res-frame{display:none}body::after{content:"To print the slides, click the deck and press Ctrl+P (⌘P on a Mac). The menu prints only this page around it.";font:40px sans-serif;margin:80px}}</style>`);
+      @media print{html,body{background:#fff}.res-frame{display:none}body::after{color:#000;content:"To print the slides, click the deck and press Ctrl+P (⌘P on a Mac). The menu prints only this page around it.";font:40px sans-serif;margin:80px}}</style>`);
     const frame = document.createElement("iframe");
     frame.className = "res-frame";
     frame.title = document.title;

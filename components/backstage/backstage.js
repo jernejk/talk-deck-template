@@ -110,16 +110,14 @@ function refresh(delay = REST) {
   back.wait = setTimeout(drawWanted, delay);
 }
 
-// An exercise's timer runs on while its picture stands still, so the picture follows it.
+// An exercise's timer runs on while its pictures stand still, so they follow it. Whether it is shown is the picture's own affair.
 function followTimers(slide) {
-  const frame = back.frames.find(f => f.has?.slide === slide), copies = frame?.contentDocument.querySelectorAll(".timer");
-  slide.querySelectorAll(".timer").forEach((timer, i) => {
-    const copy = copies?.[i];
-    if (!copy) return;
-    copy.className = timer.className;
-    copy.style.cssText = timer.style.cssText;
-    copy.querySelector(".timer-face").innerHTML = timer.querySelector(".timer-face").innerHTML;
-  });
+  const timers = slide.querySelectorAll(".timer");
+  back.frames.filter(frame => frame.has?.slide === slide).forEach(frame => frame.contentDocument.querySelectorAll(".timer").forEach((copy, i) => {
+    ["is-running", "is-done"].forEach(name => copy.classList.toggle(name, timers[i].classList.contains(name)));
+    copy.style.setProperty("--left", timers[i].style.getPropertyValue("--left"));
+    [".timer-face", ".timer-buttons"].forEach(part => { copy.querySelector(part).innerHTML = timers[i].querySelector(part).innerHTML; });
+  }));
 }
 
 function resize(by) {

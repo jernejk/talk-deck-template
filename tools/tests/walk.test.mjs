@@ -41,6 +41,14 @@ for (const engine of ["chromium", "webkit"]) {
   });
 }
 
+test("End, pressed again on the last slide, leaves the past notes out of reach", async t => {
+  const p = await openDeck(t, "chromium", deckPage(slide("last", walk(3, [["1", '<a href="#last">one</a>'], ["2", "two"]]))));
+  for (const press of [1, 2]) {
+    await p.keyboard.press("End");
+    assert.deepEqual((await state(p)).readable, ["two"], `press ${press}`);
+  }
+});
+
 test("a long listing shows --rows lines and scrolls to the lit ones", async t => {
   const p = await openDeck(t, "chromium", deckPage(slide("long", walk(30, [["3", "a"], ["24-26", "b"], ["all", "c"]], 'style="--rows:10"')) + slide("close", "")));
   await p.keyboard.press(" ");

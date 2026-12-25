@@ -70,8 +70,8 @@ test("a quick second press starts clean, and reduced motion changes the slide as
   await p.waitForTimeout(1100);
   assert.equal(await p.evaluate(() => document.querySelectorAll(".is-morphing, .is-traveller").length), 0);
   assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector("#one strong")).visibility), "hidden", "the first slide is gone");
-  await p.evaluate(() => { document.body.classList.add("is-traveller"); Deck.prev(); Deck.next(); });
-  assert.equal(await p.evaluate(() => document.body.classList.contains("is-traveller")), true, "a deck's own class of that name stays");
+  await p.evaluate(() => { document.querySelector("#two strong").parentElement.classList.add("is-traveller"); Deck.prev(); Deck.prev(); Deck.next(); Deck.next(); });
+  assert.equal(await p.evaluate(() => document.querySelectorAll("#two p.is-traveller").length), 1, "a deck's own class of that name stays");
   const still = await openDeck(t, "chromium", markup);
   assert.equal(await move(still, "two"), 0);
   assert.equal(await still.evaluate(() => document.querySelectorAll(".is-morphing").length), 0);

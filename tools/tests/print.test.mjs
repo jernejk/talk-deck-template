@@ -51,6 +51,30 @@ test("components that draw their own steps print the last one, and the talk stan
   assert.ok(paper.folds > before.folds && paper.zoom > before.zoom, JSON.stringify({ before, paper }));
 });
 
+for (const engine of ["chromium", "webkit"]) test(`${engine}: paper shows a stepped clip, and afterwards what was hidden is out of reach again and a fold opened by hand is open`, async t => {
+  const p = await openDeck(t, engine, deckPage([
+    slide("walk", `<div class="walk"><figure class="code"><ol><li>a</li><li>b</li></ol></figure><ol class="walk-notes"><li data-step data-lines="1">one</li><li data-step data-lines="2"><a href="#clip">two</a></li></ol></div>`),
+    slide("clip", `<figure class="player" data-step><video src="/slides/assets/sample/demo.mp4" preload="none" playsinline></video></figure><details class="fold"><summary>Log</summary><ol><li data-step>line</li></ol></details>`),
+    slide("close", "")
+  ].join("")));
+  const look = () => p.evaluate(() => {
+    const reach = sel => !document.querySelector(sel).closest("[inert]:not(.slide)"), stage = document.querySelector(".player-stage");
+    return { shown: [...document.querySelectorAll(".slide")].map(s => s.dataset.shown || "0"), link: reach(".walk-notes a"), clip: reach(".player-stage") && getComputedStyle(stage).visibility === "visible", fold: document.querySelector(".fold").open, line: reach(".fold li") };
+  });
+  const say = what => p.evaluate(what => dispatchEvent(new Event(what)), what);
+  await p.evaluate(() => Deck.goTo(document.getElementById("clip")));
+  await p.locator(".fold summary").click();
+  await p.waitForFunction(() => !document.querySelector(".fold li").inert);
+  const before = await look();
+  assert.deepEqual(before, { shown: ["0", "0", "0"], link: false, clip: false, fold: true, line: true });
+  await say("beforeprint");
+  await say("beforeprint");
+  assert.deepEqual(await look(), { shown: ["2", "2", "0"], link: true, clip: true, fold: true, line: true });
+  await say("afterprint");
+  await p.waitForFunction(() => !document.querySelector(".fold li").inert);
+  assert.deepEqual(await look(), before);
+});
+
 for (const engine of ["chromium", "webkit"]) test(`${engine}: at a fixed size, Ctrl+P and ⌘P print the slides, not the page around them`, async t => {
   const p = await openDeck(t, engine, deckPage(slide("one", ""), { resolution: "1920x1080" }), { path: "/?res=auto", init: () => { window.print = () => { window.printed = (window.printed || 0) + 1; }; } });
   await p.goto("http://deck.test/");
@@ -65,7 +89,9 @@ for (const engine of ["chromium", "webkit"]) test(`${engine}: at a fixed size, C
   assert.deepEqual([await slides.evaluate(() => window.printed), await p.evaluate(() => window.printed)], [4, undefined]);
   await p.emulateMedia({ media: "print" });
   assert.equal(await p.locator(".res-frame").isVisible(), false);
-  assert.match(await p.evaluate(() => getComputedStyle(document.body, "::after").content), /Ctrl\+P/);
+  const { content, color } = await p.evaluate(() => (({ content, color }) => ({ content, color }))(getComputedStyle(document.body, "::after")));
+  assert.match(content, /Ctrl\+P/);
+  assert.deepEqual([color, await p.evaluate(() => getComputedStyle(document.body).backgroundColor)], ["rgb(0, 0, 0)", "rgb(255, 255, 255)"], "in every template");
 });
 
 // A deck on disk, because the PDF tool opens files.

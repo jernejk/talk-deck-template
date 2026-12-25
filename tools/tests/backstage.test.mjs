@@ -31,7 +31,8 @@ const picture = (page, which) => page.evaluate(which => {
   const box = boxes.find(b => b.matches(".is-next") === (which === "next")), slide = box.querySelector("iframe").contentDocument.querySelector("#deck > .slide");
   return {
     frame: boxes.indexOf(box), slide: slide.id, shown: slide.querySelectorAll("[data-step].is-shown").length, lit: slide.querySelectorAll(".is-lit").length,
-    foot: slide.querySelector(".foot-count").textContent, timer: slide.querySelector(".timer-digits")?.textContent, label: slide.querySelector(".timer-label")?.textContent
+    foot: slide.querySelector(".foot-count").textContent, timer: slide.querySelector(".timer-digits")?.textContent, label: slide.querySelector(".timer-label")?.textContent,
+    button: slide.querySelector('[data-timer="toggle"]')?.textContent, stepped: slide.querySelector(".timer")?.classList.contains("is-shown")
   };
 }, which);
 
@@ -109,13 +110,28 @@ for (const engine of ["chromium", "webkit"]) {
   });
 
   test(`${engine}: the pictures follow an exercise's timer, and H changes the numbers everywhere`, async t => {
-    const { page, errors } = await present(t, engine, "#exercise"), win = await backstage(page);
+    const { page, errors } = await present(t, engine, "#statement");
+    await page.evaluate(() => {
+      const timer = document.querySelector("#exercise .timer");
+      timer.dataset.step = "";
+      timer.insertAdjacentHTML("afterend", "<p data-step>after</p>");
+      Deck.goTo(document.getElementById("exercise"));
+      Deck.next();
+    });
+    const win = await backstage(page);
     await settled(win);
     await page.locator('#exercise [data-timer="toggle"]').click();
     await page.waitForTimeout(2100);
-    const [live, seen] = [await page.locator("#exercise .timer-digits").textContent(), await picture(page, "now")];
-    assert.equal(seen.label, "Running");
-    assert.ok([live, live.replace(/\d$/, d => +d + 1)].includes(seen.timer), `the room sees ${live}, the picture shows ${seen.timer}`);
+    const live = await page.locator("#exercise .timer-digits").textContent();
+    for (const which of ["now", "next"]) {
+      const seen = await picture(page, which);
+      assert.deepEqual([seen.slide, seen.label, seen.button, seen.stepped], ["exercise", "Running", "Pause", true], which);
+      assert.ok([live, live.replace(/\d$/, d => +d + 1)].includes(seen.timer), `the room sees ${live}, the picture shows ${seen.timer}`);
+    }
+    await win.keyboard.press("ArrowLeft");
+    await settled(win);
+    await page.waitForTimeout(600);
+    assert.deepEqual([(await picture(page, "now")).stepped, (await picture(page, "next")).stepped], [false, true], "each picture keeps its own step");
 
     const last = () => win.locator(".backstage-jump").evaluate(list => list.options[list.length - 1].textContent), before = [await last(), (await picture(page, "now")).foot];
     assert.match(before[0], /^Extra/);

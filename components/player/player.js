@@ -13,6 +13,11 @@ const button = (cls, label) => el("button", cls, { type: "button", ariaLabel: la
 const swallow = e => { if (e.name !== "AbortError" && e.name !== "NotAllowedError") console.error(`Video didn't start: ${e.message}`); };
 const players = new WeakMap();
 const visible = new WeakSet();
+// The clip can be a step itself: the stage and its controls around it follow the same reveal, also when a fold opens by hand.
+function showStage(clip, shown) {
+  clip.parentElement.inert = !shown;
+  clip.parentElement.style.visibility = shown ? "" : "hidden";
+}
 
 function buildVideo(fig, slide) {
   const v = fig.querySelector("video");
@@ -195,15 +200,8 @@ Deck.use({
   },
   media(slide, deck) {
     slide.querySelectorAll(".player").forEach(fig => {
-      const p = players.get(fig);
-      // A step can be on the clip itself. Its generated sibling controls
-      // have to follow the same reveal, including a manual fold toggle.
-      const clip = fig.querySelector("video");
-      const shown = deck.mediaVisible(clip || fig);
-      if (clip) {
-        clip.parentElement.inert = !shown;
-        clip.parentElement.style.visibility = shown ? "" : "hidden";
-      }
+      const p = players.get(fig), clip = fig.querySelector("video"), shown = deck.mediaVisible(clip || fig);
+      if (clip) showStage(clip, shown);
       if (!shown) {
         if (visible.delete(fig)) p?.pause();
         return;
@@ -212,6 +210,10 @@ Deck.use({
       visible.add(fig);
       if (fig.hasAttribute("data-autoplay") && !fig.dataset.youtube && !deck.reducedMotion()) p?.play();
     });
+  },
+  // On paper and in the presenter window's pictures.
+  still(slide) {
+    slide.querySelectorAll(".player-stage > video").forEach(clip => showStage(clip, !clip.closest("[data-step]:not(.is-shown), .is-step-hidden")));
   },
   // The deck pauses its own videos when B makes the screen black. YouTube has to be asked.
   blank(slide, on) {

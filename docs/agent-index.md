@@ -130,7 +130,7 @@ Name, root selector from `docs/components.md`, then what it is.
 - `count` `[data-count="83"]`: Numbers that count up when the slide opens
 - `cover` `.slide--cover`: Cover and section-opener layouts
 - `covers` `.cover--image`: Cover variants: framed artwork, full-bleed photo, centred statement
-- `cue` `audio.cue[src][preload="none"]`: One recorded sound at one moment: when a timer ends, or on a step (a payoff, a joke). It plays only on a press forwards, never on the way back, a jump or End, and stops when its step or slide goes. M and Options → Sound switch the deck's sounds off and on. Phones start with them off, so a room that follows along stays quiet. A deck without a cue has no sound and no button
+- `cue` `audio.cue[src][preload="none"]`: One recorded sound at one moment: when a timer ends, or on a step (a payoff, a joke). It plays only on a press forwards, never on the way back, a jump or End, and stops when its step or slide goes. On a black screen (B) a step's sound waits for the slide to come back; a timer's bell rings all the same. M and Options → Sound switch the deck's sounds off and on. Phones start with them off, so a room that follows along stays quiet. A deck without a cue has no sound and no button
 - `diff` `figure.diff`: Code diff with added and removed lines and folded context
 - `embed` `figure.embed`: A live HTML page in a browser frame, or a screenshot that goes live on L with a countdown
 - `facts` `ul.facts`: Numbered list with rules

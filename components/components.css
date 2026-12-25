@@ -1520,6 +1520,7 @@ pre:is(.hl-on,[data-lang]):not([data-lang="off" i],[data-lang="none" i],:is(.cod
 @media (prefers-reduced-motion:reduce){
   .threads-item.is-run::before{animation:none}
 }
+@media screen and (max-height:500px){.threads-app{height:auto}} /* the slide scrolls there */
 @media screen and (max-aspect-ratio:1/1){
   .threads{width:100%}
   .threads-app{grid-template-columns:1fr;height:auto}

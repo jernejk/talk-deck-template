@@ -252,16 +252,14 @@ function refresh(delay = REST) {
   back.wait = setTimeout(drawWanted, delay);
 }
 
-// An exercise's timer runs on while its picture stands still, so the picture follows it.
+// An exercise's timer runs on while its pictures stand still, so they follow it. Whether it is shown is the picture's own affair.
 function followTimers(slide) {
-  const frame = back.frames.find(f => f.has?.slide === slide), copies = frame?.contentDocument.querySelectorAll(".timer");
-  slide.querySelectorAll(".timer").forEach((timer, i) => {
-    const copy = copies?.[i];
-    if (!copy) return;
-    copy.className = timer.className;
-    copy.style.cssText = timer.style.cssText;
-    copy.querySelector(".timer-face").innerHTML = timer.querySelector(".timer-face").innerHTML;
-  });
+  const timers = slide.querySelectorAll(".timer");
+  back.frames.filter(frame => frame.has?.slide === slide).forEach(frame => frame.contentDocument.querySelectorAll(".timer").forEach((copy, i) => {
+    ["is-running", "is-done"].forEach(name => copy.classList.toggle(name, timers[i].classList.contains(name)));
+    copy.style.setProperty("--left", timers[i].style.getPropertyValue("--left"));
+    [".timer-face", ".timer-buttons"].forEach(part => { copy.querySelector(part).innerHTML = timers[i].querySelector(part).innerHTML; });
+  }));
 }
 
 function resize(by) {
@@ -496,10 +494,9 @@ Deck.use({
     const mine = onStep(slide);
     if (jump) mine.forEach(stop); else mine.filter(at(slide, group)).forEach(play);
   },
-  unstep(group, slide) {
-    const due = at(slide, group);
-    cues(slide).filter(a => a.closest(".timer") ? group.some(el => el.contains(a)) : due(a)).forEach(stop);
-  },
+  unstep(group, slide) { onStep(slide).filter(at(slide, group)).forEach(stop); },
+  // A timer's bell stops when its timer leaves, whichever way the step went.
+  media(slide) { cues(slide).filter(a => a.closest(".timer") && !deck.mediaVisible(a.closest(".timer"))).forEach(stop); },
   leave(slide) { cues(slide).forEach(stop); }
 });
 
@@ -1113,7 +1110,7 @@ let from = null, running = [], marked = [];
 const shown = el => !el.closest("[data-step]:not(.is-shown), .is-step-hidden");
 const named = slide => new Map([...slide.querySelectorAll("[data-morph]")].filter(shown).map(el => [el.dataset.morph, el]));
 const run = (el, frames, timing) => running.push(el.animate(frames, timing));
-const mark = (el, name) => { el.classList.add(name); marked.push([el, name]); };
+const mark = (el, name) => { if (!el.classList.contains(name)) { el.classList.add(name); marked.push([el, name]); } };
 
 function settle() {
   running.splice(0).forEach(a => a.cancel());
@@ -1434,6 +1431,11 @@ const button = (cls, label) => el("button", cls, { type: "button", ariaLabel: la
 const swallow = e => { if (e.name !== "AbortError" && e.name !== "NotAllowedError") console.error(`Video didn't start: ${e.message}`); };
 const players = new WeakMap();
 const visible = new WeakSet();
+// The clip can be a step itself: the stage and its controls around it follow the same reveal, also when a fold opens by hand.
+function showStage(clip, shown) {
+  clip.parentElement.inert = !shown;
+  clip.parentElement.style.visibility = shown ? "" : "hidden";
+}
 
 function buildVideo(fig, slide) {
   const v = fig.querySelector("video");
@@ -1616,15 +1618,8 @@ Deck.use({
   },
   media(slide, deck) {
     slide.querySelectorAll(".player").forEach(fig => {
-      const p = players.get(fig);
-      // A step can be on the clip itself. Its generated sibling controls
-      // have to follow the same reveal, including a manual fold toggle.
-      const clip = fig.querySelector("video");
-      const shown = deck.mediaVisible(clip || fig);
-      if (clip) {
-        clip.parentElement.inert = !shown;
-        clip.parentElement.style.visibility = shown ? "" : "hidden";
-      }
+      const p = players.get(fig), clip = fig.querySelector("video"), shown = deck.mediaVisible(clip || fig);
+      if (clip) showStage(clip, shown);
       if (!shown) {
         if (visible.delete(fig)) p?.pause();
         return;
@@ -1633,6 +1628,10 @@ Deck.use({
       visible.add(fig);
       if (fig.hasAttribute("data-autoplay") && !fig.dataset.youtube && !deck.reducedMotion()) p?.play();
     });
+  },
+  // On paper and in the presenter window's pictures.
+  still(slide) {
+    slide.querySelectorAll(".player-stage > video").forEach(clip => showStage(clip, !clip.closest("[data-step]:not(.is-shown), .is-step-hidden")));
   },
   // The deck pauses its own videos when B makes the screen black. YouTube has to be asked.
   blank(slide, on) {

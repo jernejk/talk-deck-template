@@ -7,7 +7,7 @@ let from = null, running = [], marked = [];
 const shown = el => !el.closest("[data-step]:not(.is-shown), .is-step-hidden");
 const named = slide => new Map([...slide.querySelectorAll("[data-morph]")].filter(shown).map(el => [el.dataset.morph, el]));
 const run = (el, frames, timing) => running.push(el.animate(frames, timing));
-const mark = (el, name) => { el.classList.add(name); marked.push([el, name]); };
+const mark = (el, name) => { if (!el.classList.contains(name)) { el.classList.add(name); marked.push([el, name]); } };
 
 function settle() {
   running.splice(0).forEach(a => a.cancel());

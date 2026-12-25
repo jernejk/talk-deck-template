@@ -45,7 +45,11 @@ for (const engine of ["chromium", "webkit"]) {
     await p.keyboard.press("Space");
     await plays(p, "joke");
     await p.keyboard.press("ArrowLeft");
+    await p.keyboard.press("b");
+    await p.evaluate(() => Deck.next());
+    await silent(p, "joke", "a step nobody sees yet");
     await p.keyboard.press("Space");
+    await plays(p, "joke");
     await p.keyboard.press("b");
     await p.evaluate(() => Deck.prev());
     await p.keyboard.press("Space");
@@ -76,6 +80,11 @@ for (const engine of ["chromium", "webkit"]) {
     await hidden.keyboard.press("ArrowLeft");
     await hidden.waitForFunction(() => document.querySelector(".timer.is-done"));
     await silent(hidden, "a", "its step went back");
+    const swapped = await openDeck(t, engine, deckPage(slide("a", timer(`data-step-hide="next"`).replace("<audio", "<audio loop") + `<p data-step="next">next</p>`)));
+    await swapped.click('[data-timer="toggle"]');
+    await plays(swapped, "a");
+    await swapped.keyboard.press("Space");
+    await silent(swapped, "a", "the next step took its place");
   });
 
   test(`${engine}: a deck's own M or S goes before the library's`, async t => {
