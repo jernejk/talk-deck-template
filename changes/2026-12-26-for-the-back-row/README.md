@@ -30,11 +30,11 @@ In the films, the room, the laptop, the phones around their screens and the agen
 
 | | Before | Now |
 |---|---|---|
-| A new deck on a slow phone: first slide on the screen | 1.63 s, 86 files | 0.93 s, 9 files |
-| The library, all its slides in one deck | 2.25 s, 105 files | 1.27 s, 13 files |
-| A real talk with 57 slides | 3.96 s, loaded after 24.2 s (4.7 MB) | 1.95 s, loaded after 5.5 s (1.0 MB); the other pictures wait until their slide is near |
+| A new deck on a slow phone: first slide on the screen | 1.63 s, 86 files | 0.97 s, 9 files |
+| The library, all its slides in one deck | 2.26 s, 105 files | 1.35 s, 13 files |
+| A real talk with 57 slides | 3.95 s, loaded after 24.2 s (4.7 MB) | 2.03 s, loaded after 5.5 s (1.0 MB); the other pictures wait until their slide is near |
 | Right arrow held for one second | 6 slides further | 1 |
-| The library's closing slide, just standing there | 29.8% of one processor core | 13.7% |
+| The library's closing slide, just standing there | 25.5% of one processor core | 10.3% |
 | A 17-slide deck printed from the browser | 23 pages, slides cut off | 17 pages, one whole slide each |
 
 - **On stage:** one key press is one move, however long you hold the key. In full screen the deck asks the computer to keep the display on, and Space goes on with the slides after a click on a button.
