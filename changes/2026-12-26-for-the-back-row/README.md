@@ -70,7 +70,7 @@ The slow phone is simulated in Chromium: 390×844, slow 4G and a processor four 
 
 **You get with the upgrade alone:** the keys, the presenter window, `npm run pdf` and the faster start. The new kinds of slides come with `npm run add -- <your deck> <slide>` from this repo, and a timer rings once you put a recording into it.
 
-**What looks different after it:** a code card right under a title keeps its distance. The title of the closing slide shimmers twice and then rests. On a slide where one block takes another's place, the title stands still, unless the slide has a fold. Errors are a clearer red, Blueprint's QR code has one clean frame, and Terminal's screenshots have no more scan lines. Printed from the browser, each slide gets its own page.
+**What looks different after it:** a code card right under a title keeps its distance. The title of the closing slide shimmers twice and then rests. On a slide where one block takes another's place, the title stands still, unless the slide has a fold. Errors are a clearer red. In Blueprint, the bar behind the accent covers the whole letters, the grid lies behind every slide, and the QR code has one clean frame. In Terminal, the cursor no longer takes a line of its own, and screenshots have no more scan lines. On a phone, the pet and two faces no longer sit on the text, and a long line of code goes on under the code, not under the numbers. Printed from the browser, each slide gets its own page.
 
 ## If you write components or plugins
 
