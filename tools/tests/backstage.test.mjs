@@ -63,6 +63,17 @@ for (const engine of ["chromium", "webkit"]) {
     assert.deepEqual(errors, []);
   });
 
+  test(`${engine}: a picture looks like its slide also where a style counts slides`, async t => {
+    const { page } = await present(t, engine, "#pipeline"), win = await backstage(page);
+    await settled(win);
+    const [deck, ...pictures] = await page.evaluate(() => {
+      const copies = [...presenter.document.querySelectorAll(".backstage-picture iframe")].map(f => f.contentDocument.querySelector("#deck > .slide"));
+      return [Deck.current(), ...copies].map(slide => Math.round(slide.querySelector(".ghost").getBoundingClientRect().left));
+    });
+    assert.ok(deck < 0, "on every third slide the faint shape stands on the left");
+    assert.deepEqual(pictures, [deck, deck]);
+  });
+
   test(`${engine}: a scene in the pictures follows the steps`, async t => {
     const { page, errors } = await present(t, engine, "#scene"), win = await backstage(page);
     const steps = async () => {

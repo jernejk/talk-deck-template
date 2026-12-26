@@ -174,9 +174,12 @@ function draw(frame, want) {
   if (frame.has?.slide !== want.slide) {
     const copy = want.slide.cloneNode(true);
     copy.querySelectorAll("iframe, video, audio, source").forEach(el => ["src", "srcdoc", "autoplay"].forEach(a => el.removeAttribute(a)));
-    deck.replaceChildren(doc.adoptNode(copy));
+    // Styles count slides (on every third one the faint shape stands on the left), so the copy stands as far down its page.
+    const before = [];
+    for (let s = want.slide; (s = s.previousElementSibling);) before.unshift(Object.assign(doc.createElement(s.localName), { hidden: true }));
+    deck.replaceChildren(...before, doc.adoptNode(copy));
   }
-  Deck.still(deck.firstElementChild, want.shown, want.slide);
+  Deck.still(deck.lastElementChild, want.shown, want.slide);
   frame.has = want;
 }
 
