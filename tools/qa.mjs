@@ -46,7 +46,7 @@ const sizes = sizeList.map(s => s.split("x").map(Number));
 if (sizeList.some(s => !/^\d+x\d+$/.test(s)) || sizes.some(s => s.some(n => !Number.isInteger(n) || n < 100 || n > 10000)) || new Set(sizeList).size !== sizeList.length) throw new Error("--sizes needs unique WIDTHxHEIGHT pairs between 100 and 10000 pixels.");
 const picks = opt.slides?.split(",").map(s => s.trim());
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".gif": "image/gif", ".json": "application/json", ".mp4": "video/mp4", ".webm": "video/webm", ".woff2": "font/woff2", ".ttf": "font/ttf" };
-const CHECKED = ".title,.ask,.sub,.hint,.callout,.quote,.bubbles,.memo,.shot,.phone,.tilt,.fan,.stage,.flow,.composer,.mock,.threads,.scores,.pillars,.pipe,.facts,.tags,.chips,.legend,.stats,.counters,.recipe,.ladder,.timeline,.ledger,.compare,.cols,.sticker,.about-panel,.about-portrait,.close-text,.close-qr,.cli,.code,.chapter,.bleed-text,.video,.agenda,.cover-panel,.cover-side,.cover-frame,.cover-links,.presenter-panel,.presenter-side,.presenter-team,.presenter-facts,.stages,.versus,.findings,.log,.kpis,.matrix,.milestones,.strip,.schedule,.qr,.pets,.pet-say,.agents,.embed,.fold,.player,.diff,.zoom,.timer";
+const CHECKED = ".title,.ask,.sub,.hint,.callout,.quote,.bubbles,.memo,.shot,.phone,.tilt,.fan,.stage,.flow,.composer,.mock,.threads,.scores,.pillars,.pipe,.facts,.tags,.chips,.legend,.stats,.counters,.recipe,.ladder,.timeline,.ledger,.compare,.cols,.sticker,.about-panel,.about-portrait,.close-text,.close-qr,.cli,.code,.chapter,.bleed-text,.video,.agenda,.cover-panel,.cover-side,.cover-frame,.cover-links,.presenter-panel,.presenter-side,.presenter-team,.presenter-facts,.stages,.versus,.findings,.log,.kpis,.matrix,.milestones,.strip,.schedule,.qr,.pets,.pet-say,.agents,.embed,.fold,.player,.diff,.zoom,.timer,.breaktime";
 const problems = [];
 const warnings = [];
 const note = msg => console.error(`qa --changed: ${msg}`);
@@ -406,7 +406,7 @@ async function render(deck, theme, [w, h]) {
     // The catalog's placeholder titles wrap by design; real decks follow the two-line rule.
     if (!scrolls && titleLines > 2 && deck.name !== "catalog") found.warnings.push({ where: `${where} #${id}`, check: "title-lines", message: `the title wraps to ${titleLines} lines; keep it to two` });
     else if (opt.titles && !scrolls && emSplit) found.warnings.push({ where: `${where} #${id}`, check: "title-break", message: "the <em> payoff breaks across lines; shorten it or put it on its own line" });
-    const qrs = await page.evaluate(id => [...document.getElementById(id).querySelectorAll("a.close-qr, a.qr-link")].map(a => a.href), id);
+    const qrs = await page.evaluate(id => [...document.getElementById(id).querySelectorAll("a.close-qr, a.qr-link, [data-qr]")].map(a => a.dataset.qr ?? a.href), id); // data-qr: a code that isn't a link, such as the Wi-Fi's
     found.checkedIds.push(id);
     if (qrs.length) found.qrIds.push(id);
     // ponytail: --fast skips screenshots, the slowest step, but keeps the ones the QR check reads.
@@ -609,7 +609,7 @@ async function checkQrs() {
   for (const q of qrShots) {
     const got = (found[q.shot] || []).map(norm);
     for (const want of q.expected) {
-      if (!got.includes(norm(want))) problems.push({ where: q.where, errors: [`QR code ${got.length ? `decodes to ${got.join(", ")}` : "doesn't decode"}; the link is ${want}`] });
+      if (!got.includes(norm(want))) problems.push({ where: q.where, errors: [`QR code ${got.length ? `decodes to ${got.join(", ")}` : "doesn't decode"}; it should be ${want}`] });
     }
   }
   return `${qrShots.length} checked`;

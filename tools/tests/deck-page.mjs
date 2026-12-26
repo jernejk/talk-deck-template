@@ -28,7 +28,7 @@ test.after(async () => {
   await lease?.();
 });
 
-export async function openDeck(t, engine, markup, { init, path: address = "/", ...options } = {}) {
+export async function openDeck(t, engine, markup, { init, time, path: address = "/", ...options } = {}) {
   const context = await engines[engine].newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "reduce", ...options });
   t.after(() => context.close());
   await context.route(ORIGIN + "/**", async route => {
@@ -41,6 +41,7 @@ export async function openDeck(t, engine, markup, { init, path: address = "/", .
   });
   if (init) await context.addInitScript(init);
   const page = await context.newPage();
+  if (time) await page.clock.install({ time: new Date(time) }); // the page's own clock: it runs on, and page.clock moves it
   await page.goto(ORIGIN + address);
   await page.waitForFunction(() => window.Deck?.current());
   return page;

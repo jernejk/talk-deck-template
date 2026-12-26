@@ -459,6 +459,7 @@
   function paper(on) {
     if (on === Boolean(printed)) return;
     document.documentElement.classList.toggle("is-still", on || motionForced);
+    document.documentElement.classList.toggle("is-paper", on);
     printed ??= deck.visible.map(slide => ({ slide, shown: Number(slide.dataset.shown) || 0, open: [...slide.querySelectorAll("details[open]")] }));
     printed.forEach(({ slide, shown, open }) => {
       pose(slide, on ? stepGroups(slide).length : shown);
@@ -782,7 +783,7 @@
 
   // B, or the full stop a clicker's black-screen button sends: a black screen, so the room looks at the speaker. Whatever
   // plays pauses with it, in the deck's own embedded pages too (another site's page can't be reached), and what starts behind
-  // it waits, except a timer's bell. The next key, click or tap brings the slide back and does nothing else.
+  // it waits, except the bell of a timer or a break. The next key, click or tap brings the slide back and does nothing else.
   let blanked = false, held = [];
   // What the room can't see now: everything behind the black screen, and the talk's slide behind the standby slide.
   const covered = () => [blanked && deck.over, (blanked || deck.over) && deck.active].filter(Boolean);
@@ -790,7 +791,7 @@
   // Where a video or a sound is in this page: itself, or the frame it plays in.
   const placeOf = media => media.ownerDocument === document ? media : media.ownerDocument.defaultView?.frameElement;
   const silence = media => { media.pause(); held.push(media); };
-  const startsLate = ({ target }) => { if (!target.paused && !target.closest(".timer") && (blanked || isCovered(placeOf(target)))) silence(target); };
+  const startsLate = ({ target }) => { if (!target.paused && !target.closest(".timer, .breaktime") && (blanked || isCovered(placeOf(target)))) silence(target); };
   function hush() {
     covered().forEach(slide => {
       const frames = [...slide.querySelectorAll("iframe")].map(frame => frame.contentDocument).filter(Boolean);
@@ -1176,8 +1177,8 @@
     decorate();
     if (CONFIG.standby) {
       deck.standby = deck.all.find(slide => slide.id === CONFIG.standby) || null;
-      if (!deck.standby) console.warn(`"standby": no slide has the id "${CONFIG.standby}", so B shows the black screen.`);
-      else ui.standbyBtn = control({ label: deck.standby.dataset.title || "Standby slide", key: "b", yields: true, pressed: false, action: () => cover() });
+      if (!deck.standby && CONFIG.standby !== "black") console.warn(`"standby": no slide has the id "${CONFIG.standby}", so B shows the black screen.`);
+      if (deck.standby) ui.standbyBtn = control({ label: deck.standby.dataset.title || "Standby slide", key: "b", yields: true, pressed: false, action: () => cover() });
     }
     deck.all.forEach(slide => {
       initialised++;

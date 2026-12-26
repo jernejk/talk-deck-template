@@ -195,6 +195,16 @@
     "summary": "A workshop task with a countdown timer that rings a bell at zero"
   },
   {
+    "name": "break",
+    "layout": "statement",
+    "summary": "A break that starts when you arrive and says until when; change it on the slide"
+  },
+  {
+    "name": "lunch",
+    "layout": "split",
+    "summary": "A break with fixed times beside where, diets and what comes next"
+  },
+  {
     "name": "rule",
     "layout": "table",
     "summary": "A table whose columns reveal one step at a time"
@@ -338,6 +348,12 @@
     "name": "close",
     "layout": "split",
     "summary": "The key line, links and a QR code to the slides"
+  },
+  {
+    "name": "wifi",
+    "layout": "columns",
+    "standby": true,
+    "summary": "Wi-Fi and slides as two QR codes, for the B key (\"standby\")"
   },
   {
     "name": "x-timeline",

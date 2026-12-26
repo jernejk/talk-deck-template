@@ -133,6 +133,8 @@ It warns, but still writes, when two neighbouring slides share a layout, when th
 | `delegation` | split | A drawn agent app: a lead thread starts child threads with a tool call | facts, threads |
 | `get-the-code` | split | A mid-talk QR to the repo, with the path and steps | pipe, qr |
 | `exercise` | split | A workshop task with three steps, a hint and a countdown timer that rings a bell at zero (M mutes it) | cue, facts, timer |
+| `break` | statement | A break that starts when you arrive on the slide and says until when, with a bell at the end; ↑ ↓ and small buttons change it on the fly | breaktime, cue, pet |
+| `lunch` | split | A break with fixed times, 12:00 to 13:00, beside where the food is and what comes next | breaktime, facts |
 | `rule` | table | A table whose columns reveal one step at a time | ledger |
 | `at-a-glance` | columns | KPI cards that build up one at a time, with a note | kpis |
 | `big-number` | statement | One measured number, as large as the slide allows, that travels into the chart on the next slide | morph, numbers, stats |
@@ -162,6 +164,7 @@ It warns, but still writes, when two neighbouring slides share a layout, when th
 | `questions` | split | A prompt question, a QR to the slides and links | qr |
 | `follow-up` | columns | Project cards with a stat, a QR and a handle line | pillars, qr |
 | `close` | split | The key line, links and a QR code to the slides | close, fx, mascots, pet, sticker |
+| `wifi` | columns | Extra: the Wi-Fi and the slides as two QR codes, big enough for the back row. Made for the B key: `"standby": "wifi"` | qr |
 | `x-timeline` | timeline | Extra: the build log as a timeline | timeline |
 | `x-compare` | table | Extra: a comparison table | compare |
 | `x-ladder` | columns | Extra: four approaches as a ladder | ladder |

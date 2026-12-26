@@ -6,12 +6,13 @@ import { engines, where } from "./deck-page.mjs";
 
 const CATALOG = new URL("../../examples/catalog/index.html", import.meta.url).href;
 
-async function present(t, engine, address, options = {}, init) {
+async function present(t, engine, address, { time, ...options } = {}, init) {
   const context = await engines[engine].newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "reduce", ...options });
   t.after(() => context.close());
   await context.addInitScript(() => { const open = window.open; window.open = (...args) => window.presenter = open.apply(window, args); });
   if (init) await context.addInitScript(init);
   const page = await context.newPage(), errors = [];
+  if (time) await page.clock.install({ time: new Date(time) });
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
   await page.goto(CATALOG + address);
@@ -185,6 +186,31 @@ for (const engine of ["chromium", "webkit"]) {
     await win.waitForFunction(() => /^\d/.test([...document.querySelector(".backstage-jump").options].pop().textContent));
     await page.waitForFunction(foot => presenter.document.querySelector(".backstage-picture:not(.is-next) iframe").contentDocument.querySelector(".foot-count").textContent !== foot, before[1]);
     assert.equal((await picture(page, "now")).foot, await page.locator("#exercise .foot-count").textContent());
+    assert.deepEqual(errors, []);
+  });
+
+  test(`${engine}: a break runs on in its picture, and ↑ in the window moves its end`, async t => {
+    const { page, errors } = await present(t, engine, "#break", { time: "2026-10-17T09:55:00+10:00", timezoneId: "Australia/Brisbane", locale: "en-AU" });
+    const pictured = () => page.evaluate(() => {
+      const el = presenter.document.querySelector(".backstage-picture:not(.is-next) iframe").contentDocument.querySelector(".breaktime");
+      const seen = [...el.querySelectorAll(".breaktime-times, .breaktime-length, .breaktime-left")].filter(part => part.getClientRects().length).map(part => part.textContent);
+      return [...seen, el.querySelectorAll("button, input").length].join(" · ");
+    });
+    const win = await backstage(page);
+    await settled(win);
+    assert.equal(await pictured(), "9:55 – 10:10 am · 15 min left · 0");
+    assert.equal(await page.evaluate(() => presenter.document.querySelector(".is-next iframe").contentDocument.querySelector("#lunch .breaktime-times").textContent), "12:00 – 1:00 pm", "a fixed one has its times before it opens");
+    await win.keyboard.press("ArrowUp");
+    assert.equal(await page.locator(".breaktime-times").first().textContent(), "9:55 – 10:15 am");
+    assert.equal(await pictured(), "9:55 – 10:15 am · 20 min left · 0");
+    await win.keyboard.press("ArrowDown");
+    await page.clock.fastForward(5 * 60000);
+    await page.waitForFunction(() => /10 min left/.test(presenter.document.querySelector(".backstage-picture:not(.is-next) iframe").contentDocument.querySelector(".breaktime").textContent));
+    assert.equal(await pictured(), "9:55 – 10:10 am · 10 min left · 0");
+    await win.keyboard.press("ArrowLeft");
+    await settled(win);
+    await win.keyboard.press("ArrowUp");
+    assert.match(await page.locator("#break .breaktime-times").textContent(), /10:10/, "on another slide ↑ scrolls the notes");
     assert.deepEqual(errors, []);
   });
 

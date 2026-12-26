@@ -12,7 +12,7 @@ export async function inspectDeck(html, browser) {
           features: [".embed, iframe", "video", ".zoom", ".player"].filter(sel => s.querySelector(sel)),
           scene: !!s.querySelector(".scene iframe.scene-frame"),
           posters: [...s.querySelectorAll("video[poster]")].map(v => v.getAttribute("poster")),
-          qr: !!s.querySelector("a.close-qr, a.qr-link")
+          qr: !!s.querySelector("a.close-qr, a.qr-link, [data-qr]")
         }))
       };
     }, html);

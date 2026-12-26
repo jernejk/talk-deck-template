@@ -80,7 +80,7 @@
     <h1 class="title title--stack" data-fill="title"><span>A peek inside</span><em>the black box.</em></h1>
     <div class="cover-meta"><span><b data-fill="speaker">Your Name</b> (handle)</span><span data-fill="date">Tuesday 20 October 2026</span></div>
     <nav class="cover-links" aria-label="Talk links">
-      <a href="https://example.com/"><b>Slides</b>example.com/slides</a>
+      <a href="https://example.com/slides"><b>Slides</b>example.com/slides</a>
       <a href="https://github.com/"><b>GitHub</b>your-handle/repo</a>
     </nav>
   </div>
@@ -933,6 +933,39 @@
   </aside>
 </section>
 
+<section class="slide" id="break" data-layout="statement" data-section="Push for more" data-title="Morning tea">
+  <div class="eyebrow">Break</div>
+  <h2 class="title title--wide">Morning tea. <em>Stretch your legs.</em></h2>
+  <div class="breaktime" data-minutes="15"><audio class="cue" src="assets/sample/bell.mp3" preload="none"></audio></div>
+  <i class="pet pet--corner" data-pose="wave" aria-hidden="true"></i>
+  <aside class="notes">
+    <p class="src">Pattern <code>break</code>: A break that starts when you arrive and says until when; change it on the slide. Add it with <code>npm run add -- &lt;deck&gt; break</code>.</p>
+    <p class="live">The break starts when this slide opens. ↑ and ↓ move its end to the next five minutes.</p>
+    <p><b>8:00–8:20.</b> “Back at the time in colour. The coffee is outside, the biscuits won’t last.” Leave the slide up. The bell rings once when it’s time.</p>
+    <p class="src"><code>.breaktime</code> with <code>data-minutes="15"</code> counts from the moment you arrive, so a talk that runs late still gets its whole break. The buttons are for you: −5, +5, Start now (when you kept talking) and exact times. In full screen they leave with the mouse pointer. <code>data-adjust="off"</code> takes them away. A break you only pass on the way doesn’t start, and one that runs keeps its times when you leave the slide or reload. Phones show only its length. Delete the <code>audio</code> for a silent one.</p>
+  </aside>
+</section>
+
+<section class="slide" id="lunch" data-layout="split" data-section="Push for more" data-title="Lunch">
+  <div class="split split--even">
+    <div class="text">
+      <div class="eyebrow">Lunch</div>
+      <h2 class="title">Lunch. <em>Leave the laptop.</em></h2>
+      <ol class="facts">
+        <li><strong>Where.</strong> The long tables by the windows.</li>
+        <li><strong>Diets.</strong> Every tray has a label. Yours is missing? Tell us.</li>
+        <li><strong>Then.</strong> Demos start on the hour.</li>
+      </ol>
+    </div>
+    <div class="breaktime breaktime--stack" data-from="12:00" data-to="13:00"></div>
+  </div>
+  <aside class="notes">
+    <p class="src">Pattern <code>lunch</code>: A break with fixed times beside where, diets and what comes next. Add it with <code>npm run add -- &lt;deck&gt; lunch</code>.</p>
+    <p><b>8:20–8:40.</b> Say where the food is and when the demos start. Then stop talking: nobody listens once they can smell it.</p>
+    <p class="src"><code>.breaktime</code> with <code>data-from</code> and <code>data-to</code> is fixed, for a day that keeps to a schedule. It shows the same times whenever you arrive, and how long is left. <code>.breaktime--stack</code> puts them on two lines, for a column. <code>data-adjust="on"</code> lets you change this kind too. Times follow the deck’s language (<code>lang="en-AU"</code> says 1:00 pm) or, for a plain <code>en</code>, your computer; <code>data-clock="24"</code> or <code>"12"</code> decides it.</p>
+  </aside>
+</section>
+
 <section class="slide" id="rule" data-layout="table" data-section="Demo" data-title="Planning changes nothing">
   <div class="eyebrow">The one rule</div>
   <h2 class="title title--wide">Planning changes nothing. <em>Doing changes the numbers.</em></h2>
@@ -1607,6 +1640,28 @@
 </section>
 
 <!-- Presenter extras -->
+
+<section class="slide" id="wifi" data-hidden data-layout="columns" data-section="Extras" data-title="Wi-Fi and slides" style="--accent:var(--a1)">
+  <div class="eyebrow">Get connected</div>
+  <h2 class="title title--wide">Get online. <em>Grab the slides.</em></h2>
+  <div class="cols" style="--n:2;margin-top:5.4vh">
+    <div class="qr">
+      <span class="qr-link" data-qr="WIFI:T:WPA;S:Your Event;P:made-up-password;;"><span class="qr-card"><img src="assets/sample/qr-wifi.png" alt="QR code that joins the Wi-Fi" loading="lazy"></span></span>
+      <span class="qr-label">Wi-Fi: Your Event</span>
+      <span class="qr-path"><span class="qr-key">Password</span> made-up-password</span>
+    </div>
+    <div class="qr">
+      <a class="qr-link" href="https://example.com/slides"><span class="qr-card"><img src="assets/qr-slides.png" alt="QR code linking to these slides" loading="lazy"></span></a>
+      <span class="qr-label">These slides</span>
+      <span class="qr-path">example.com/slides</span>
+    </div>
+  </div>
+  <aside class="notes">
+    <p class="src">Pattern <code>wifi</code>: Wi-Fi and slides as two QR codes, for the B key (&quot;standby&quot;). Add it with <code>npm run add -- &lt;deck&gt; wifi</code>.</p>
+    <p>Made for the B key: with <code>"standby": "wifi"</code> in the config, B shows this slide from anywhere in the talk and takes it away again. For latecomers, during an exercise, and in questions.</p>
+    <p class="src">The first code joins the network. Make it with <code>swift tools/qr.swift 'WIFI:T:WPA;S:Your Event;P:made-up-password;;' assets/qr-wifi.png</code> and repeat that text in <code>data-qr</code>, so QA can compare the picture with it. Put a backslash before any <code>\ ; , :</code> or quote in the name or the password. The slide goes online with the deck, password and all: use the guest network, or take the slide out before you publish.</p>
+  </aside>
+</section>
 
 <section class="slide" id="x-timeline" data-layout="timeline" data-hidden data-section="Extras" data-title="Extra: One evening, logged">
   <div class="eyebrow">Presenter extra · build log</div>

@@ -1,0 +1,20 @@
+<section class="slide" id="wifi" data-hidden data-layout="columns" data-section="Extras" data-title="Wi-Fi and slides" style="--accent:var(--a1)">
+  <div class="eyebrow">Get connected</div>
+  <h2 class="title title--wide">Get online. <em>Grab the slides.</em></h2>
+  <div class="cols" style="--n:2;margin-top:5.4vh">
+    <div class="qr">
+      <span class="qr-link" data-qr="WIFI:T:WPA;S:Your Event;P:made-up-password;;"><span class="qr-card"><img src="assets/sample/qr-wifi.png" alt="QR code that joins the Wi-Fi" loading="lazy"></span></span>
+      <span class="qr-label">Wi-Fi: Your Event</span>
+      <span class="qr-path"><span class="qr-key">Password</span> made-up-password</span>
+    </div>
+    <div class="qr">
+      <a class="qr-link" href="https://example.com/slides"><span class="qr-card"><img src="assets/qr-slides.png" alt="QR code linking to these slides" loading="lazy"></span></a>
+      <span class="qr-label">These slides</span>
+      <span class="qr-path">example.com/slides</span>
+    </div>
+  </div>
+  <aside class="notes">
+    <p>Made for the B key: with <code>"standby": "wifi"</code> in the config, B shows this slide from anywhere in the talk and takes it away again. For latecomers, during an exercise, and in questions.</p>
+    <p class="src">The first code joins the network. Make it with <code>swift tools/qr.swift 'WIFI:T:WPA;S:Your Event;P:made-up-password;;' assets/qr-wifi.png</code> and repeat that text in <code>data-qr</code>, so QA can compare the picture with it. Put a backslash before any <code>\ ; , :</code> or quote in the name or the password. The slide goes online with the deck, password and all: use the guest network, or take the slide out before you publish.</p>
+  </aside>
+</section>

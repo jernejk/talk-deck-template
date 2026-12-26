@@ -174,6 +174,7 @@ function draw(frame, want) {
   if (frame.has?.slide !== want.slide) {
     const copy = want.slide.cloneNode(true);
     copy.querySelectorAll("iframe, video, audio, source").forEach(el => ["src", "srcdoc", "autoplay"].forEach(a => el.removeAttribute(a)));
+    copy.querySelectorAll(".breaktime-tools").forEach(el => el.remove()); // nobody can press them in a picture
     // Styles count slides (on every third one the faint shape stands on the left), so the copy stands as far down its page.
     const before = [];
     for (let s = want.slide; (s = s.previousElementSibling);) before.unshift(Object.assign(doc.createElement(s.localName), { hidden: true }));
@@ -247,7 +248,7 @@ function refresh(delay = REST) {
   say('[data-back="run"]', clock.running ? "Pause" : clock.started ? "Resume" : "Start");
   inWindow(".backstage").dataset.status = clock.status.replace(" ", "-");
 
-  followTimers();
+  followClocks();
   const want = over ? [{ slide: over, shown: Deck.stepGroups(over).length }, { slide, shown }]
     : [{ slide, shown }, more ? { slide, shown: shown + 1 } : after ? { slide: after, shown: 0 } : null];
   if (!back.dressed || back.want.length && want.every((w, i) => same(w, back.want[i]))) return;
@@ -258,17 +259,19 @@ function refresh(delay = REST) {
   back.wait = setTimeout(drawWanted, delay);
 }
 
-// An exercise's timer runs on while its pictures stand still, so each follows its own slide's. Whether it is shown is the
-// picture's own affair.
-function followTimers() {
-  back.frames.filter(frame => frame.has).forEach(frame => {
-    const timers = frame.has.slide.querySelectorAll(".timer");
-    frame.contentDocument.querySelectorAll(".timer").forEach((copy, i) => {
-      ["is-running", "is-done"].forEach(name => copy.classList.toggle(name, timers[i].classList.contains(name)));
-      copy.style.setProperty("--left", timers[i].style.getPropertyValue("--left"));
-      [".timer-face", ".timer-buttons"].forEach(part => { copy.querySelector(part).innerHTML = timers[i].querySelector(part).innerHTML; });
+// An exercise's timer and a break run on while their pictures stand still, so each follows its own slide's. Whether it is
+// shown is the picture's own affair.
+const CLOCKS = { ".timer": [".timer-face", ".timer-buttons"], ".breaktime": [".breaktime-range", ".breaktime-left"] };
+const STATES = ["is-running", "is-done", "is-started", "is-soon", "is-on", "is-over"];
+function followClocks() {
+  back.frames.filter(frame => frame.has).forEach(frame => Object.entries(CLOCKS).forEach(([clock, parts]) => {
+    const own = frame.has.slide.querySelectorAll(clock);
+    frame.contentDocument.querySelectorAll(clock).forEach((copy, i) => {
+      STATES.forEach(name => copy.classList.toggle(name, own[i].classList.contains(name)));
+      ["--left", "--fit"].forEach(name => copy.style.setProperty(name, own[i].style.getPropertyValue(name)));
+      parts.forEach(part => { copy.querySelector(part).innerHTML = own[i].querySelector(part).innerHTML; });
     });
-  });
+  }));
 }
 
 function resize(by) {
@@ -335,7 +338,8 @@ function open() {
     if (/^s$/i.test(e.key)) return close();
     if (e.key === "+" || e.key === "=") return resize(1.12);
     if (e.key === "-") return resize(1 / 1.12);
-    if (!FORWARD.test(e.key)) return;
+    const adjusts = /^Arrow(Up|Down)$/.test(e.key) && Deck.current().querySelector(".breaktime.is-adjustable"); // else they scroll the notes
+    if (!FORWARD.test(e.key) && !adjusts) return;
     e.preventDefault();
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, shiftKey: e.shiftKey, repeat: e.repeat, bubbles: true, cancelable: true }));
     refresh();
@@ -381,6 +385,194 @@ Deck.use({
   enter: (slide, deck) => slide === deck.talk() ? moved() : refresh(), // the standby slide doesn't start the clock
   step: moved, unstep: moved,
   blank: () => refresh()
+});
+})();
+
+// breaktime
+(() => {
+/* A break that says until when. data-minutes="15" starts when you arrive on its slide: land at 9:55 and the room reads
+   9:55 – 10:10. data-from="12:00" data-to="13:00" is fixed, for a day that keeps to its schedule. The first kind can be
+   changed on the slide while the room looks on: ↑ and ↓ move the end to the next five minutes, and the small buttons do
+   the rest. data-adjust="off" locks it, data-adjust="on" opens a fixed one too. The times are the wall clock's, so a
+   laptop that slept is right again at once, and they last until the break is over, also through a reload. */
+const MINUTE = 60000, FIVE = 5 * MINUTE, HOUR = 60 * MINUTE;
+const PASSING = 20000; // Seen for less, the slide was only passed on the way: the break starts when you arrive for real.
+const OVER = 10 * MINUTE; // A break that has ended stays as it was for this long. After that, arriving starts the next one.
+// The audience's phones show how long the break is, never a start of their own.
+const phone = matchMedia("(any-pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
+const breaks = [];
+
+const minute = at => at - at % MINUTE;
+const nextFive = at => (Math.floor(at / FIVE) + 1) * FIVE;
+const lastFive = at => (Math.ceil(at / FIVE) - 1) * FIVE;
+// "13:00" as a moment: the one nearest to `near`, so a break over midnight is right too.
+function moment(text, near) {
+  const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(text || "");
+  if (!m || m[1] > 23 || m[2] > 59) return null;
+  const on = day => { const d = new Date(near); d.setDate(d.getDate() + day); return d.setHours(m[1], m[2], 0, 0); };
+  return [on(-1), on(0), on(1)].reduce((a, b) => Math.abs(b - near) < Math.abs(a - near) ? b : a);
+}
+const length = ms => {
+  const min = Math.ceil(ms / MINUTE), h = Math.floor(min / 60);
+  return min < 100 ? `${min} min` : `${h} h${min % 60 ? ` ${min % 60} min` : ""}`;
+};
+const digits = at => { const d = new Date(at); return [d.getHours(), d.getMinutes()].map(n => String(n).padStart(2, "0")).join(":"); };
+
+// 12 or 24 hours: as the slide says (data-clock), else as the deck's country does (lang="en-AU"), else as this computer does.
+function formatFor(el) {
+  const { lang } = document.documentElement, country = lang.includes("-"), own = !country && navigator.languages.find(l => l.startsWith(`${lang}-`));
+  const hourCycle = { 12: "h12", 24: "h23" }[el.dataset.clock] || (country ? undefined : new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hourCycle);
+  return new Intl.DateTimeFormat(own || lang || undefined, { hour: "numeric", minute: "2-digit", hourCycle });
+}
+// 9:55 – 10:10 am: one "am" for both, in the order the language wants. A range over midnight would name the dates.
+function partsOf(format, from, to) {
+  if (new Date(from).toDateString() === new Date(to).toDateString()) return format.formatRangeToParts(from, to);
+  return [...format.formatToParts(from), { value: " – " }, ...format.formatToParts(to).map(part => ({ ...part, source: "endRange" }))];
+}
+
+function build(slide, el, n, deck) {
+  const { minutes, from: first, to: last, adjust } = el.dataset;
+  const fixed = Boolean(first), span = (Number(minutes) || 0) * MINUTE, adjustable = adjust ? adjust !== "off" : !fixed;
+  if (!span && moment(last, 0) === null || fixed && moment(first, 0) === null) console.warn(`#${slide.id}: a .breaktime needs data-minutes="15", or data-from="12:00" and data-to="13:00".`);
+  const format = formatFor(el), key = `breaktime ${location.pathname} ${slide.id} ${n}`;
+  const sounds = [...el.querySelectorAll("audio")]; // components/cue rings one when the break is over
+  el.innerHTML = `
+<p class="breaktime-range" aria-live="polite"><span class="breaktime-length"></span><span class="breaktime-times"><time class="breaktime-from"></time><time class="breaktime-to"></time></span></p>
+<div class="breaktime-bar" aria-hidden="true"><i></i></div>
+<p class="breaktime-left" role="timer"></p>
+<div class="breaktime-tools" data-min-text="0">
+<button type="button" class="btn" data-break="less" aria-label="End 5 minutes earlier">−5 min</button><button type="button" class="btn" data-break="more" aria-label="End 5 minutes later">+5 min</button><button type="button" class="btn" data-break="now">Start now</button><span class="breaktime-exact"><input type="time" data-break="from" aria-label="The break starts at"> – <input type="time" data-break="to" aria-label="The break ends at"></span></div>`;
+  el.append(...sounds);
+  el.classList.toggle("is-fixed", fixed);
+  el.classList.toggle("is-adjustable", adjustable);
+  const part = name => el.querySelector(`.breaktime-${name}`), start = el.querySelector('input[data-break="from"]'), end = el.querySelector('input[data-break="to"]');
+  const t = { slide, adjustable, from: 0, to: 0, since: 0, byHand: false, state: "", id: 0 };
+  try { Object.assign(t, JSON.parse(sessionStorage.getItem(key))); } catch {}
+
+  const open = () => slide.classList.contains("is-active");
+  const endOf = from => last ? moment(last, fixed ? from + 12 * HOUR : from) : from + span;
+  const keepTo = near => { t.from = moment(first, near); t.to = endOf(t.from); t.byHand = false; };
+  const save = () => { try { sessionStorage.setItem(key, JSON.stringify({ from: t.from, to: t.to, since: t.since, byHand: t.byHand })); } catch {} };
+
+  function render() {
+    const now = Date.now(), { from, to } = t;
+    t.state = !to ? "" : now >= to ? "over" : now >= from ? "on" : "soon";
+    // Only the times: hours away, as in a rehearsal the evening before, and in the picture of the next slide.
+    const near = open() && (t.state === "over" ? now - to < HOUR : t.state === "soon" ? from - now <= HOUR : true);
+    el.classList.toggle("is-started", Boolean(to));
+    for (const state of ["on", "over", "soon"]) el.classList.toggle(`is-${state}`, near && t.state === state);
+    el.style.setProperty("--left", t.state === "on" ? ((to - now) / (to - from)).toFixed(3) : t.state === "over" ? 0 : 1);
+    part("left").textContent = !near || !to ? "" : t.state === "over" ? "Time’s up" : t.state === "soon" ? `Starts in ${length(from - now)}` : to - now <= MINUTE ? "Last minute" : `${length(to - now)} left`;
+    if (!to || t.shown === `${from} ${to}`) return;
+    t.shown = `${from} ${to}`;
+    let into = part("from"), gap = "";
+    [["from", from], ["to", to]].forEach(([name, at]) => { part(name).replaceChildren(); part(name).dateTime = digits(at); });
+    partsOf(format, from, to).forEach(({ type, value, source }, i, all) => {
+      if (source === "endRange") into = part("to");
+      if (!value.trim() && all[i + 1]?.type === "dayPeriod") return void (gap = value); // it goes with the "am", so it is as small
+      const small = type === "dayPeriod" || /^\s\p{L}[\p{L}.]*\s?$/u.test(value); // " Uhr" too
+      into.append(small ? Object.assign(document.createElement("small"), { textContent: gap + value }) : value.replace(/^\s*[–—~]\s*$/, " – "));
+      gap = "";
+    });
+    if (document.activeElement !== start) start.value = digits(from);
+    if (document.activeElement !== end) end.value = digits(to);
+    if (open()) fit();
+  }
+
+  // One line at any width, whatever the language makes of the times. The browser says when the slide has a size, a new one too.
+  function fit() {
+    const range = part("range");
+    if (!range.clientWidth) return;
+    el.style.setProperty("--fit", 1);
+    if (range.scrollWidth > range.clientWidth) el.style.setProperty("--fit", (range.clientWidth / range.scrollWidth * .99).toFixed(3));
+  }
+  new ResizeObserver(fit).observe(part("range"));
+
+  function tick() {
+    clearTimeout(t.id);
+    const was = t.state;
+    render();
+    if (was === "on" && t.state === "over" && Date.now() - t.to < MINUTE) el.dispatchEvent(new CustomEvent("timer:end", { bubbles: true }));
+    if (open()) t.id = setTimeout(tick, 10010 - Date.now() % 10000);
+  }
+  t.tick = tick;
+
+  t.arrive = () => {
+    const now = Date.now(), done = !t.to || now > t.to + OVER;
+    if (fixed && (done || !t.byHand)) keepTo(now);
+    else if (done) {
+      const to = phone ? 0 : endOf(minute(now));
+      Object.assign(t, { from: Math.min(minute(now), to), to, since: now, byHand: false });
+      save();
+    }
+    t.state = "";
+    tick();
+  };
+  t.leave = () => {
+    clearTimeout(t.id);
+    if (fixed || t.byHand || !t.since || Date.now() - t.since > PASSING) return;
+    t.from = t.to = 0;
+    save();
+    render();
+  };
+
+  function set(from, to) {
+    Object.assign(t, { from, to, byHand: true });
+    save();
+    tick();
+    if (!deck.reducedMotion()) part("times").animate([{ opacity: .25 }, { opacity: 1 }], { duration: 400, easing: "ease-out" });
+  }
+  t.more = () => set(t.from, nextFive(Math.max(t.to, Date.now())));
+  t.less = () => set(t.from, Math.max(lastFive(t.to), nextFive(Math.max(t.from, Date.now()))));
+  t.now = () => {
+    const from = minute(Date.now());
+    set(from, last && !fixed ? Math.max(t.to || endOf(from), nextFive(from)) : from + (t.to ? t.to - t.from : span));
+  };
+  // Typed times count when the field is left or Enter is pressed, not while the room could see half of one.
+  const typed = input => {
+    const at = moment(input.value, input === end ? t.from + 12 * HOUR : t.from);
+    if (at !== null && input === end && at > t.from && at !== t.to) set(t.from, at);
+    else if (at !== null && input === start && at !== t.from) set(at, at < t.to ? t.to : at + t.to - t.from);
+    start.value = digits(t.from);
+    end.value = digits(t.to);
+  };
+  el.addEventListener("click", e => {
+    const job = e.target.closest("button[data-break]")?.dataset.break;
+    if (!job) return;
+    t[job]();
+    if (e.detail > 0) slide.focus({ preventScroll: true }); // after a mouse click, Space belongs to the slides again
+  });
+  for (const input of [start, end]) {
+    input.addEventListener("blur", () => typed(input));
+    input.addEventListener("keydown", e => {
+      if (e.key === "Escape") input.value = digits(input === end ? t.to : t.from);
+      if (e.key === "Escape" || e.key === "Enter") slide.focus({ preventScroll: true });
+    });
+  }
+  part("length").textContent = last ? `until ${format.format(moment(last, Date.now()))}` : length(span);
+  if (fixed && !t.byHand) keepTo(Date.now());
+  if (fixed) render();
+  return t;
+}
+
+addEventListener("keydown", e => {
+  const job = { ArrowUp: "more", ArrowDown: "less" }[e.key];
+  if (!job || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  if (document.querySelector("dialog[open]") || e.target.closest?.("input, textarea, select, [contenteditable], .notes-panel")) return;
+  const t = breaks.find(t => t.slide === Deck.current() && t.adjustable && t.to);
+  if (!t) return;
+  e.preventDefault();
+  t[job]();
+});
+// A page in the background is late with its minutes.
+document.addEventListener("visibilitychange", () => breaks.filter(t => t.slide.classList.contains("is-active")).forEach(t => t.tick()));
+
+const on = (slide, job) => breaks.filter(t => t.slide === slide).forEach(t => t[job]());
+Deck.use({
+  name: "breaktime",
+  init(slide, deck) { slide.querySelectorAll(".breaktime").forEach((el, n) => breaks.push(build(slide, el, n, deck))); },
+  enter: slide => on(slide, "arrive"),
+  leave: slide => on(slide, "leave")
 });
 })();
 
@@ -473,15 +665,16 @@ Deck.use({
 
 // cue
 (() => {
-/* A sound at one moment: <audio class="cue" src="assets/bell.mp3" preload="none">. Inside a .timer it plays when the time
-   is up, elsewhere on the step that data-on names (or its number on the slide). It plays only on a press forwards: never on
+/* A sound at one moment: <audio class="cue" src="assets/bell.mp3" preload="none">. Inside a .timer or a .breaktime it plays
+   when the time is up, elsewhere on the step that data-on names (or its number on the slide). It plays only on a press forwards: never on
    the way back, on a jump or on End, and it stops when its step or its slide goes. M switches the deck's sounds off and on;
    the button is there only in a deck that has a cue. A phone starts with them off, so a room that follows along stays quiet. */
 const phone = matchMedia("(any-pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
 let sound = !phone, button = null, deck = null;
 
+const CLOCK = ".timer, .breaktime";
 const cues = slide => [...slide.querySelectorAll("audio.cue")];
-const onStep = slide => cues(slide).filter(a => !a.closest(".timer"));
+const onStep = slide => cues(slide).filter(a => !a.closest(CLOCK));
 const stop = a => { a.pause(); a.currentTime = 0; };
 // Loading inside a press is also what lets Safari play the sound later without one, when a timer ends.
 const ready = slide => { if (sound) cues(slide).filter(a => a.paused).forEach(a => { a.load(); a.preload = "auto"; }); };
@@ -519,7 +712,7 @@ Deck.use({
   },
   unstep(group, slide) { onStep(slide).filter(at(slide, group)).forEach(stop); },
   // A timer's bell stops when its timer leaves, whichever way the step went.
-  media(slide) { cues(slide).filter(a => a.closest(".timer") && !deck.mediaVisible(a.closest(".timer"))).forEach(stop); },
+  media(slide) { cues(slide).filter(a => a.closest(CLOCK) && !deck.mediaVisible(a.closest(CLOCK))).forEach(stop); },
   leave(slide) { cues(slide).forEach(stop); }
 });
 

@@ -1,12 +1,13 @@
-/* A sound at one moment: <audio class="cue" src="assets/bell.mp3" preload="none">. Inside a .timer it plays when the time
-   is up, elsewhere on the step that data-on names (or its number on the slide). It plays only on a press forwards: never on
+/* A sound at one moment: <audio class="cue" src="assets/bell.mp3" preload="none">. Inside a .timer or a .breaktime it plays
+   when the time is up, elsewhere on the step that data-on names (or its number on the slide). It plays only on a press forwards: never on
    the way back, on a jump or on End, and it stops when its step or its slide goes. M switches the deck's sounds off and on;
    the button is there only in a deck that has a cue. A phone starts with them off, so a room that follows along stays quiet. */
 const phone = matchMedia("(any-pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
 let sound = !phone, button = null, deck = null;
 
+const CLOCK = ".timer, .breaktime";
 const cues = slide => [...slide.querySelectorAll("audio.cue")];
-const onStep = slide => cues(slide).filter(a => !a.closest(".timer"));
+const onStep = slide => cues(slide).filter(a => !a.closest(CLOCK));
 const stop = a => { a.pause(); a.currentTime = 0; };
 // Loading inside a press is also what lets Safari play the sound later without one, when a timer ends.
 const ready = slide => { if (sound) cues(slide).filter(a => a.paused).forEach(a => { a.load(); a.preload = "auto"; }); };
@@ -44,7 +45,7 @@ Deck.use({
   },
   unstep(group, slide) { onStep(slide).filter(at(slide, group)).forEach(stop); },
   // A timer's bell stops when its timer leaves, whichever way the step went.
-  media(slide) { cues(slide).filter(a => a.closest(".timer") && !deck.mediaVisible(a.closest(".timer"))).forEach(stop); },
+  media(slide) { cues(slide).filter(a => a.closest(CLOCK) && !deck.mediaVisible(a.closest(CLOCK))).forEach(stop); },
   leave(slide) { cues(slide).forEach(stop); }
 });
 

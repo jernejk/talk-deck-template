@@ -5,6 +5,7 @@
 .qr .qr-label{margin-top:2.4vh;font:800 clamp(1.1rem,1.8vw,2.1rem)/1 var(--display);letter-spacing:-.03em;text-align:center}
 .qr .qr-url{margin-top:1vh;font:500 clamp(.78rem,1vw,1.1rem)/1.2 var(--mono);color:var(--muted);text-align:center;overflow-wrap:anywhere}
 .qr-path{display:block;margin-top:.5em;font:700 clamp(1.1rem,1.9vw,2.1rem)/1.2 var(--mono);color:var(--ink);overflow-wrap:anywhere}
+.qr-key{margin-right:.3em;font-weight:500;color:var(--muted)}
 .qr--sm{--qr-size:min(13vw,26vh)}
 
 @media screen and (max-aspect-ratio:1/1){

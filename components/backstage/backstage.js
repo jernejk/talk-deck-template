@@ -32,6 +32,7 @@ function draw(frame, want) {
   if (frame.has?.slide !== want.slide) {
     const copy = want.slide.cloneNode(true);
     copy.querySelectorAll("iframe, video, audio, source").forEach(el => ["src", "srcdoc", "autoplay"].forEach(a => el.removeAttribute(a)));
+    copy.querySelectorAll(".breaktime-tools").forEach(el => el.remove()); // nobody can press them in a picture
     // Styles count slides (on every third one the faint shape stands on the left), so the copy stands as far down its page.
     const before = [];
     for (let s = want.slide; (s = s.previousElementSibling);) before.unshift(Object.assign(doc.createElement(s.localName), { hidden: true }));
@@ -105,7 +106,7 @@ function refresh(delay = REST) {
   say('[data-back="run"]', clock.running ? "Pause" : clock.started ? "Resume" : "Start");
   inWindow(".backstage").dataset.status = clock.status.replace(" ", "-");
 
-  followTimers();
+  followClocks();
   const want = over ? [{ slide: over, shown: Deck.stepGroups(over).length }, { slide, shown }]
     : [{ slide, shown }, more ? { slide, shown: shown + 1 } : after ? { slide: after, shown: 0 } : null];
   if (!back.dressed || back.want.length && want.every((w, i) => same(w, back.want[i]))) return;
@@ -116,17 +117,19 @@ function refresh(delay = REST) {
   back.wait = setTimeout(drawWanted, delay);
 }
 
-// An exercise's timer runs on while its pictures stand still, so each follows its own slide's. Whether it is shown is the
-// picture's own affair.
-function followTimers() {
-  back.frames.filter(frame => frame.has).forEach(frame => {
-    const timers = frame.has.slide.querySelectorAll(".timer");
-    frame.contentDocument.querySelectorAll(".timer").forEach((copy, i) => {
-      ["is-running", "is-done"].forEach(name => copy.classList.toggle(name, timers[i].classList.contains(name)));
-      copy.style.setProperty("--left", timers[i].style.getPropertyValue("--left"));
-      [".timer-face", ".timer-buttons"].forEach(part => { copy.querySelector(part).innerHTML = timers[i].querySelector(part).innerHTML; });
+// An exercise's timer and a break run on while their pictures stand still, so each follows its own slide's. Whether it is
+// shown is the picture's own affair.
+const CLOCKS = { ".timer": [".timer-face", ".timer-buttons"], ".breaktime": [".breaktime-range", ".breaktime-left"] };
+const STATES = ["is-running", "is-done", "is-started", "is-soon", "is-on", "is-over"];
+function followClocks() {
+  back.frames.filter(frame => frame.has).forEach(frame => Object.entries(CLOCKS).forEach(([clock, parts]) => {
+    const own = frame.has.slide.querySelectorAll(clock);
+    frame.contentDocument.querySelectorAll(clock).forEach((copy, i) => {
+      STATES.forEach(name => copy.classList.toggle(name, own[i].classList.contains(name)));
+      ["--left", "--fit"].forEach(name => copy.style.setProperty(name, own[i].style.getPropertyValue(name)));
+      parts.forEach(part => { copy.querySelector(part).innerHTML = own[i].querySelector(part).innerHTML; });
     });
-  });
+  }));
 }
 
 function resize(by) {
@@ -193,7 +196,8 @@ function open() {
     if (/^s$/i.test(e.key)) return close();
     if (e.key === "+" || e.key === "=") return resize(1.12);
     if (e.key === "-") return resize(1 / 1.12);
-    if (!FORWARD.test(e.key)) return;
+    const adjusts = /^Arrow(Up|Down)$/.test(e.key) && Deck.current().querySelector(".breaktime.is-adjustable"); // else they scroll the notes
+    if (!FORWARD.test(e.key) && !adjusts) return;
     e.preventDefault();
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, shiftKey: e.shiftKey, repeat: e.repeat, bubbles: true, cancelable: true }));
     refresh();

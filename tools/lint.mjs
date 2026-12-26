@@ -18,6 +18,7 @@ export const CHECKS = {
   "fixed-colour": "Inline styles outside drawn mock-ups use palette slots, not fixed colours",
   "layout-variety": "Two main slides in a row don't share a data-layout",
   "step-refs": "data-step-hide, data-chrome-off and a sound's data-on name a step that exists on their slide",
+  "break-times": "A .breaktime says how long it lasts or when it ends, with times such as 12:00",
   "standby": "\"standby\" in the config, the slide B shows, names a slide of the deck",
   "scene-poster": "A scene has an img.scene-poster of its last step, so print and a failed load show it",
   "lazy-pictures": "Every picture after the first slide has loading=\"lazy\", so a phone opens the deck without downloading them all"
@@ -125,8 +126,16 @@ function check([html, catalog]) {
     }
     if (s.hasAttribute("data-chrome-off") && !ok(s.getAttribute("data-chrome-off"))) warn(s, "step-refs", `data-chrome-off="${s.getAttribute("data-chrome-off")}" names no step on this slide`);
     for (const el of s.querySelectorAll("audio.cue")) {
-      if (!el.closest(".timer") && !ok(el.getAttribute("data-on"))) warn(s, "step-refs", `a sound that never plays: ${el.hasAttribute("data-on") ? `data-on="${el.getAttribute("data-on")}" names no step on this slide` : "give it data-on with a step, or put it in a .timer"}`);
+      if (!el.closest(".timer, .breaktime") && !ok(el.getAttribute("data-on"))) warn(s, "step-refs", `a sound that never plays: ${el.hasAttribute("data-on") ? `data-on="${el.getAttribute("data-on")}" names no step on this slide` : "give it data-on with a step, or put it in a .timer or a .breaktime"}`);
     }
+  }
+
+  // Without times it stays empty, and a slip such as 12.00 would show only on the day.
+  const TIME = /^\s*(?:[01]?\d|2[0-3]):[0-5]\d\s*$/;
+  for (const s of slides) for (const el of s.querySelectorAll(".breaktime")) {
+    const { minutes, from, to } = el.dataset, wrong = Object.entries({ from, to }).filter(([, v]) => v !== undefined && !TIME.test(v));
+    if (wrong.length) warn(s, "break-times", `a break with ${wrong.map(([k, v]) => `data-${k}="${v}"`).join(" and ")}; write the time as 12:00`);
+    else if (!to && !(Number(minutes) > 0)) warn(s, "break-times", 'a break that never says when it ends; give it data-minutes="15", or data-from="12:00" and data-to="13:00"');
   }
 
   // B would go black on stage, where nobody can look up why.

@@ -77,6 +77,7 @@ export async function pdf(browser, index, out, { steps, extras, slides: selector
   const { page, context, errors } = await openDeck(browser, index, { theme, size: [width, height], scale });
   try {
     await page.addStyleTag({ content: ".deck-nav,.progress,.badge,.deck-hint{visibility:hidden!important}" });
+    await page.evaluate(() => document.documentElement.classList.add("is-paper")); // a break shows its length, not the time of this run
     const picked = await slideList(page, { extras: true, selectors }), slides = picked.filter(s => extras || !s.hidden), pages = [];
     // Every slide that opens, by us or by a step that leads away. goTo returns how many that were.
     await page.evaluate(() => { window.visits = []; Deck.use({ name: "pdf", enter: slide => { visits.push(slide.id); } }); });
