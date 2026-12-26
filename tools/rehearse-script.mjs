@@ -19,7 +19,7 @@ function plain(html) {
 }
 
 function noteLines(html, tags) {
-  const start = tags.findIndex(t => t.name === "aside" && !t.closing && classes(attributes(t.tag)).includes("notes"));
+  const start = tags.findIndex(t => !t.inert && t.name === "aside" && !t.closing && classes(attributes(t.tag)).includes("notes"));
   if (start === -1) return [];
   const lines = [];
   let cursor = tags[start].end;
