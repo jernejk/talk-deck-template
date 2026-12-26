@@ -19,7 +19,7 @@ const controls = '<textarea id="text"></textarea><select id="select"><option>One
 const fixture = html(slide("intro", controls) + slide("clips", `<div data-step>${clip(1)}</div><figure class="video" data-step>${clip(2).match(/<video[\s\S]*<\/video>/)[0]}</figure>`) + slide("nested", embed("/child.html")) + slide("live", embed("/child.html").replace(" data-step", ' data-cap="1"').replace('<iframe', '<img class="embed-shot" src="/slides/assets/sample/demo-poster.png" alt="Local fallback"><iframe')) + slide("timed", '<div data-step><span data-type="A long typed workshop example that keeps going." data-delay="1"></span></div><strong data-step data-count="100">100</strong>') + slide("image", '<figure class="shot"><img src="/slides/assets/sample/demo-poster.png" alt="Local screenshot"></figure>') + slide("close", ""));
 let browser, safari, server, base, lease;
 const sockets = new Set();
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".mp4": "video/mp4", ".woff2": "font/woff2" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".mp4": "video/mp4", ".mp3": "audio/mpeg", ".woff2": "font/woff2" };
 let many, youtube, lifecycle;
 const stepHide = html(slide("room",
   '<p id="setup" data-step-hide="results">Setup that leaves</p>' +
@@ -364,6 +364,30 @@ test("cancelled media requires decoded metadata in the owner or its exact resolu
     assert.deepEqual(problems[0].errors.sort(), [
       `failed: ${url}?missing (cancelled)`, `failed: ${url} (cancelled)`, `failed: ${url} (connection reset)`
     ].sort());
+  }
+});
+
+// Chromium drops the second download of a bell that two neighbouring slides share, now and then, and plays both.
+test("a cancelled download of a bell passes once an element has decoded it, and not before", async t => {
+  const bell = src => `<div class="timer" data-time="0:05"><audio class="cue" src="${src}" preload="none"></audio></div>`;
+  for (const engine of [browser, safari]) {
+    const p = await pageFor(t, engine);
+    await p.route("**/bells.html*", r => r.fulfill({ contentType: "text/html", body: html(slide("first", "") + slide("exercise", bell("/slides/assets/sample/bell.mp3")) + slide("broken", bell("/child.html"))) }));
+    await p.goto(`${base}/bells.html?res=auto`);
+    const events = new EventEmitter(), problems = [], warnings = [], flush = watchPage(events, "bells", problems, warnings);
+    const cancelled = async path => {
+      events.emit("requestfailed", { frame: () => p.mainFrame(), url: () => base + path, resourceType: () => engine === safari ? "other" : "media", failure: () => ({ errorText: "cancelled" }) });
+      await flush();
+      return { problem: problems.pop()?.errors, warning: warnings.pop()?.message };
+    };
+    const file = "/slides/assets/sample/bell.mp3";
+    assert.deepEqual(await cancelled(file), { problem: [`failed: ${base}${file} (cancelled)`], warning: undefined }, "nothing has decoded it yet");
+    await go(p, "exercise");
+    await p.waitForFunction(() => document.querySelector("#exercise audio").readyState >= 1);
+    assert.deepEqual(await cancelled(file), { problem: undefined, warning: `decoded audio metadata: cancelled ${base}${file} (cancelled)` });
+    await go(p, "broken");
+    await p.waitForFunction(() => document.querySelector("#broken audio").error);
+    assert.deepEqual(await cancelled("/child.html"), { problem: [`failed: ${base}/child.html (cancelled)`], warning: undefined }, "a file that isn't a sound");
   }
 });
 
