@@ -63,7 +63,7 @@
 .slide.is-active.slide--cover-split .title::after{display:none}
 .cover-panel .sub{color:inherit;opacity:.85}
 .cover-facts{--rise:1;display:flex;flex-wrap:wrap;gap:1.6vh 3vw;margin:5vh 0 0}
-.cover-facts dt{font:600 clamp(.66rem,.8vw,.88rem)/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;opacity:.75}
+.cover-facts dt{font:600 max(var(--text-floor,0px),clamp(.66rem,.8vw,.88rem))/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;opacity:.75}
 .cover-facts dd{margin:.8vh 0 0;font:500 clamp(.9rem,1.2vw,1.3rem)/1.2 var(--mono)}
 .cover-side{min-width:0;display:flex;flex-direction:column;justify-content:center;padding:8vh 6vw 8vh 5vw}
 .cover-side .eyebrow{color:var(--muted);letter-spacing:.12em;text-transform:uppercase}

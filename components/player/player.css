@@ -26,7 +26,7 @@
 .player-meta{position:absolute;left:0;right:0;bottom:0;margin:0;display:flex;flex-direction:column;gap:.5vh;padding:1.2vh 1.3vw;background:color-mix(in srgb,var(--bg) 86%,transparent);color:var(--ink);backdrop-filter:blur(6px)}
 .player-meta b{font:700 clamp(.85rem,1.3vw,1.4rem)/1.25 var(--sans)}
 .player-meta span{font:500 clamp(.72rem,.95vw,1rem)/1.3 var(--sans);color:var(--muted)}
-.player-meta .player-note{font-size:clamp(.66rem,.82vw,.88rem);color:var(--ink)}
+.player-meta .player-note{font-size:max(var(--text-floor,0px),clamp(.66rem,.82vw,.88rem));color:var(--ink)}
 .player-note[hidden]{display:none}
 .player.is-embedded .player-poster,.player.is-embedded .player-meta{display:none}
 .player figcaption{margin-top:1.4vh;font:500 clamp(.74rem,.95vw,1rem)/1.35 var(--sans);color:var(--muted);text-align:center}

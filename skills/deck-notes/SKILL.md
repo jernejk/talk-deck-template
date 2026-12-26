@@ -24,12 +24,13 @@ In the template repo, run the `npm run` commands from the repo root. `<deck>` is
    - `npm run add -- <deck> x-cost` (or another `x-` pattern from `docs/agent-index.md`);
    - the extra has `data-hidden` and no clock;
    - H shows the extras, and O lets you pick one.
-8. Refresh the tables: `npm run route -- <deck>`. This keeps the cues that you wrote by hand. `npm run route -- <deck> --check` only reports if the tables are stale.
-9. Fill in `PRESENTER.md` by hand: the time budget, "What's real" (real runs, drawn cards, gags), the extras ("Use when"), the reset steps for each live demo, and the privacy notes.
+8. Ask what B should show, if `"standby"` isn't in the config: black, or one slide the presenter wants at hand all the time. `docs/standby.md` has the ideas. Write the answer under "Controls" in `PRESENTER.md`.
+9. Refresh the tables: `npm run route -- <deck>`. This keeps the cues that you wrote by hand. `npm run route -- <deck> --check` only reports if the tables are stale.
+10. Fill in `PRESENTER.md` by hand: the time budget, "What's real" (real runs, drawn cards, gags), the extras ("Use when"), the reset steps for each live demo, and the privacy notes.
 
 ## Rehearse
 
-Open the deck and press T. The timer compares your pace with each clock and with `duration`. Move the clocks to match how you really talk, then run step 8 again.
+Open the deck and press T. The timer compares your pace with each clock and with `duration`. Move the clocks to match how you really talk, then run step 9 again. With a second display, S opens the presenter window: the notes, what the next press shows and the same clock ("The presenter window" in `docs/presenter.md`).
 
 ## Done when
 

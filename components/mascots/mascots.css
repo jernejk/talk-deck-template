@@ -3,6 +3,10 @@
   background:var(--mc,var(--accent));-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat;
   animation:bob var(--d,7s) ease-in-out infinite;animation-delay:var(--dl,0s);
 }
+/* The entrance leaves transform to the float. Two animations that share a property on one element keep both off the
+   compositor for good: the browser then does style work for every frame of an idle cover. It ends at full strength,
+   because around the closing QR the mascots start out invisible. */
+@keyframes mascot-in{from{opacity:0;scale:.6;rotate:-20deg}to{opacity:1}}
 .m-pentagon{--m:var(--shape-pentagon);--mc:var(--m1)}
 .m-octagon{--m:var(--shape-octagon);--mc:var(--m2)}
 .m-diamond{--m:var(--shape-diamond);--mc:var(--m3)}
@@ -11,7 +15,7 @@
 .mascot--corner{right:6.5vw;bottom:13vh;--s:5.2vw}
 .mascot--top{bottom:auto;top:10vh}
 .mascots{position:relative;height:72vh}
-.mascots .mascot{animation:pop .9s var(--ease) both,bob var(--d,7s) ease-in-out .9s infinite}
+.mascots .mascot{animation:mascot-in .9s var(--ease) both,bob var(--d,7s) ease-in-out .9s infinite}
 .slide:not(.is-active) .mascots .mascot{animation:none;opacity:0}
 .mascots .mascot:nth-child(1){left:12%;top:2%;--s:17vw;--r:-6deg;--d:8s}
 .mascots .mascot:nth-child(2){left:62%;top:8%;--s:11vw;--r:5deg;--d:6.5s;animation-delay:.08s,1s}

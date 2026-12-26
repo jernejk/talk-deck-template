@@ -132,8 +132,485 @@ Deck.use({
     sync(slide, deck, false);
   },
   enter(slide, deck) { sync(slide, deck, false); },
+  still(slide, deck) { sync(slide, deck, false); },
   step(els, slide, deck) { sync(slide, deck, true); },
   unstep(els, slide, deck) { sync(slide, deck, true); }
+});
+})();
+
+// backstage
+(() => {
+/* The presenter window (S): your notes, the slide on screen, what the next press shows, and the clock, on your own display.
+   The slides stay in the first window. The two pictures are still copies of the deck's own slides. What the next press
+   shows is already drawn when you press, so that picture becomes the current one at once. The new next one is drawn only
+   when the slide has come to rest: both windows share one thread, and drawing must not cost the room a frame. */
+const REST = 900;
+const back = { win: null, frames: [], want: [], noted: null, flow: 0, dressed: false, armed: false, tick: 0, wait: 0 };
+const FORWARD = /^( |ArrowLeft|ArrowRight|PageUp|PageDown|Home|End|[bchl.])$/i;
+
+const inWindow = sel => back.win.document.querySelector(sel);
+const say = (sel, text) => { const el = inWindow(sel); if (el.textContent !== text) el.textContent = text; };
+const same = (a, b) => a?.slide === b?.slide && a?.shown === b?.shown;
+// Closed by hand. For a moment its pictures are gone and the window doesn't say so yet.
+const gone = () => back.win.closed || !inWindow(".backstage") || back.frames.some(frame => !frame.contentDocument);
+
+// The window and its two frames have no address of their own: they start as an empty page and borrow the deck's stylesheets
+// by full URL. Resolves when those have arrived.
+function dress(doc, title = "") {
+  doc.open();
+  doc.write('<!doctype html><title></title><base target="_blank">');
+  doc.close();
+  doc.title = title;
+  const root = document.documentElement;
+  for (const { name, value } of root.attributes) if (/^(lang$|data-)/.test(name)) doc.documentElement.setAttribute(name, value);
+  document.querySelectorAll('link[rel~="stylesheet"], style').forEach(el => {
+    const copy = doc.importNode(el, true);
+    if (el.href) copy.href = el.href;
+    doc.head.append(copy);
+  });
+  return Promise.all([...doc.querySelectorAll("link")].map(link => new Promise(done => { link.onload = link.onerror = done; })));
+}
+
+function draw(frame, want) {
+  const doc = frame.contentDocument, deck = doc.getElementById("deck");
+  if (frame.has?.slide !== want.slide) {
+    const copy = want.slide.cloneNode(true);
+    copy.querySelectorAll("iframe, video, audio, source").forEach(el => ["src", "srcdoc", "autoplay"].forEach(a => el.removeAttribute(a)));
+    copy.querySelectorAll(".breaktime-tools").forEach(el => { el.style.visibility = "hidden"; }); // nobody can press them in a picture; they keep their room
+    // Styles count slides (on every third one the faint shape stands on the left), so the copy stands as far down its page.
+    const before = [];
+    for (let s = want.slide; (s = s.previousElementSibling);) before.unshift(Object.assign(doc.createElement(s.localName), { hidden: true }));
+    deck.replaceChildren(...before, doc.adoptNode(copy));
+  }
+  Deck.still(deck.lastElementChild, want.shown, want.slide);
+  frame.has = want;
+}
+
+// One picture at a time.
+function drawWanted() {
+  if (gone()) return close();
+  const i = back.frames.findIndex((frame, i) => back.want[i] && !same(frame.has, back.want[i]));
+  if (i < 0) return;
+  draw(back.frames[i], back.want[i]);
+  setRoles();
+  back.wait = setTimeout(drawWanted, 100);
+}
+
+// The first frame shows the slide on screen, the second what comes next. They change places in the layout, not in the
+// page, where a moved frame would load again.
+function setRoles() {
+  back.frames.forEach((frame, i) => {
+    frame.parentElement.classList.toggle("is-next", i === 1);
+    frame.parentElement.classList.toggle("is-waiting", !back.want[i] || !same(frame.has, back.want[i]));
+  });
+}
+
+// Each picture is a full-size page, scaled down to its box.
+function fit() {
+  back.frames.forEach(frame => {
+    const box = frame.parentElement;
+    frame.width = innerWidth;
+    frame.height = innerHeight;
+    box.style.aspectRatio = `${innerWidth} / ${innerHeight}`;
+    frame.style.scale = box.clientWidth / innerWidth;
+  });
+}
+
+function refresh(delay = REST) {
+  if (!back.win) return;
+  if (gone()) return close();
+  const slide = Deck.talk(), shown = Number(slide.dataset.shown) || 0, steps = Deck.stepGroups(slide).length, more = shown < steps;
+  const over = Deck.current() === slide ? null : Deck.current(); // the standby slide, in front of the talk
+  const flow = Deck.slides().filter(s => !s.classList.contains("is-excluded")), at = flow.indexOf(slide), after = flow[at + 1];
+  const blank = document.documentElement.classList.contains("is-blank");
+  inWindow(".backstage").classList.toggle("is-blank", blank);
+  say(".backstage-now", blank ? "Black screen · any key brings the slide back" : over ? `In front of the talk · ${over.dataset.title || ""}` : `${at + 1} / ${flow.length} · ${slide.dataset.title || ""}`);
+  say(".backstage-next", over ? `Next press · back to ${slide.dataset.title || "the talk"}` : more ? `Next press · step ${shown + 1} of ${steps}` : after ? `Next slide · ${after.dataset.title || ""}` : "The last slide");
+  inWindow('[data-back="standby"]')?.setAttribute("aria-pressed", String(Boolean(over)));
+  if (back.flow !== flow.length) { // the extras came or went: other numbers in the list and in the slides' footers
+    back.flow = flow.length;
+    back.want = [];
+    back.frames.forEach(frame => { frame.has = null; });
+    Deck.listSlides(inWindow(".backstage-jump"));
+    back.noted = null;
+  }
+  if (back.noted !== slide) {
+    const notes = inWindow(".backstage-notes");
+    back.noted = slide;
+    notes.innerHTML = slide.querySelector("aside.notes")?.innerHTML || "<p>No notes for this slide.</p>";
+    notes.scrollTop = 0;
+    inWindow(".backstage-jump").value = Deck.slides().indexOf(slide);
+  }
+
+  const clock = Deck.clock.read();
+  say(".backstage-time", new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+  say(".backstage-total", clock.total + (clock.duration ? ` of ${clock.duration}` : ""));
+  say(".backstage-status", clock.status);
+  say(".backstage-plan", clock.plan ? `This slide ${clock.plan}` : "");
+  say('[data-back="run"]', clock.running ? "Pause" : clock.started ? "Resume" : "Start");
+  inWindow(".backstage").dataset.status = clock.status.replace(" ", "-");
+
+  followClocks();
+  const want = over ? [{ slide: over, shown: Deck.stepGroups(over).length }, { slide, shown }]
+    : [{ slide, shown }, more ? { slide, shown: shown + 1 } : after ? { slide: after, shown: 0 } : null];
+  if (!back.dressed || back.want.length && want.every((w, i) => same(w, back.want[i]))) return;
+  back.want = want;
+  if (same(back.frames[1].has, want[0]) || want[1] && same(back.frames[0].has, want[1])) back.frames.reverse();
+  setRoles();
+  clearTimeout(back.wait);
+  back.wait = setTimeout(drawWanted, delay);
+}
+
+// An exercise's timer and a break run on while their pictures stand still, so each follows its own slide's. Whether it is
+// shown is the picture's own affair.
+const CLOCKS = { ".timer": [".timer-face", ".timer-buttons"], ".breaktime": [".breaktime-range", ".breaktime-left"] };
+const STATES = ["is-running", "is-done", "is-started", "is-soon", "is-on", "is-over"];
+function followClocks() {
+  back.frames.filter(frame => frame.has).forEach(frame => Object.entries(CLOCKS).forEach(([clock, parts]) => {
+    const own = frame.has.slide.querySelectorAll(clock);
+    frame.contentDocument.querySelectorAll(clock).forEach((copy, i) => {
+      STATES.forEach(name => copy.classList.toggle(name, own[i].classList.contains(name)));
+      ["--left", "--fit"].forEach(name => copy.style.setProperty(name, own[i].style.getPropertyValue(name)));
+      parts.forEach(part => { copy.querySelector(part).innerHTML = own[i].querySelector(part).innerHTML; });
+    });
+  }));
+}
+
+function resize(by) {
+  const notes = inWindow(".backstage-notes");
+  notes.style.setProperty("--notes", Math.min(3, Math.max(.6, (Number(notes.style.getPropertyValue("--notes")) || 1) * by)));
+}
+
+function close() {
+  clearInterval(back.tick);
+  clearTimeout(back.wait);
+  if (!back.win.closed) back.win.close();
+  Object.assign(back, { win: null, frames: [], want: [], noted: null, flow: 0, dressed: false });
+  backstageButton.setAttribute("aria-pressed", "false");
+}
+
+function open() {
+  if (back.win) close(); // closed by hand a moment ago
+  const win = window.open("", "_blank", `popup,width=${Math.min(1440, screen.availWidth)},height=${Math.min(900, screen.availHeight)}`);
+  if (!win) return Deck.toast("The browser blocked the presenter window. Allow pop-ups for this page, then try again.");
+  back.win = win;
+  back.armed = true;
+  const doc = win.document;
+  dress(doc, `Notes · ${document.title}`);
+  doc.body.innerHTML = `
+<main class="backstage">
+  <header>
+    <b class="backstage-time"></b>
+    <span class="backstage-total"></span><span class="backstage-status"></span><span class="backstage-plan"></span>
+    <button type="button" class="btn" data-back="run">Start</button><button type="button" class="btn" data-back="reset">Reset</button>
+    <button type="button" class="btn" data-back="standby" aria-pressed="false"></button>
+    <select class="backstage-jump btn" aria-label="Go to slide"></select>
+    <button type="button" class="btn" data-back="smaller" aria-label="Smaller notes">A−</button><button type="button" class="btn" data-back="larger" aria-label="Larger notes">A+</button>
+  </header>
+  <section class="backstage-slides">
+    <h2 class="backstage-now"></h2>
+    <h2 class="backstage-next"></h2>
+    <div class="backstage-picture is-waiting"><iframe tabindex="-1" aria-hidden="true"></iframe></div>
+    <div class="backstage-picture is-waiting"><iframe tabindex="-1" aria-hidden="true"></iframe></div>
+  </section>
+  <section class="backstage-notes" tabindex="0" aria-label="Notes"></section>
+</main>`;
+  const standby = Deck.standby(), button = doc.querySelector('[data-back="standby"]');
+  if (standby) button.append(standby.dataset.title || "Standby slide", Object.assign(doc.createElement("kbd"), { textContent: "B" }));
+  else button.remove();
+  back.frames = [...doc.querySelectorAll("iframe")];
+  doc.addEventListener("click", e => {
+    const job = e.target.closest("[data-back]")?.dataset.back;
+    if (job === "run" || job === "reset" && Deck.clock.read().running) Deck.clock.toggle();
+    if (job === "reset") { Deck.clock.reset(); back.armed = true; }
+    if (job === "smaller" || job === "larger") resize(job === "larger" ? 1.12 : 1 / 1.12);
+    if (job === "standby") Deck.cover();
+    if (!job) return;
+    if (e.detail > 0) doc.activeElement.blur(); // after a mouse click, Space belongs to the slides again
+    refresh();
+  });
+  doc.querySelector(".backstage-jump").addEventListener("change", e => {
+    Deck.pick(Deck.slides()[e.target.value]);
+    e.target.value = Deck.slides().indexOf(Deck.talk());
+    e.target.blur();
+  });
+  doc.addEventListener("keydown", e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("select")) return;
+    if (e.key === "Enter" || e.key === " " && e.target.closest?.("button:focus-visible")) return;
+    if (/^s$/i.test(e.key)) return close();
+    if (e.key === "+" || e.key === "=") return resize(1.12);
+    if (e.key === "-") return resize(1 / 1.12);
+    // Esc takes the standby slide away, and ↑ and ↓ move a break. Otherwise they are this window's own.
+    const here = Deck.current(), more = e.key === "Escape" ? here !== Deck.talk() : /^Arrow(Up|Down)$/.test(e.key) && here.querySelector(".breaktime.is-adjustable");
+    if (!FORWARD.test(e.key) && !more) return;
+    e.preventDefault();
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, shiftKey: e.shiftKey, repeat: e.repeat, bubbles: true, cancelable: true }));
+    refresh();
+  });
+  const sizes = new win.ResizeObserver(() => win.requestAnimationFrame(fit)); // its styles arrive later, and its owner may resize it
+  const dressed = back.frames.map(frame => {
+    sizes.observe(frame.parentElement);
+    const styles = dress(frame.contentDocument);
+    frame.contentDocument.documentElement.classList.add("is-still");
+    frame.contentDocument.body.innerHTML = '<main id="deck"></main>';
+    return styles;
+  });
+  Promise.all(dressed).then(() => {
+    if (back.win !== win) return;
+    back.dressed = true;
+    refresh(0);
+  });
+  refresh();
+  back.tick = setInterval(refresh, 500);
+  backstageButton.setAttribute("aria-pressed", "true");
+}
+
+const backstageButton = Deck.control({
+  label: "Presenter window", key: "s", pressed: false, yields: true,
+  action: () => back.win && !back.win.closed ? close() : open()
+});
+// A phone has no second window to put it in.
+if (matchMedia("(any-pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches) backstageButton.hidden = true;
+
+// The clock starts with the first press after the window opens (or after Reset), so it can be set up long before the talk.
+function moved() {
+  if (back.win && back.armed) {
+    back.armed = false;
+    if (!Deck.clock.read().started) Deck.clock.toggle();
+  }
+  refresh();
+}
+addEventListener("resize", fit);
+addEventListener("pagehide", () => { if (back.win) close(); });
+
+Deck.use({
+  name: "backstage",
+  enter: (slide, deck) => slide === deck.talk() ? moved() : refresh(), // the standby slide doesn't start the clock
+  step: moved, unstep: moved,
+  blank: () => refresh()
+});
+})();
+
+// breaktime
+(() => {
+/* A break that says until when. data-minutes="15" starts when you arrive on its slide: land at 9:55 and the room reads
+   9:55 – 10:10. data-from="12:00" data-to="13:00" is fixed, for a day that keeps to its schedule. The first kind can be
+   changed on the slide while the room looks on: ↑ and ↓ move the end to the next five minutes, and the small buttons do
+   the rest. data-adjust="off" locks it, data-adjust="on" opens a fixed one too. The times are the wall clock's, so a
+   laptop that slept is right again at once, and they last until the break is over, also through a reload. */
+const MINUTE = 60000, FIVE = 5 * MINUTE, HOUR = 60 * MINUTE;
+const PASSING = 20000; // Seen for less, the slide was only passed on the way: the break starts when you arrive for real.
+const OVER = 10 * MINUTE; // A break that has ended stays as it was for this long. After that, arriving starts the next one.
+const SLIP = 18 * HOUR; // A typed end this far away is a slip: for a break that starts at 10:00, 9:50 would be tomorrow's.
+// The audience's phones show how long the break is, never a start of their own.
+const phone = matchMedia("(any-pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
+const breaks = [];
+let deck = null;
+
+const minute = at => at - at % MINUTE;
+const nextFive = at => (Math.floor(at / FIVE) + 1) * FIVE;
+const lastFive = at => (Math.ceil(at / FIVE) - 1) * FIVE;
+const clock = text => { const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(text || ""); return m && m[1] < 24 && m[2] < 60 ? [m[1], m[2]] : null; };
+// "13:00" on the day of `near`, or some days later. By the calendar: twice a year a day has 23 or 25 hours.
+const on = (text, near, days = 0) => { const d = new Date(near); d.setDate(d.getDate() + days); return d.setHours(...clock(text), 0, 0); };
+// The first "13:00" after a moment, so the end of a break over midnight is right too.
+const after = (text, from) => on(text, from) > from ? on(text, from) : on(text, from, 1);
+const nearest = (all, away) => all.reduce((a, b) => away(b) < away(a) ? b : a);
+const length = ms => {
+  const min = Math.ceil(ms / MINUTE), h = Math.floor(min / 60);
+  return min < 100 ? `${min} min` : `${h} h${min % 60 ? ` ${min % 60} min` : ""}`;
+};
+const digits = at => { const d = new Date(at); return [d.getHours(), d.getMinutes()].map(n => String(n).padStart(2, "0")).join(":"); };
+
+// 12 or 24 hours: as the slide says (data-clock), else as the deck's country does (lang="en-AU"), else as this computer does.
+function formatFor(el) {
+  const { lang } = document.documentElement, country = lang.includes("-"), own = !country && navigator.languages.find(l => l.startsWith(`${lang}-`));
+  const hourCycle = { 12: "h12", 24: "h23" }[el.dataset.clock] || (country ? undefined : new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hourCycle);
+  return new Intl.DateTimeFormat(own || lang || undefined, { hour: "numeric", minute: "2-digit", hourCycle });
+}
+// 9:55 – 10:10 am: one "am" for both, in the order the language wants. A range over midnight would name the dates.
+function partsOf(format, from, to) {
+  if (new Date(from).toDateString() === new Date(to).toDateString()) return format.formatRangeToParts(from, to);
+  return [...format.formatToParts(from), { value: " – " }, ...format.formatToParts(to).map(part => ({ ...part, source: "endRange" }))];
+}
+
+function build(slide, el, n) {
+  const { minutes, from: first, adjust } = el.dataset, last = clock(el.dataset.to) && el.dataset.to;
+  const fixed = Boolean(first), span = (Number(minutes) || 0) * MINUTE, adjustable = adjust ? adjust !== "off" : !fixed;
+  if (!span && !last || fixed && !clock(first)) return void console.warn(`#${slide.id}: a .breaktime needs data-minutes="15", or data-from="12:00" and data-to="13:00".`);
+  // Another schedule in the file is another break, also while the old one is still on.
+  const format = formatFor(el), key = `breaktime ${location.pathname} ${slide.id} ${n}${fixed ? ` ${first} ${last || minutes}` : ""}`;
+  const sounds = [...el.querySelectorAll("audio")]; // components/cue rings one when the break is over
+  el.innerHTML = `
+<p class="breaktime-range" aria-live="polite"><span class="breaktime-length"></span><span class="breaktime-times"><time class="breaktime-from"></time><time class="breaktime-to"></time></span></p>
+<div class="breaktime-bar" aria-hidden="true"><i></i></div>
+<p class="breaktime-left" role="timer"></p><p class="breaktime-end sr-only" aria-live="polite"></p>
+<div class="breaktime-tools" data-min-text="0">
+<button type="button" class="btn" data-break="less" aria-label="End 5 minutes earlier">−5 min</button><button type="button" class="btn" data-break="more" aria-label="End 5 minutes later">+5 min</button><button type="button" class="btn" data-break="now">Start now</button><span class="breaktime-exact"><input type="time" data-break="from" aria-label="The break starts at"> – <input type="time" data-break="to" aria-label="The break ends at"></span></div>`;
+  el.append(...sounds);
+  el.classList.toggle("is-fixed", fixed);
+  el.classList.toggle("is-adjustable", adjustable);
+  const part = name => el.querySelector(`.breaktime-${name}`), start = el.querySelector('input[data-break="from"]'), end = el.querySelector('input[data-break="to"]');
+  const t = { el, slide, adjustable, from: 0, to: 0, since: 0, plan: 0, byHand: false, state: "", rang: 0, id: 0 };
+  try { Object.assign(t, JSON.parse(sessionStorage.getItem(key))); } catch {}
+
+  const open = () => slide.classList.contains("is-active");
+  const endOf = from => {
+    if (!last) return from + span;
+    const today = on(last, from), next = after(last, from);
+    // One that starts when you arrive ends today, or after midnight if that is less than half a day away. Else it is over.
+    return fixed || next - from < 12 * HOUR ? next : today;
+  };
+  const done = () => !t.to || Date.now() > t.to + OVER;
+  // A fixed one is the one that is on, else the one nearest to now. Times set by hand are for that one, not for tomorrow's.
+  const keepTo = now => {
+    const all = [1, 0, -1].map(day => on(first, now, day)).map(from => ({ plan: from, from, to: endOf(from), byHand: false }));
+    const planned = nearest(all, ({ from, to }) => Math.max(from - now, now - to, 0));
+    const runs = now < Math.min(t.to + OVER, planned.from); // until the next morning, say
+    if (!t.byHand || t.plan !== planned.plan && !runs) Object.assign(t, planned);
+  };
+  const save = () => { try { sessionStorage.setItem(key, JSON.stringify({ from: t.from, to: t.to, since: t.since, plan: t.plan, byHand: t.byHand })); } catch {} };
+
+  function render() {
+    const now = Date.now(), { from, to } = t;
+    t.state = !to ? "" : now >= to ? "over" : now >= from ? "on" : "soon";
+    // Only the times: hours away, as in a rehearsal the evening before, and in the picture of the next slide.
+    const near = open() && (t.state === "over" ? now - to < HOUR : t.state === "soon" ? from - now <= HOUR : true);
+    el.classList.toggle("is-started", Boolean(to));
+    for (const state of ["on", "over", "soon"]) el.classList.toggle(`is-${state}`, near && t.state === state);
+    el.style.setProperty("--left", t.state === "on" ? ((to - now) / (to - from)).toFixed(3) : t.state === "over" ? 0 : 1);
+    part("left").textContent = !near || !to ? "" : t.state === "over" ? "Time’s up" : t.state === "soon" ? `Starts in ${length(from - now)}` : to - now <= MINUTE ? "Last minute" : `${length(to - now)} left`;
+    if (!to || t.shown === `${from} ${to}`) return;
+    t.shown = `${from} ${to}`;
+    let into = part("from"), gap = "";
+    [["from", from], ["to", to]].forEach(([name, at]) => { part(name).replaceChildren(); part(name).dateTime = digits(at); });
+    partsOf(format, from, to).forEach(({ type, value, source }, i, all) => {
+      if (source === "endRange") into = part("to");
+      if (!value.trim() && all[i + 1]?.type === "dayPeriod") return void (gap = value); // it goes with the "am", so it is as small
+      const small = type === "dayPeriod" || /^\s\p{L}[\p{L}.]*\s?$/u.test(value); // " Uhr" too
+      into.append(small ? Object.assign(document.createElement("small"), { textContent: gap + value }) : value.replace(/^\s*[–—~]\s*$/, " – "));
+      gap = "";
+    });
+    if (document.activeElement !== start) start.value = digits(from);
+    if (document.activeElement !== end) end.value = digits(to);
+    if (open()) fit();
+  }
+
+  // One line at any width, whatever the language makes of the times. The browser says when the slide has a size, a new one too.
+  function fit() {
+    const range = part("range");
+    if (!range.clientWidth) return;
+    el.style.setProperty("--fit", 1);
+    if (range.scrollWidth > range.clientWidth) el.style.setProperty("--fit", (range.clientWidth / range.scrollWidth * .99).toFixed(3));
+  }
+  new ResizeObserver(fit).observe(part("range"));
+
+  function tick() {
+    clearTimeout(t.id);
+    const was = t.state, now = Date.now();
+    if (fixed) keepTo(now); // left open overnight, it is today's break
+    render();
+    const ends = t.state === "over" && was && was !== "over";
+    if (ends || t.state !== "over") part("end").textContent = ends ? "Time’s up" : ""; // read out, once
+    // Once for each end: a laptop can sleep through the start, and a clock that is put right can come past the end again.
+    if (ends && t.rang !== t.to && now - t.to < MINUTE) {
+      t.rang = t.to;
+      el.dispatchEvent(new CustomEvent("timer:end", { bubbles: true }));
+    }
+    if (open()) t.id = setTimeout(tick, 10010 - now % 10000);
+  }
+  t.tick = tick;
+
+  t.arrive = () => {
+    const now = Date.now();
+    if (fixed) keepTo(now);
+    else if (done()) {
+      const to = phone ? 0 : endOf(minute(now));
+      Object.assign(t, { from: Math.min(minute(now), to), to, since: now, seen: performance.now(), byHand: false });
+      save();
+    }
+    t.state = "";
+    tick();
+  };
+  // By two clocks: one stands still while the laptop sleeps, and the other can be put back.
+  const passed = () => !fixed && !t.byHand && t.since && Math.max(Date.now() - t.since, performance.now() - t.seen) <= PASSING;
+  t.forget = () => { try { if (passed()) sessionStorage.removeItem(key); } catch {} };
+  t.leave = () => {
+    clearTimeout(t.id);
+    if (!passed()) return;
+    t.from = t.to = 0;
+    save();
+    render();
+  };
+
+  function set(from, to) {
+    Object.assign(t, { from, to, byHand: true });
+    save();
+    tick();
+    if (!deck.reducedMotion()) part("times").animate([{ opacity: .25 }, { opacity: 1 }], { duration: 400, easing: "ease-out" });
+  }
+  t.more = () => set(t.from, nextFive(Math.max(t.to, Date.now())));
+  t.less = () => {
+    const to = Math.max(lastFive(t.to), nextFive(Math.max(t.from, Date.now())));
+    if (to < t.to) set(t.from, to); // in the last five minutes there is no earlier one left
+  };
+  t.now = () => {
+    const from = minute(Date.now()), to = t.to || endOf(from);
+    set(from, fixed || !last ? from + (t.to ? t.to - t.from : span) : to > from ? to : nextFive(from));
+  };
+  // Typed times count when the field is left or Enter is pressed, not while the room could see half of one.
+  const typed = input => {
+    const { value } = input, ends = input === end;
+    const at = !clock(value) ? 0 : ends ? after(value, t.from) : nearest([0, 1, -1].map(day => on(value, t.from, day)), at => Math.abs(at - t.from));
+    if (at && ends && at !== t.to && at - t.from < SLIP) set(t.from, at);
+    else if (at && !ends && at !== t.from) set(at, at < t.to ? t.to : at + t.to - t.from);
+    start.value = digits(t.from);
+    end.value = digits(t.to);
+  };
+  el.addEventListener("click", e => {
+    const job = e.target.closest("button[data-break]")?.dataset.break;
+    if (!job) return;
+    t[job]();
+    if (e.detail > 0) slide.focus({ preventScroll: true }); // after a mouse click, Space belongs to the slides again
+  });
+  for (const input of [start, end]) {
+    input.addEventListener("blur", () => typed(input));
+    input.addEventListener("keydown", e => {
+      if (e.key === "Escape") input.value = digits(input === end ? t.to : t.from);
+      if (e.key === "Escape" || e.key === "Enter") slide.focus({ preventScroll: true });
+    });
+  }
+  part("length").textContent = last ? `until ${format.format(on(last, Date.now()))}` : length(span);
+  // Nobody has looked at it since yesterday, and now it is printed, or shown as the next slide. The one on screen keeps its own time.
+  t.today = () => {
+    if (!fixed || open()) return;
+    keepTo(Date.now());
+    render();
+  };
+  t.today();
+  return t;
+}
+
+addEventListener("keydown", e => {
+  const job = { ArrowUp: "more", ArrowDown: "less" }[e.key];
+  if (!job || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  const t = breaks.find(t => t.slide === deck.current() && t.adjustable && t.to && deck.mediaVisible(t.el));
+  if (!t || document.querySelector("dialog[open]") || deck.ownsKeys(e.target) || e.target.closest?.(".notes-panel")) return;
+  e.preventDefault();
+  t[job]();
+});
+const inView = job => breaks.filter(t => t.slide.classList.contains("is-active")).forEach(t => t[job]());
+// A page in the background is late with its minutes. A reload is a way to leave, too.
+document.addEventListener("visibilitychange", () => inView("tick"));
+addEventListener("pagehide", () => inView("forget"));
+
+const each = (slide, job) => breaks.filter(t => t.slide === slide).forEach(t => t[job]());
+Deck.use({
+  name: "breaktime",
+  init(slide, api) { deck = api; breaks.push(...[...slide.querySelectorAll(".breaktime")].map((el, n) => build(slide, el, n)).filter(Boolean)); },
+  enter: slide => each(slide, "arrive"),
+  leave: slide => each(slide, "leave"),
+  still: () => breaks.forEach(t => t.today()) // the picture of a slide is a copy, so it can be any of them
 });
 })();
 
@@ -144,6 +621,23 @@ Deck.use({
   init(slide) {
     slide.querySelectorAll(".cli").forEach(cli => {
       cli.querySelectorAll(".cli-line").forEach((line, i) => line.style.setProperty("--li", i));
+    });
+  }
+});
+})();
+
+// code
+(() => {
+/* How long the longest line is and how many there are, so a stylesheet can size a listing to fill its card (.walk, and
+   every card in a deck with "text": "room"). Counted once: the size itself follows the card's width in CSS. */
+Deck.use({
+  name: "code",
+  init(slide) {
+    slide.querySelectorAll(".code ol").forEach(list => {
+      const tab = list.textContent.includes("\t") ? " ".repeat(parseFloat(getComputedStyle(list).tabSize) || 8) : "";
+      const lines = [...list.children].map(li => li.textContent.replaceAll("\t", tab).length);
+      list.style.setProperty("--cols", Math.max(24, ...lines));
+      list.style.setProperty("--lines", lines.length);
     });
   }
 });
@@ -198,12 +692,71 @@ function stopCount(root) {
 
 Deck.use({
   name: "count",
-  enter(slide, deck) { countIn(slide, deck); },
+  enter: countIn,
+  still: countIn,
   step(els, slide, deck) { els.forEach(el => countIn(el, deck)); },
   motion(reduced, deck) { if (reduced && deck.current()) countIn(deck.current(), deck); },
   unstep(els) { els.forEach(stopCount); },
   leave(slide) { stopCount(slide); }
 });
+})();
+
+// cue
+(() => {
+/* A sound at one moment: <audio class="cue" src="assets/bell.mp3" preload="none">. Inside a .timer or a .breaktime it plays
+   when the time is up, elsewhere on the step that data-on names (or its number on the slide). It plays only on a press forwards: never on
+   the way back, on a jump or on End, and it stops when its step or its slide goes. M switches the deck's sounds off and on;
+   the button is there only in a deck that has a cue. A phone starts with them off, so a room that follows along stays quiet. */
+const phone = matchMedia("(any-pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
+let sound = !phone, button = null, deck = null;
+
+const CLOCK = ".timer, .breaktime";
+const cues = slide => [...slide.querySelectorAll("audio.cue")];
+const onStep = slide => cues(slide).filter(a => !a.closest(CLOCK));
+const stop = a => { a.pause(); a.currentTime = 0; deck.forget(a); }; // B doesn't bring it back either
+// Loading inside a press is also what lets Safari play the sound later without one, when a timer ends.
+const ready = slide => { if (sound) cues(slide).filter(a => a.paused).forEach(a => { a.load(); a.preload = "auto"; }); };
+
+function play(a) {
+  if (!sound) return;
+  a.currentTime = 0;
+  a.play().catch(() => {}); // refused or missing: the deck goes on without it
+}
+
+function addControl() {
+  button = Deck.control({
+    label: "Sound", key: "m", pressed: sound, yields: true,
+    action(btn) {
+      sound = !sound;
+      btn.setAttribute("aria-pressed", String(sound));
+      if (sound) ready(Deck.current()); else Deck.slides().forEach(slide => cues(slide).forEach(stop));
+      Deck.toast(sound ? "Sound on" : "Sound off", 1600);
+    }
+  });
+}
+
+const at = (slide, group) => {
+  const groups = Deck.stepGroups(slide), n = groups.findIndex(g => g[0] === group[0]);
+  return a => /^\d+$/.test(a.dataset.on) ? Number(a.dataset.on) === n + 1 : a.dataset.on === groups[n]?.[0].dataset.step;
+};
+
+Deck.use({
+  name: "cue",
+  init(slide, api) { deck = api; if (!button && cues(slide).length) addControl(); },
+  enter: ready,
+  step(group, slide, { jump }) {
+    const mine = onStep(slide);
+    if (jump) mine.forEach(stop); else mine.filter(at(slide, group)).forEach(play);
+  },
+  unstep(group, slide) { onStep(slide).filter(at(slide, group)).forEach(stop); },
+  // A timer's bell stops when its timer leaves, whichever way the step went.
+  media(slide) { cues(slide).filter(a => a.closest(CLOCK) && !deck.mediaVisible(a.closest(CLOCK))).forEach(stop); },
+  leave(slide) { cues(slide).forEach(stop); }
+});
+
+addEventListener("timer:start", e => ready(e.target.closest(".slide")));
+// Also from behind the standby slide: the exercise goes on while the room reads the Wi-Fi password.
+addEventListener("timer:end", e => { if (deck.mediaVisible(e.target) || deck.mediaVisible(e.target, deck.talk())) cues(e.target).forEach(play); });
 })();
 
 // diff
@@ -492,7 +1045,7 @@ Deck.use({
     slide.querySelectorAll(".embed").forEach(fig => setup(fig, slide, deck));
     if (!resizing && slide.querySelector(".embed")) {
       resizing = true;
-      addEventListener("resize", () => deck.current()?.querySelectorAll(".embed.is-expanded").forEach(fig => { if (fig.embedOpen) place(fig, area(fig)); }));
+      addEventListener("resize", () => document.querySelectorAll(".slide.is-active .embed.is-expanded").forEach(fig => { if (fig.embedOpen) place(fig, area(fig)); }));
     }
     if (liveControl || !slide.querySelector(".embed .embed-shot")) return;
     liveControl = deck.control({
@@ -514,6 +1067,7 @@ Deck.use({
     hide(slide, deck);
     if (liveControl) liveControl.hidden = true;
   },
+  blank(slide, on) { if (!on) refreshLiveControl(slide); }, // back from behind the standby slide
   step(els, slide) {
     els.forEach(show);
     refreshLiveControl(slide);
@@ -528,6 +1082,9 @@ Deck.use({
 // fold
 (() => {
 const anyShown = fold => [...fold.querySelectorAll("[data-step]")].some(el => el.classList.contains("is-shown"));
+const openShown = slide => slide.querySelectorAll(".fold").forEach(fold => {
+  if (fold.querySelector("[data-step]")) fold.open = anyShown(fold);
+});
 
 Deck.use({
   name: "fold",
@@ -545,11 +1102,8 @@ Deck.use({
       }));
     });
   },
-  enter(slide) {
-    slide.querySelectorAll(".fold").forEach(fold => {
-      if (fold.querySelector("[data-step]")) fold.open = anyShown(fold);
-    });
-  },
+  enter: openShown,
+  still: openShown,
   step(els) { els.forEach(el => { const f = el.closest(".fold"); if (f) f.open = true; }); },
   unstep(els) { els.forEach(el => { const f = el.closest(".fold"); if (f) f.open = anyShown(f); }); }
 });
@@ -801,9 +1355,78 @@ Deck.use({
 });
 })();
 
+// morph
+(() => {
+// Elements with the same data-morph on two slides are one object to the eye. The new slide's element starts where the old
+// one was and travels to its own place (FLIP), while the rest of the old slide fades out and the rest of the new one fades in.
+const TRAVEL = { duration: 800, easing: "cubic-bezier(.4,0,.2,1)" }, FADE = { duration: 320, easing: "ease" };
+const PICTURE = "img,video,svg,canvas,picture,figure";
+let from = null, running = [], marked = [];
+
+const shown = el => !el.closest("[data-step]:not(.is-shown), .is-step-hidden");
+const named = slide => new Map([...slide.querySelectorAll("[data-morph]")].filter(shown).map(el => [el.dataset.morph, el]));
+const run = (el, frames, timing) => running.push(el.animate(frames, timing));
+const mark = (el, name) => { if (!el.classList.contains(name)) { el.classList.add(name); marked.push([el, name]); } };
+
+function settle() {
+  running.splice(0).forEach(a => a.cancel());
+  marked.splice(0).forEach(([el, name]) => el.classList.remove(name));
+}
+
+// A picture is measured by its box, a text by its words, wherever they stand in the box.
+function measure(el) {
+  const style = getComputedStyle(el), picture = el.matches(PICTURE) || el.querySelector(PICTURE), range = document.createRange();
+  range.selectNodeContents(el);
+  const box = picture ? el.getBoundingClientRect() : range.getBoundingClientRect();
+  return { box, picture, size: picture ? box.width : parseFloat(style.fontSize), color: style.color, text: el.textContent.trim(), src: el.currentSrc };
+}
+
+function travel(a, b) {
+  const A = measure(a), B = measure(b), style = getComputedStyle(b), own = b.getBoundingClientRect();
+  if (!A.box.width || !B.box.width) return;
+  const same = A.text === B.text && A.src === B.src, scale = A.size / B.size;
+  // The point that lands exactly: the start of the same words, else the edge the text is aligned to, or a picture's centre.
+  const at = B.picture ? .5 : same ? 0 : { center: .5, right: 1, end: 1 }[style.textAlign] || 0;
+  const x = r => r.left + r.width * at, y = r => B.picture ? r.top + r.height / 2 : r.top;
+  const [ox, oy] = style.transformOrigin.split(" ").map(parseFloat);
+  const dx = x(A.box) - own.left - ox - scale * (x(B.box) - own.left - ox), dy = y(A.box) - own.top - oy - scale * (y(B.box) - own.top - oy);
+  run(b, [{ translate: `${dx}px ${dy}px`, scale: String(scale), color: A.color }, { translate: "0px 0px", scale: "1", color: B.color }], TRAVEL);
+  if (same) run(a, [{ visibility: "hidden" }, { visibility: "hidden" }], TRAVEL);
+  else run(b, [{ opacity: 0 }, { opacity: style.opacity }], FADE);
+}
+
+// Everything on the slide that neither travels nor holds a traveller.
+const others = (root, travellers) => [...root.children].flatMap(el =>
+  travellers.includes(el) ? [] : travellers.some(t => el.contains(t)) ? others(el, travellers) : [el]);
+
+Deck.use({
+  name: "morph",
+  init(slide) {
+    // An inline element can't be moved as one piece.
+    slide.querySelectorAll("[data-morph]").forEach(el => { if (getComputedStyle(el).display === "inline") el.style.display = "inline-block"; });
+  },
+  leave(slide) { settle(); from = slide; },
+  enter(slide, deck) {
+    const old = from && named(from);
+    from = null;
+    if (!old?.size || deck.reducedMotion()) return;
+    const pairs = [...named(slide)].filter(([name]) => old.has(name)).map(([name, b]) => [old.get(name), b]);
+    if (!pairs.length) return;
+    const travellers = pairs.map(([, b]) => b);
+    mark(slide, "is-morphing");
+    travellers.forEach(b => { for (let el = b; el !== slide; el = el.parentElement) mark(el, "is-traveller"); });
+    pairs.forEach(([a, b]) => travel(a, b));
+    // The slide is there at once, for the traveller's sake, so the rest of it fades in on its own.
+    others(slide, travellers).forEach(el => { if (!el.matches("[data-r]") && !el.querySelector("[data-r]")) run(el, [{ opacity: 0 }, { opacity: getComputedStyle(el).opacity }], FADE); });
+    for (const pseudoElement of ["::before", "::after"]) run(slide, [{ opacity: 0 }, { opacity: getComputedStyle(slide, pseudoElement).opacity }], { ...FADE, pseudoElement });
+  },
+  motion(reduced) { if (reduced) settle(); }
+});
+})();
+
 // motion
 (() => {
-let travel;
+const travels = new Map(); // by slide: the talk's own, and the one B may have put in front of it
 const ms = v => (parseFloat(v) || 4) * (/ms$/.test(v.trim()) ? 1 : 1000);
 const dotsOf = g => [...g.children].filter(el => el.localName !== "path");
 
@@ -818,8 +1441,8 @@ Deck.use({
   },
   enter(slide, deck) {
     if (slide !== deck.current()) return;
-    travel?.dispose();
-    travel = undefined;
+    travels.get(slide)?.pause();
+    travels.delete(slide);
     const plan = [...slide.querySelectorAll(".mx-travel")].map(g => {
       const path = g.querySelector(":scope > path");
       const dots = dotsOf(g);
@@ -853,16 +1476,15 @@ Deck.use({
       if (deck.reducedMotion()) { pause(); paint(true); }
       else { paint(false); resume(); }
     }
-    travel = { slide, pause, resume, changeMotion, dispose: pause };
+    travels.set(slide, { pause, resume, changeMotion });
     changeMotion();
   },
-  motion() { travel?.changeMotion(); },
-  rest(slide) { if (travel?.slide === slide) travel.pause(); },
-  wake(slide) { if (travel?.slide === slide) travel.resume(); },
+  motion(reduced, deck) { travels.get(deck.current())?.changeMotion(); },
+  rest(slide) { travels.get(slide)?.pause(); },
+  wake(slide) { travels.get(slide)?.changeMotion(); },
   leave(slide) {
-    if (travel?.slide !== slide) return;
-    travel.dispose();
-    travel = undefined;
+    travels.get(slide)?.pause();
+    travels.delete(slide);
   }
 });
 })();
@@ -982,6 +1604,7 @@ const each = (els, bind) => {
 function fill(root) {
   const within = sel => [...(root.matches?.(sel) ? [root] : []), ...root.querySelectorAll(sel)];
   each(within("[data-n]").filter(el => isPath(el.dataset.n)), el => {
+    if (!window.DECK_NUMBERS && el.textContent.trim()) return; // a deck that fills its numbers with a script of its own
     const r = resolve(NUMBERS, el.dataset.n);
     const o = optionsOf(el, NUMBERS);
     const tbd = r.found && !r.group && (r.tbd || o.perTbd);
@@ -1022,7 +1645,7 @@ let timer = 0;
 Deck.use({
   name: "pet-walk",
   enter(slide, deck) {
-    if (!deck.config.petWalk) return;
+    if (!deck.config.petWalk || slide !== deck.talk()) return;
     if (!walker) {
       walker = document.createElement("i");
       walker.className = "pet pet-walk";
@@ -1063,6 +1686,11 @@ const button = (cls, label) => el("button", cls, { type: "button", ariaLabel: la
 const swallow = e => { if (e.name !== "AbortError" && e.name !== "NotAllowedError") console.error(`Video didn't start: ${e.message}`); };
 const players = new WeakMap();
 const visible = new WeakSet();
+// The clip can be a step itself: the stage and its controls around it follow the same reveal, also when a fold opens by hand.
+function showStage(clip, shown) {
+  clip.parentElement.inert = !shown;
+  clip.parentElement.style.visibility = shown ? "" : "hidden";
+}
 
 function buildVideo(fig, slide) {
   const v = fig.querySelector("video");
@@ -1212,7 +1840,7 @@ function buildYouTube(fig, slide) {
     if (!embeddable()) { window.open(watch, "_blank", "noopener"); return; }
     if (stage.querySelector("iframe")) return;
     const frame = el("iframe", "", {
-      src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&start=${start}&rel=0`,
+      src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&start=${start}&rel=0&enablejsapi=1`,
       title: fig.querySelector(".player-meta b")?.textContent || "YouTube video player",
       allow: "autoplay; encrypted-media; picture-in-picture; fullscreen",
       allowFullscreen: true,
@@ -1245,15 +1873,8 @@ Deck.use({
   },
   media(slide, deck) {
     slide.querySelectorAll(".player").forEach(fig => {
-      const p = players.get(fig);
-      // A step can be on the clip itself. Its generated sibling controls
-      // have to follow the same reveal, including a manual fold toggle.
-      const clip = fig.querySelector("video");
-      const shown = deck.mediaVisible(clip || fig);
-      if (clip) {
-        clip.parentElement.inert = !shown;
-        clip.parentElement.style.visibility = shown ? "" : "hidden";
-      }
+      const p = players.get(fig), clip = fig.querySelector("video"), shown = deck.mediaVisible(clip || fig);
+      if (clip) showStage(clip, shown);
       if (!shown) {
         if (visible.delete(fig)) p?.pause();
         return;
@@ -1262,6 +1883,14 @@ Deck.use({
       visible.add(fig);
       if (fig.hasAttribute("data-autoplay") && !fig.dataset.youtube && !deck.reducedMotion()) p?.play();
     });
+  },
+  // On paper and in the presenter window's pictures.
+  still(slide) {
+    slide.querySelectorAll(".player-stage > video").forEach(clip => showStage(clip, !clip.closest("[data-step]:not(.is-shown), .is-step-hidden")));
+  },
+  // The deck pauses its own videos when B makes the screen black. YouTube has to be asked.
+  blank(slide, on) {
+    if (on) slide.querySelectorAll(".player[data-youtube] iframe").forEach(frame => frame.contentWindow.postMessage('{"event":"command","func":"pauseVideo"}', "https://www.youtube-nocookie.com"));
   },
   leave(slide) {
     slide.querySelectorAll(".player").forEach(fig => {
@@ -1334,10 +1963,8 @@ function resetRehearsal() {
   renderHud();
 }
 
-function renderHud() {
-  const hud = rehearsal.hud;
-  if (!hud || hud.hidden) return;
-  const q = sel => hud.querySelector(sel);
+// What the clock says now: for the card in the corner, and for the presenter window (backstage) through Deck.clock.
+function readClock() {
   const total = rehearsalElapsed();
   const duration = parseClock(Deck.config.duration);
   const plan = plannedWindow(rehearsal.slide);
@@ -1347,22 +1974,34 @@ function renderHud() {
   else if (plan && total > plan.to + tolerance) status = "behind";
   else if (plan && total < plan.from - tolerance) status = "ahead";
   else if (plan) status = "on time";
-  q(".rehearse-total").textContent = formatClock(total);
-  q(".rehearse-of").textContent = duration ? `of ${formatClock(duration)}` : "";
-  q(".rehearse-status").textContent = status;
-  hud.dataset.status = status.replace(" ", "-");
-  hud.dataset.running = String(rehearsal.running);
+  return {
+    total: formatClock(total), duration: duration ? formatClock(duration) : "", share: duration ? Math.min(1, total / duration) : 0,
+    status, plan: plan?.label || "", running: rehearsal.running, started: total > 0
+  };
+}
+Deck.clock = { read: readClock, toggle: () => setRunning(!rehearsal.running), reset: resetRehearsal };
+
+function renderHud() {
+  const hud = rehearsal.hud;
+  if (!hud || hud.hidden) return;
+  const q = sel => hud.querySelector(sel);
+  const clock = readClock();
+  q(".rehearse-total").textContent = clock.total;
+  q(".rehearse-of").textContent = clock.duration ? `of ${clock.duration}` : "";
+  q(".rehearse-status").textContent = clock.status;
+  hud.dataset.status = clock.status.replace(" ", "-");
+  hud.dataset.running = String(clock.running);
   const bar = q(".rehearse-bar");
-  bar.hidden = !duration;
-  if (duration) bar.style.setProperty("--p", Math.min(1, total / duration));
-  q(".rehearse-slide").textContent = formatClock(total - rehearsal.slideFrom);
-  q(".rehearse-plan").textContent = plan ? plan.label : "—";
+  bar.hidden = !clock.duration;
+  bar.style.setProperty("--p", clock.share);
+  q(".rehearse-slide").textContent = formatClock(rehearsalElapsed() - rehearsal.slideFrom);
+  q(".rehearse-plan").textContent = clock.plan || "—";
   const slides = [...document.querySelectorAll("section.slide:not(.is-excluded)")];
   const at = slides.indexOf(rehearsal.slide);
   q(".rehearse-count").textContent = at >= 0 ? `${at + 1} / ${slides.length}` : "extra";
   const next = slides[at + 1];
   q(".rehearse-next").textContent = next ? `Next: ${next.dataset.title || ""}` : "Last slide";
-  q('[data-rehearse="toggle"]').textContent = rehearsal.running ? "Pause" : total ? "Resume" : "Start";
+  q('[data-rehearse="toggle"]').textContent = clock.running ? "Pause" : clock.started ? "Resume" : "Start";
 }
 
 const rehearseButton = Deck.control({
@@ -1376,7 +2015,7 @@ const rehearseButton = Deck.control({
     rehearseButton.setAttribute("aria-pressed", String(open));
     clearInterval(rehearsal.timer);
     if (open) {
-      rehearsal.slide = Deck.current();
+      rehearsal.slide = Deck.talk();
       if (!rehearsalElapsed()) setRunning(true);
       rehearsal.timer = setInterval(renderHud, 250);
       renderHud();
@@ -1386,7 +2025,8 @@ const rehearseButton = Deck.control({
 
 Deck.use({
   name: "rehearse",
-  enter(slide) {
+  enter(slide, deck) {
+    if (slide !== deck.talk()) return; // the standby slide: the talk stays where it is
     rehearsal.slide = slide;
     rehearsal.slideFrom = rehearsalElapsed();
     renderHud();
@@ -1422,8 +2062,10 @@ const markers = fig => [...fig.querySelectorAll(".scene-step")];
 const shown = fig => fig.querySelectorAll(".scene-step.is-shown").length;
 const info = fig => { let s = state.get(fig); if (!s) state.set(fig, s = {}); return s; };
 const isReady = fig => info(fig).ready === true;
-const resting = () => document.documentElement.classList.contains("is-resting");
-const reduced = () => deckApi?.reducedMotion() ?? false;
+// With the whole deck, or behind the standby slide that B put in front.
+const resting = fig => document.documentElement.classList.contains("is-resting") || Boolean(fig.closest(".is-behind"));
+// A picture of the slide in the presenter window (backstage) never moves.
+const reduced = fig => fig.ownerDocument !== document || (deckApi?.reducedMotion() ?? false);
 
 /* Messages count only from the frame's own window and from the origin the deck loaded: over http(s), a scene that
    redirects to another origin is refused. A file:// deck and a single-file deck (data: scenes) have opaque origins,
@@ -1435,8 +2077,11 @@ function originOf(url) {
 const trusted = (s, origin) => s.url !== undefined && (s.origin === null ? origin === "null" || origin === "file://" : origin === s.origin);
 
 function post(fig, { type, ...msg }) {
-  const frame = frameOf(fig), s = info(fig);
-  if (frame?.contentWindow && s.ready) frame.contentWindow.postMessage({ deckScene: type, ...msg }, s.origin ?? "*");
+  const to = frameOf(fig)?.contentWindow, s = info(fig), view = fig.ownerDocument.defaultView;
+  if (!to || !s.ready) return;
+  // A scene listens only to the window it sits in, so in a picture of the slide that window has to be the sender.
+  const send = view === window ? (to, ...rest) => to.postMessage(...rest) : view.sceneSend ??= view.Function("to", "...rest", "to.postMessage(...rest)");
+  send(to, { deckScene: type, ...msg }, s.origin ?? "*");
 }
 
 function theme(fig) {
@@ -1539,7 +2184,7 @@ function nextSlide(slide) {
 function onMessage(e) {
   const d = e.data;
   if (!d || typeof d !== "object" || typeof d.deckScene !== "string") return;
-  const frame = [...document.querySelectorAll("iframe.scene-frame")].find(f => f.contentWindow === e.source);
+  const frame = [...e.currentTarget.document.querySelectorAll("iframe.scene-frame")].find(f => f.contentWindow === e.source);
   if (!frame) return;
   const fig = frame.closest(".scene"), slide = fig.closest(".slide"), s = info(fig);
   if (!trusted(s, e.origin)) return;
@@ -1556,11 +2201,11 @@ function onMessage(e) {
   if (d.steps !== want) console.error(`Scene ${frame.dataset.src} has ${d.steps} steps, but its figure gives it ${want}: set data-steps="${d.steps}" on the figure.`);
   const on = slide.classList.contains("is-active");
   theme(fig);
-  post(fig, { type: "motion", reduced: reduced() });
-  post(fig, { type: "rest", on: resting() });
+  post(fig, { type: "motion", reduced: reduced(fig) });
+  post(fig, { type: "rest", on: resting(fig) });
   post(fig, { type: "active", on });
   // A forward press made while the frame was loading: open one step short, then play that press.
-  const n = shown(fig), play = on && s.pending && n > 0 && !reduced();
+  const n = shown(fig), play = on && s.pending && n > 0 && !reduced(fig);
   s.pending = false;
   if (play) {
     post(fig, { type: "step", step: n - 1, instant: true });
@@ -1598,12 +2243,18 @@ Deck.use({
       if (info(fig).stepsOff) dropUnseen(fig);
       load(fig);
       theme(fig);
-      post(fig, { type: "motion", reduced: reduced() });
-      post(fig, { type: "rest", on: resting() });
+      post(fig, { type: "motion", reduced: reduced(fig) });
+      post(fig, { type: "rest", on: resting(fig) });
       post(fig, { type: "active", on: true });
       sync(fig, true);
     });
     figures(nextSlide(slide)).forEach(load);
+  },
+  // The copy's own window hears its scene. It loads once, then only follows the steps. Paper can't wait for a frame.
+  still(slide) {
+    if (slide.ownerDocument === document) return;
+    slide.ownerDocument.defaultView.addEventListener("message", onMessage);
+    figures(slide).forEach(fig => { load(fig); sync(fig, true); });
   },
   leave(slide) {
     figures(slide).forEach(fig => { info(fig).pending = false; post(fig, { type: "active", on: false }); });
@@ -1624,7 +2275,7 @@ Deck.use({
   },
   // Rest and wake reach every loaded frame, not only the open slide's, so a preloaded neighbour never keeps resting.
   rest() { figures(document).forEach(fig => post(fig, { type: "rest", on: true })); },
-  wake() { figures(document).forEach(fig => post(fig, { type: "rest", on: false })); },
+  wake() { figures(document).forEach(fig => post(fig, { type: "rest", on: resting(fig) })); },
   motion(reduced) { figures(document).forEach(fig => post(fig, { type: "motion", reduced })); }
 });
 })();
@@ -1677,9 +2328,12 @@ const format = ms => {
 };
 
 function build(slide, el) {
+  const sounds = [...el.querySelectorAll("audio")]; // components/cue rings one when the time is up
   el.innerHTML = `
 <div class="timer-ring"><div class="timer-face"><span class="timer-digits" role="timer"></span><span class="timer-label" aria-live="polite"></span></div></div>
 <div class="timer-buttons"><button type="button" class="btn" data-timer="toggle">Start</button><button type="button" class="btn" data-timer="reset">Reset</button><button type="button" class="btn" data-timer="add">+1 min</button></div>`;
+  el.append(...sounds);
+  const tell = what => el.dispatchEvent(new CustomEvent(`timer:${what}`, { bubbles: true }));
   const first = clock(el.dataset.time);
   const t = { el, slide, first, total: first, left: first, running: false, last: 0, id: 0 };
   const digits = el.querySelector(".timer-digits");
@@ -1702,7 +2356,7 @@ function build(slide, el) {
     if (t.running) {
       t.left = Math.max(0, t.left - (now - t.last));
       t.last = now;
-      if (t.left <= 0) t.running = false;
+      if (t.left <= 0) { t.running = false; tell("end"); }
     }
     render();
     if (t.running) t.id = setTimeout(tick, t.left % 1000 || 1000);
@@ -1712,6 +2366,7 @@ function build(slide, el) {
     if (t.running || t.left <= 0) return;
     t.running = true;
     t.last = performance.now();
+    tell("start");
     tick();
   };
   t.pause = () => {
@@ -1899,7 +2554,8 @@ function stopType(root) {
 
 Deck.use({
   name: "type",
-  enter(slide, deck) { typeIn(slide, deck); },
+  enter: typeIn,
+  still: typeIn,
   step(els, slide, deck) { els.forEach(el => typeIn(el, deck)); },
   motion(reduced, deck) { if (reduced && deck.current()) typeIn(deck.current(), deck); },
   unstep(els) { els.forEach(stopType); },
@@ -1998,6 +2654,73 @@ Deck.use({
 });
 })();
 
+// walk
+(() => {
+// data-lines="3", "4-6", "2,5" or "all", counted as the listing numbers them. Returns the lines as indexes, in order.
+function litLines(ref, count) {
+  if (/^\s*all\s*$/i.test(ref)) return [];
+  const lit = new Set();
+  for (const part of String(ref ?? "").split(",")) {
+    const m = part.trim().match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
+    if (m) for (let n = +m[1]; n <= Math.min(+(m[2] ?? m[1]), count); n++) lit.add(n - 1);
+  }
+  return [...lit].filter(i => i >= 0 && i < count).sort((a, b) => a - b);
+}
+
+function draw(walk, deck) {
+  const list = walk.querySelector(".code ol"), box = walk.querySelector(".walk-notes");
+  if (!list || !box) return;
+  const rows = [...list.children], notes = [...box.querySelectorAll("[data-lines]")];
+  const now = notes.filter(n => n.classList.contains("is-shown")).pop();
+  // One note at a time, for a keyboard and a screen reader too.
+  notes.filter(n => n.classList.contains("is-shown")).forEach(n => {
+    n.classList.toggle("is-past", n !== now);
+    n.inert = n !== now;
+    n.setAttribute("aria-hidden", String(n !== now));
+  });
+  const lit = now ? litLines(now.dataset.lines, rows.length) : [];
+  rows.forEach((row, i) => row.classList.toggle("is-lit", lit.includes(i)));
+
+  // The light covers the first unbroken run of lines; any others named only stay bright.
+  let end = 0;
+  while (lit[end + 1] === lit[end] + 1) end++;
+  const top = lit.length ? rows[lit[0]].offsetTop : 0;
+  const height = lit.length ? rows[lit[end]].offsetTop + rows[lit[end]].offsetHeight - top : 0;
+  if (lit.length) {
+    list.style.setProperty("--light-y", `${top}px`);
+    list.style.setProperty("--light-h", height / 100);
+    if (!walk.classList.contains("is-walking")) void list.offsetHeight; // the first light fades in where it belongs, it doesn't travel there
+  }
+  walk.classList.toggle("is-walking", lit.length > 0);
+
+  const room = list.scrollHeight - list.clientHeight;
+  const scroll = room > 1 ? Math.max(0, Math.min(room, lit.length ? top + height / 2 - list.clientHeight / 2 : 0)) : 0;
+  if (room > 1) list.scrollTo({ top: scroll, behavior: deck.reducedMotion() || !now ? "auto" : "smooth" });
+  if (!now) return;
+  if (getComputedStyle(now).position !== "absolute") { if (walk.closest(".slide") === deck.current()) now.scrollIntoView({ block: "nearest" }); return; }
+  const centre = lit.length ? top + height / 2 - scroll : list.clientHeight / 2;
+  const at = list.getBoundingClientRect().top - box.getBoundingClientRect().top + centre;
+  const y = Math.max(0, Math.min(at - now.offsetHeight / 2, box.clientHeight - now.offsetHeight));
+  now.style.setProperty("--at", `${y}px`);
+  now.style.setProperty("--tie", `${at - y}px`);
+}
+
+const drawAll = (slide, deck) => slide.querySelectorAll(".walk").forEach(walk => draw(walk, deck));
+
+Deck.use({
+  name: "walk",
+  init(slide, deck) {
+    slide.querySelectorAll(".walk").forEach(walk => {
+      if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (slide.classList.contains("is-active")) draw(walk, deck); }).observe(walk);
+    });
+  },
+  enter: drawAll,
+  still: drawAll,
+  step: (_, slide, deck) => drawAll(slide, deck),
+  unstep: (_, slide, deck) => drawAll(slide, deck)
+});
+})();
+
 // zoom
 (() => {
 function update(slide, snap) {
@@ -2022,6 +2745,7 @@ Deck.use({
   name: "zoom",
   init: slide => update(slide, true),
   enter: slide => update(slide, true),
+  still: slide => update(slide, true),
   step: (els, slide) => update(slide),
   unstep: (els, slide) => update(slide)
 });

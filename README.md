@@ -10,7 +10,7 @@ In the end I was copy-pasting whole old decks and remixing them, because startin
 
 Now I work AI-first. I tell a coding agent what I know and what I want to say, and it builds the slides, notes and demo fallbacks while I steer the story. I often get only a few hours' heads-up before a talk, and I still walk in with something I'm happy to put my name on.
 
-This template is the setup behind that. Decks are plain HTML and CSS with a small engine: no build step to present, no CDN, no web fonts, and every deck runs offline from `file://`. `AGENTS.md` teaches your agent the rules, `npm run new` scaffolds a talk, `npm run add` drops in any of 71 slide patterns, and `npm run qa` renders every slide and fails on overflow, broken media and console errors.
+This template is the setup behind that. Decks are plain HTML and CSS with a small engine: no build step to present, no CDN, no web fonts, and every deck runs offline from `file://`. `AGENTS.md` teaches your agent the rules, `npm run new` scaffolds a talk, `npm run add` drops in any of 70-odd slide patterns, and `npm run qa` renders every slide and fails on overflow, broken media and console errors.
 
 People at my talks kept asking about the slides more than the content, so here it is, for anyone presenting ideas, products or demos.
 
@@ -55,7 +55,9 @@ Reusable talk decks in one style family: big type, one idea per slide, real scre
 
 ![Slides from the library in six templates and three colourways](docs/showcase/hero.jpg)
 
-The [showcase](docs/showcase/README.md) has pictures of every pattern, six example talks, six colourways and the presenter tools.
+The [showcase](docs/showcase/README.md) has pictures of every pattern, seven example talks, six colourways and the presenter tools.
+
+**[What changed, version by version](https://github.com/jernejk/talk-deck-template/blob/main/changes/README.md)**, with films that show before and after. The newest: slides for the back row.
 
 It's a blueprint, not a framework: fork it, keep what you like and change the rest. [docs/guide.md](docs/guide.md) walks through a talk from plan to publish, working with a coding agent, and how far you can take it.
 
@@ -79,6 +81,8 @@ Open `examples/index.html`. It shows every example deck and the slide catalog in
 |---|---|
 | → Space PageDown | Next step or slide |
 | ← PageUp | Back |
+| B | Black screen, or a slide of your choice in front of the talk, until the next key ([what B shows](docs/standby.md)). Shift+B is always black |
+| S | Presenter window: notes, the next press and the clock, on your own screen |
 | N | Speaker notes |
 | O | Overview of all slides |
 | H | Show or hide presenter extras |
@@ -89,6 +93,8 @@ Open `examples/index.html`. It shows every example deck and the slide catalog in
 | Home / End | First / last slide |
 
 Click a screenshot to enlarge it. Swipe on touch screens. `#slide-id` or `#5` deep-links a slide, and `?theme=paper` previews any deck in another template.
+
+**Text for the back row.** `"text": "room"` in the config block sizes the slides so that the smallest text is 24 px on a 1920×1080 screen, and lets type grow on a larger one. New decks have it. To see an older deck with it, add `?text=room` to its URL. Phones keep their sizes.
 
 Code cards are dark by default. For a washed-out projector, choose Options → **Light code**. It also works on standalone highlighted `pre` blocks. The browser remembers your choice for this deck on this device. If browser storage is blocked, the switch keeps the choice in the URL so it survives a reload.
 
@@ -109,7 +115,7 @@ npm run new -- ~/talks/my-talk --template community-codex \
   --url https://my-talk.surge.sh
 ```
 
-Outside this repo, `new` makes a self-contained folder: `site/` is the deck you publish, with the engine, components and templates copied into `site/lib/`. It also writes `PRESENTER.md`, `AGENTS.md`, the deck agent skills and its own tooling: `npm run qa`, `stills`, `perf`, `lint`, `inline` and `route`, which need no deck path there. `npm run upgrade` brings a standalone deck up to date with this repo later. Inside `examples/`, the deck links the shared library instead. In `--title`, `|` starts a new cover line and `*…*` marks the accent. Without `--slides`, the deck gets the template's default slide list.
+Outside this repo, `new` makes a self-contained folder: `site/` is the deck you publish, with the engine, components and templates copied into `site/lib/`. It also writes `PRESENTER.md`, `AGENTS.md`, the deck agent skills and its own tooling: `npm run qa`, `stills`, `perf`, `lint`, `inline`, `pdf` and `route`, which need no deck path there. `npm run upgrade` brings a standalone deck up to date with this repo later. Inside `examples/`, the deck links the shared library instead. In `--title`, `|` starts a new cover line and `*…*` marks the accent. Without `--slides`, the deck gets the template's default slide list.
 
 | Task | Command |
 |---|---|
@@ -117,8 +123,9 @@ Outside this repo, `new` makes a self-contained folder: `site/` is the deck you 
 | Add one to a deck | `npm run add -- ~/talks/my-talk numbers` (or `--before <id>`, `--after <id>`) |
 | Build the slides from an outline | `npm run outline -- ~/talks/my-talk outline.json --force` (or `--dry-run`; see `docs/slides.md`) |
 | Make an example standalone | `npm run export -- examples/codex-lightning ~/talks/codex` |
-| Bring a standalone deck up to date | `npm run upgrade -- ~/talks/my-talk` (lists the changes; `--write` applies them) |
+| Bring a standalone deck up to date | `npm run upgrade -- ~/talks/my-talk` (lists the changes; `--write` applies them; [what is new](https://github.com/jernejk/talk-deck-template/blob/main/changes/README.md)) |
 | One offline HTML file to email or put on a USB stick | `npm run inline -- examples/codex-lightning` (writes `standalone.html` next to `index.html`) |
+| A PDF for the organisers or as a handout | `npm run pdf -- examples/codex-lightning` (writes `slides.pdf` next to `index.html`: a page per slide with every step shown, and text you can search; `--steps` makes a page for every press, `--extras` adds the presenter extras) |
 | Refresh the PRESENTER.md route table after editing slides | `npm run route -- examples/my-talk` (`--check` only reports) |
 | Check offline demo files and fallbacks without opening the deck | `npm run preflight -- examples/catalog` ([compare with a reviewed run](docs/rehearsal.md#check-the-offline-demo-before-rehearsal)) |
 | Time the notes or make a rehearsal video | `npm run rehearse -- examples/my-talk --script-only` ([rehearsal guide](docs/rehearsal.md)) |
@@ -141,6 +148,7 @@ Route refresh records slide IDs for repeated titles in Markdown comments. For a 
 | [Hook](docs/showcase/README.md#hooks) | `statement`, `opener`, `photo`, `question`, `pets` |
 | [Demo](docs/showcase/README.md#demos) | `prompt`, `cli-run`, `demo-map`, `before-after`, `zoom`, `video`, `versus`, `get-the-code` |
 | [Live and interactive](docs/showcase/README.md#live-and-interactive) | `try-it`, `live-demo`, `player`, `youtube`, `exercise` |
+| [Breaks and the B key](docs/showcase/README.md#breaks-and-the-b-key) | `break`, `lunch`, `wifi` |
 | [How it works](docs/showcase/README.md#how-it-works) | `pipeline`, `agents`, `delegation`, `how-its-made`, `code`, `diff`, `fold`, `long-page`, `transcript`, `rule` |
 | [Evidence](docs/showcase/README.md#evidence) | `numbers`, `at-a-glance`, `poll`, `quote`, `findings`, `log-trace`, `matrix`, `sourced-table`, `question-map`, `blind-test`, `milestones`, `photo-strip`, `iterations` |
 | [Wrap-up](docs/showcase/README.md#summaries-and-wrap-ups) | `options`, `takeaways`, `questions`, `follow-up`, `close` |
@@ -162,6 +170,14 @@ List the parts once in `#deck-config`:
 Every `ol.agenda[data-auto]` fills from that list, with past parts done and the current one lit, and each footer gets a dot per part (`"agendaDots": false` hides them). Without `agenda`, the parts are the deck's sections in slide order. T opens a rehearsal timer that compares your pace with each slide's clock in its notes and with `duration`. `examples/workshop/` uses all of it.
 
 Add `data-jump` to a generated agenda to let the audience choose a section. For example, `<ol class="agenda" data-auto data-jump></ol>` makes each available section title a keyboard and touch target. Swipe across a title to turn the page. It opens the first main slide in that section. An extra, a missing destination or the agenda slide itself never becomes a shortcut.
+
+### Breaks, and a slide on the B key
+
+![Morning tea opened at 10:47 says 10:47 to 11:02 am, lunch says 12:00 to 1:00 pm, and B shows the Wi-Fi in the middle of an exercise](docs/showcase/breaks.jpg)
+
+**A break says until when.** Arrive on `break` at 9:55 and it reads 9:55 – 10:10; ↑ and ↓ move the end while the room looks on. `lunch` keeps to its times, 12:00 – 1:00 pm, for a day with a schedule.
+
+**B can show a slide.** `"standby": "wifi"` in the config block lets B lay the Wi-Fi and the link to the slides over the talk, from any slide, and take them away again. In questions that can be the thank-you slide with its QR code, in an empty minute the sponsors. Without the setting B is the black screen. [docs/standby.md](docs/standby.md) has the ideas, the options and the question to ask the presenter. [`examples/ai-hackfest/`](examples/ai-hackfest/) uses all three.
 
 ## Templates
 
@@ -267,8 +283,12 @@ npm run lint -- <deck> --slides cover --baseline /tmp/deck-lint-before.json --ch
 | `fixed-colour` | An inline `style` on a slide has a hex, `rgb()`, `hsl()` or similar colour outside a drawn mock-up. Named colours are not checked |
 | `layout-variety` | Two main slides in a row have the same `data-layout`. Slides without one are skipped |
 | `step-refs` | A `data-step-hide` or a slide's `data-chrome-off` names a step that isn't on its slide, or a step number past the slide's last step, so it would never fire |
+| `break-times` | A `.breaktime` never says when it ends, or a time isn't written as `12:00` |
+| `standby` | The config doesn't say what B shows, or names a slide that isn't there. Ask the presenter ([what B shows](docs/standby.md)) |
+| `scene-poster` | A `figure.scene` has no `img.scene-poster`, so a printed deck and a failed load show a blank frame |
+| `lazy-pictures` | An `img` after the first slide has no `loading="lazy"`, so every phone downloads it before the deck opens |
 
-The catalog lists patterns, not a talk, so it skips `clock-order` and `layout-variety`.
+The catalog lists patterns, not a talk, so it skips `clock-order`, `layout-variety` and the question about B.
 
 ## Layout
 
@@ -280,7 +300,8 @@ templates/     one folder per style: theme.css, template.json, optional assets/
 examples/      example decks, catalog/ (generated) and index.html (generated gallery)
 tools/         build, new, add, outline, export, upgrade, qa, lint, perf, inline, route, showcase, qr.swift (macOS QR generator that decodes what it writes)
 skills/        agent skills, one folder per job; .claude/skills and .agents/skills link here
-docs/          guide.md, images.md, styles.md, components.md, slides.md, presenter.md, showcase/ (generated pictures)
+docs/          guide.md, images.md, styles.md, components.md, slides.md, presenter.md, standby.md, showcase/ (generated pictures)
+changes/       what changed from version to version, with films (only on GitHub and in a full clone)
 AGENTS.md      authoring guide; CLAUDE.md links here
 MAINTAINING.md reviewing, merging, device testing and harvesting from decks
 ```

@@ -12,18 +12,19 @@ Nine slides from the library, in six templates and three colourways.
 
 `cover` (community-codex), `speaker-card` (Berry), `cli-run` (terminal), `cover-split` (paper), `agents` (blueprint), `try-it` (keynote), `at-a-glance` (aurora), `takeaways` (Sage), `close` (Amber)
 
-## Six talks, six looks
+## Seven example talks
 
 Each row is an example deck from `examples/`. The meetup row is the starter deck shown in the terminal template.
 
-![Six talks, six looks](talks.jpg)
+![Seven example talks](talks.jpg)
 
 **Lightning talk** (codex-lightning in community-codex): `cover`, `prompt`, `cli-run`, `numbers`, `takeaways`  
 **Conference talk** (aurora-conference in aurora): `cover`, `agenda`, `cli-run`, `how-its-made`, `takeaways`  
 **Product launch** (keynote-launch in keynote): `cover`, `photo`, `numbers`, `quote`, `options`  
 **Architecture deep dive** (blueprint-architecture in blueprint): `cover`, `agenda`, `rule`, `code`, `long-page`  
 **Workshop** (workshop in paper): `cover-split`, `speaker-card`, `agenda-list`, `pipeline`, `follow-up`  
-**Meetup talk** (starter in terminal): `cover`, `opener`, `before-after`, `transcript`, `close`
+**Meetup talk** (starter in terminal): `cover`, `opener`, `before-after`, `transcript`, `close`  
+**Hackathon** (ai-hackfest in community-codex): `cover`, `tracks`, `morning-tea`, `points`, `wifi`
 
 ## Covers and titles
 
@@ -72,6 +73,14 @@ A real HTML page you can click during the talk; a screenshot that goes live on L
 ![Live and interactive](live.jpg)
 
 `try-it` (keynote), `live-demo` (aurora), `live-demo` (community, after L), `player` (paper), `youtube` (blueprint), `exercise` (terminal, running)
+
+## Breaks and the B key
+
+A break that starts when you arrive, so 10:47 becomes 10:47 to 11:02; one with fixed times; and the slide that B lays over the talk, here in the middle of an exercise. The buttons under a break change it, and in full screen they leave with the mouse pointer. More in [docs/standby.md](../standby.md).
+
+![Breaks and the B key](breaks.jpg)
+
+Morning tea, three minutes after you got there (`ai-hackfest`, community-codex), Lunch, 12:00 to 1:00 pm whenever you get there (`ai-hackfest`, community-codex), B · the Wi-Fi, from any slide (`ai-hackfest`, community-codex), `break` (terminal), `lunch` (keynote), `wifi` (aurora)
 
 ## How it works
 

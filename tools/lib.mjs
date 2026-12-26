@@ -1,5 +1,6 @@
-import { attributes, slideSections as scanSlides } from "./qa-scope.mjs";
-import { access, cp, mkdir, readdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { attributes, htmlTags, slideSections as scanSlides } from "./qa-scope.mjs";
+import { execFileSync } from "node:child_process";
+import { access, cp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,7 +23,7 @@ export const LAYOUTS = {
 // Components the build cannot spot by class name alone: how it tells that some HTML uses them. qa --changed reads it too.
 // The palette also applies to hand-coloured cards with no data-lang attribute.
 const codeThemeUse = /(?:^|\s)(?:data-lang(?=[\s=>])|class\s*=\s*(?:["'](?:[^"']*\s)?)?(?:code|diff|hl-on)(?=[\s"'>]))/i;
-export const USED_BY = { count: /data-count=/, type: /data-type=/, ghost: /./, highlight: /data-lang=/, codetheme: codeThemeUse, rehearse: /./, tune: /./, cover: /slide--cover/, about: /slide--about/, close: /slide--close/, mascots: /class="mascot\b/, titles: /title--(stack|xl|center|kicker|number)\b/, covers: /cover--(image|photo|center)\b/, presenter: /slide--presenter|presenter-team/ };
+export const USED_BY = { count: /data-count=/, type: /data-type=/, ghost: /./, highlight: /data-lang=/, morph: /data-morph=/, codetheme: codeThemeUse, rehearse: /./, backstage: /./, tune: /./, cover: /slide--cover/, about: /slide--about/, close: /slide--close/, mascots: /class="mascot\b/, titles: /title--(stack|xl|center|kicker|number)\b/, covers: /cover--(image|photo|center)\b/, presenter: /slide--presenter|presenter-team/ };
 export const exists = path => access(path).then(() => true, () => false);
 export const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export const inside = (path, root) => path === root || path.startsWith(root + sep);
@@ -66,6 +67,37 @@ export const coverTitleHtml = text => text.split("|").map(part => {
   return `<span>${esc(t).replace(/\*([^*]+)\*/g, "<em>$1</em>")}</span>`;
 }).join("");
 
+// The slides' address in the patterns is a sample. This puts the deck's own in its place: href in the links, text where people read it.
+// Only the sample itself: my-example.com/slides and example.com/slides-2026 are somebody's.
+const SAMPLE = String.raw`(?<![\w.-])example\.com/slides(?![\w-])`;
+export const withAddress = (html, { href, text }) => html.replace(new RegExp(`(https://)?${SAMPLE}`, "g"), (_, link) => link ? href : text);
+export const addressOf = url => ({ href: esc(url.href), text: esc((url.host + url.pathname).replace(/\/$/, "")) });
+export const SAMPLE_ADDRESS = new RegExp(SAMPLE);
+const SLIDES_QR = "assets/qr-slides.png";
+// Slides with the code to that address need the deck's own, not the sample's. Where it can't be made, none is better than one
+// that leads somewhere else. False when it is missing now.
+export async function slidesQr(deckDir, html, address) {
+  const file = join(deckDir, SLIDES_QR), bytes = path => readFile(path).catch(() => null);
+  if (!address || SAMPLE_ADDRESS.test(address.href) || !html.includes(SLIDES_QR)) return true;
+  if (!(await bytes(file))?.equals(await readFile(assetSource(SLIDES_QR)))) return true; // somebody made this one
+  const url = address.href.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  try {
+    if (!/^https?:/.test(url)) throw new Error("not a whole address");
+    execFileSync("swift", [join(REPO, "tools/qr.swift"), url, file], { stdio: "inherit" }); // only macOS has it
+    return true;
+  } catch {
+    await rm(file, { force: true });
+    console.error(`The QR code wasn't generated, so the sample one was removed. Make ${file} for ${url} with any QR tool and scan it before the talk.`);
+    return false;
+  }
+}
+// Where a deck says its slides are, as its HTML has it: on its close, else on another slide with their QR code or a link to them.
+export function deckAddress(html) {
+  const link = html.match(/<a class="close-qr" href="([^"]*)"/) ?? html.match(/<a class="qr-link" href="([^"]*)"><span class="qr-card"><img src="assets\/qr-slides\.png"/)
+    ?? html.match(/<a href="([^"]*)"><b>Slides<\/b>/);
+  return link && { href: link[1], text: html.slice(link.index).match(/(?:<span class="qr-(?:url|path)">|<b>Slides<\/b>)([^<]*)/)?.[1] || link[1].replace(/^https?:\/\/|\/$/g, "") };
+}
+
 export const toClock = sec => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 // Rewrites the first clock in each main slide's notes so the clocks run on from 0:00.
 // A slide keeps the length of its own clock unless seconds[i] gives one.
@@ -77,6 +109,12 @@ export function retime(slides, seconds = []) {
     return a + toClock(from) + "–" + toClock(at) + b;
   }));
 }
+
+// Every picture, also one that waits for its slide (loading="lazy"), before a tool draws or measures the deck. QA reports broken ones.
+export const loadPictures = page => page.evaluate(() => Promise.race([
+  Promise.all([...document.images].map(img => { img.loading = "eager"; return img.decode().catch(() => {}); })),
+  new Promise(done => setTimeout(done, 5000))
+]));
 
 export function assetRefs(html) {
   return [...new Set([...html.matchAll(/(?:src|poster|href|data-src)="(assets\/[^"#?]+)[^"]*"/g)].map(m => m[1]))];
@@ -114,10 +152,10 @@ export function sectionsOf(slides) {
   return Object.fromEntries(seen.filter(s => s in DEFAULT_SECTIONS).map(s => [s, DEFAULT_SECTIONS[s]]));
 }
 
-export function deckHtml({ title, description = "", brand = "", template, lib, slides, sections, lang = "en-AU", numbers = false }) {
+export function deckHtml({ title, description = "", brand = "", template, lib, slides, sections, standby, lang = "en-AU", numbers = false }) {
   const main = slides.filter(s => !/^<section[^>]*\bdata-hidden\b/.test(s));
   const extras = slides.filter(s => /^<section[^>]*\bdata-hidden\b/.test(s));
-  const config = JSON.stringify({ title, brand, sections: sections ?? sectionsOf(slides) }, null, 2).replace(/</g, "\\u003c");
+  const config = JSON.stringify({ title, brand, text: "room", standby, sections: sections ?? sectionsOf(slides) }, null, 2).replace(/</g, "\\u003c");
   return `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -149,8 +187,18 @@ ${extras.length ? `\n<!-- Presenter extras -->\n\n${extras.join("\n\n")}\n` : ""
 `;
 }
 
+export function parseConfig(text) {
+  let config;
+  try { config = JSON.parse(text || "{}"); }
+  catch (error) { throw new Error(`#deck-config isn't valid JSON, so the deck can't open (${error.message}).`); }
+  if (!config || typeof config !== "object" || Array.isArray(config)) throw new Error("#deck-config has to be a JSON object, { … }.");
+  return config;
+}
+
+export const configTags = html => [...htmlTags(html, { strict: false })].filter(tag => tag.namespace === "html" && !tag.inert && !tag.closing && tag.name === "script" && attributes(tag.tag).get("id") === "deck-config");
+
 export function readDeck(html) {
-  const config = JSON.parse(html.match(/<script type="application\/json" id="deck-config">([\s\S]*?)<\/script>/)?.[1] || "{}");
+  const [tag] = configTags(html), config = parseConfig(tag && html.slice(tag.end, tag.contentEnd));
   const theme = html.match(/href="([^"]*?)templates\/([\w-]+)\/theme\.css" id="theme"/);
   return { config, lib: theme?.[1] ?? "", template: theme?.[2] ?? null };
 }
@@ -214,7 +262,7 @@ export async function vendorLib(siteDir) {
 // The skills a standalone deck gets. The others need the template repo.
 export const DECK_SKILLS = ["deck-story", "deck-coach", "deck-demo", "deck-slides", "deck-media", "deck-notes", "deck-rehearse", "deck-check", "deck-perf", "deck-publish"];
 
-async function docsBase() {
+export async function docsBase() {
   const url = JSON.parse(await readFile(join(REPO, "package.json"), "utf8")).repository?.url;
   return url && `${url.replace(/^git\+/, "").replace(/\.git$/, "")}/blob/main/`;
 }
@@ -247,7 +295,7 @@ async function writeSkills(root, docs) {
 export async function writeTooling(root, name) {
   await mkdir(join(root, "tools"), { recursive: true });
   // inline.mjs and route.mjs import lib.mjs, so it comes too. Its REPO is then the deck folder.
-  for (const f of ["tools/qa.mjs", "tools/qa-features.mjs", "tools/qa-scenes.mjs", "tools/stills.mjs", "tools/qa-lock.mjs", "tools/qa-receipt.mjs", "tools/qa-scope.mjs", "tools/accept.mjs", "tools/perf.mjs", "tools/lint.mjs", "tools/numbers.mjs", "tools/numbers-lib.mjs", "tools/checks-lib.mjs", "tools/words.mjs", "tools/contrast.mjs", "tools/textsize.mjs", "tools/inline.mjs", "tools/resource-refs.mjs", "tools/preflight.mjs", "tools/route.mjs", "tools/lib.mjs", "tools/qr.swift", "package-lock.json"]) await cp(join(REPO, f), join(root, f));
+  for (const f of ["tools/qa.mjs", "tools/qa-features.mjs", "tools/qa-scenes.mjs", "tools/stills.mjs", "tools/qa-lock.mjs", "tools/qa-receipt.mjs", "tools/qa-scope.mjs", "tools/accept.mjs", "tools/perf.mjs", "tools/lint.mjs", "tools/numbers.mjs", "tools/numbers-lib.mjs", "tools/checks-lib.mjs", "tools/words.mjs", "tools/contrast.mjs", "tools/textsize.mjs", "tools/inline.mjs", "tools/pdf.mjs", "tools/resource-refs.mjs", "tools/preflight.mjs", "tools/route.mjs", "tools/lib.mjs", "tools/qr.swift", "package-lock.json"]) await cp(join(REPO, f), join(root, f));
   for (const f of ["rehearse.mjs", "rehearse-script.mjs", "rehearse-audio.mjs", "rehearse-video.mjs", "rehearse-mux.swift"]) {
     await cp(join(REPO, "tools", f), join(root, "tools", f));
   }
@@ -256,9 +304,9 @@ export async function writeTooling(root, name) {
   await symlink("AGENTS.md", join(root, "CLAUDE.md"));
   await writeSkills(root, docs);
   const { type, scripts, devDependencies } = JSON.parse(await readFile(join(REPO, "package.json"), "utf8"));
-  const pkg = { name: name.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "talk-deck", private: true, type, scripts: { qa: scripts.qa, stills: scripts.stills, accept: scripts.accept, perf: scripts.perf, lint: scripts.lint, numbers: scripts.numbers, words: scripts.words, contrast: scripts.contrast, textsize: scripts.textsize, inline: scripts.inline, preflight: scripts.preflight, route: scripts.route, rehearse: scripts.rehearse }, devDependencies };
+  const pkg = { name: name.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "talk-deck", private: true, type, scripts: { qa: scripts.qa, stills: scripts.stills, accept: scripts.accept, perf: scripts.perf, lint: scripts.lint, numbers: scripts.numbers, words: scripts.words, contrast: scripts.contrast, textsize: scripts.textsize, inline: scripts.inline, pdf: scripts.pdf, preflight: scripts.preflight, route: scripts.route, rehearse: scripts.rehearse }, devDependencies };
   await writeFile(join(root, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
-  await writeFile(join(root, ".gitignore"), "node_modules/\nqa/\nrehearsal/\n.DS_Store\nstandalone.html\nPENDING.json\n**/__pycache__/\n");
+  await writeFile(join(root, ".gitignore"), "node_modules/\nqa/\nrehearsal/\n.DS_Store\nstandalone.html\nslides.pdf\nPENDING.json\n**/__pycache__/\n");
 }
 
 export function libPrefix(deckDir) {

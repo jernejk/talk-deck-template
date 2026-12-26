@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { chromium } from "playwright";
-import { REPO, deckHtml } from "../lib.mjs";
-import { initLedger, loadApi, mirrorText, scanBindings, usesNumbers, validateNumbers } from "../numbers-lib.mjs";
+import { REPO, deckHtml, patterns } from "../lib.mjs";
+import { MIRROR_NOTE, initLedger, loadApi, mirrorText, patternSamples, planLedger, scanBindings, usesNumbers, validateNumbers } from "../numbers-lib.mjs";
 import { checkDeck } from "../numbers.mjs";
 import { countWords, limitFor, words } from "../words.mjs";
 import { contrast } from "../contrast.mjs";
@@ -216,6 +218,9 @@ test("numbers: writes the mirror, then --check passes, then a stale mirror fails
   const stale = await checkDeck(index, { check: true });
   assert.ok(stale.errors.some(e => e.includes("stale")));
   assert.equal(await readFile(join(dir, "data/numbers.js"), "utf8"), mirrorText({ a: 5 }), "--check writes nothing");
+  await writeFile(join(dir, "data/numbers.js"), MIRROR_NOTE + "\n");
+  assert.ok((await checkDeck(index, { check: true })).errors.some(e => e.includes("stale")), "only its first line is left");
+  assert.match((await checkDeck(index)).summary, /mirror written/);
 });
 
 test("numbers: a deck with no ledger and no bindings is skipped; bindings without a ledger fail", async t => {
@@ -243,6 +248,72 @@ test("numbers --init: creates the ledger, loads the mirror once, merges a sample
   const second = await initLedger(index, { a: 1, group: { x: 2 } });
   assert.equal(second.scriptAdded, false);
   assert.deepEqual(JSON.parse(await readFile(join(dir, "data/numbers.json"), "utf8")), { a: 9, group: { y: 3, x: 2 } });
+});
+
+test("patterns that share a batch of sample numbers each bring theirs, in either order", async () => {
+  for (const names of [["measured", "big-number"], ["big-number", "statement", "measured"]]) {
+    const { measured } = await patternSamples(names);
+    assert.deepEqual([measured.baseline.ms, measured.indexed?.ms, measured.cached?.ms], [840, 210, 35], names.join());
+  }
+});
+
+test("a sample value never stands under the owner's batch or source, nor the owner's under the sample's", async t => {
+  const dir = await scratch(t), index = join(dir, "index.html"), file = join(dir, "data/numbers.json"), sample = await patternSamples(["measured"]);
+  await writeFile(index, deck('<b data-n="measured.runs"></b>'));
+  for (const labels of [{ batch: "real", source: "Recorded" }, { source: "Recorded" }, {}]) {
+    await writeFile(file, JSON.stringify({ measured: { ...labels, runs: 87, baseline: { ms: 321 } } }));
+    await initLedger(index, sample);
+    assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { measured: { ...labels, runs: 87, baseline: { ms: 321 }, indexed: { ms: null }, cached: { ms: null } } });
+  }
+});
+
+test("a sample doesn't join a batch of the deck's own under the same name, and the slides must find their numbers", async t => {
+  const dir = await scratch(t), index = join(dir, "index.html"), sample = await patternSamples(["measured"]), { html } = (await patterns()).find(p => p.name === "measured");
+  const plan = async ledger => { await writeFile(join(dir, "data/numbers.json"), JSON.stringify(ledger)); return planLedger(index, sample, html); };
+  const mine = { batch: "sample-1", source: "Recorded" }, all = { runs: 87, baseline: { ms: 321 }, indexed: { ms: 120 }, cached: { ms: 12 } };
+  for (const ledger of [{ mine: { ...mine, value: 39 } }, { batches: { "sample-1": "Recorded" }, mine: { ...mine, value: 39 } }, { batches: { "sample-1": "Recorded, soon" } }])
+    assert.match((await plan(ledger)).errors[0], /^batch "sample-1" is the name of your own/, JSON.stringify(ledger));
+  assert.match((await plan({ batches: { real: "Recorded" }, measured: { ...mine, ...all } })).errors[0], /batch "sample-1" isn't declared/, "nor does it describe one");
+  assert.match((await plan({ measured: { batch: "real", source: "Recorded", runs: 87, baseline: 321 } })).errors[0], /measured\.baseline\.ms" resolves to nothing/);
+  for (const ledger of [{ measured: { ...mine, ...all } }, { batches: { "sample-1": "Recorded" }, measured: { ...mine, ...all } }, { batches: { "sample-1": "To be measured" }, ...sample }]) {
+    const { errors, data } = await plan(ledger);
+    assert.deepEqual([errors, data], [[], ledger], "a slide that shows what is there already changes nothing");
+  }
+});
+
+// What a command says and how it ends, with a deck that already has a data folder.
+async function outlined(t, data) {
+  const dir = await scratch(t), index = join(dir, "index.html"), outline = join(dir, "outline.json");
+  await writeFile(index, deckHtml({ title: "Outline", template: "community", lib: pathToFileURL(REPO).href + "/", slides: [] }));
+  await writeFile(outline, JSON.stringify({ slides: [{ pattern: "big-number", title: "Four times faster" }, { pattern: "measured", title: "Every version" }] }));
+  for (const [name, text] of Object.entries(data)) await writeFile(join(dir, "data", name), text);
+  const run = (tool, ...args) => promisify(execFile)(process.execPath, [join(REPO, "tools", tool), dir, ...args]).then(r => ({ code: 0, ...r }), r => r);
+  return { dir, index, run, outline: () => run("outline.mjs", outline) };
+}
+
+test("npm run outline gives a deck with number slides its ledger, also beside a list of batches", async t => {
+  for (const before of [undefined, { schema: 1, batches: { real: "Recorded" }, custom: { batch: "real", value: 94 } }]) {
+    const { dir, index, outline } = await outlined(t, before ? { "numbers.json": JSON.stringify(before) } : {});
+    assert.equal((await outline()).code, 0);
+    assert.deepEqual((await checkDeck(index, { check: true })).errors, []);
+    const { batches, custom } = JSON.parse(await readFile(join(dir, "data/numbers.json"), "utf8"));
+    if (before) assert.deepEqual([batches, custom], [{ real: "Recorded", "sample-1": "Synthetic sample data, not a measurement" }, before.custom]);
+  }
+});
+
+test("a data/numbers.js that a deck wrote itself stays, and a ledger that can't be used stops outline and add before they write", async t => {
+  const own = [{ "numbers.js": "window.ownerResults = [41, 42];\n" }, { "numbers.js": MIRROR_NOTE + "\nwindow.OWN_NUMBERS = {};\n" }];
+  for (const [data, why] of [...own.map(data => [data, /wasn't written by npm run numbers/]), [{ "numbers.json": "{ nope" }, /isn't valid JSON/]]) {
+    const { dir, index, run, outline } = await outlined(t, data);
+    const files = async () => Object.fromEntries(await Promise.all([index, ...(await readdir(join(dir, "data"))).map(f => join(dir, "data", f))].map(async f => [f, await readFile(f, "utf8")])));
+    const before = await files();
+    for (const r of [await outline(), await run("add.mjs", "measured"), await run("numbers.mjs", "--init")]) {
+      assert.equal(r.code, 1);
+      assert.match(r.stdout + r.stderr, why);
+    }
+    await run("numbers.mjs");
+    assert.deepEqual(await files(), before);
+  }
 });
 
 /* The checks that look at a rendered deck. */
@@ -282,7 +353,7 @@ test("words, contrast and textsize read a rendered deck", async t => {
   assert.ok(!w.rows.some(r => r.id === "extra"), "extras are left out");
   assert.ok((await words(browser, index, { extras: true })).rows.some(r => r.id === "extra" && r.limit === null));
 
-  const sizes = await textsize(browser, index);
+  const sizes = await textsize(browser, index, { min: 16 });
   assert.equal(sizes.rows.find(r => r.id === "tiny").smallest.px, 9);
   assert.equal(sizes.rows.find(r => r.id === "tiny").below.length, 1);
   assert.equal(sizes.rows.find(r => r.id === "tiny-ok").below.length, 0);
@@ -320,6 +391,17 @@ test("numbers component: bindings render in the browser, TBD is marked, counters
   assert.equal(await page.$eval("#hid", el => el.hidden), true);
   assert.equal(await text("wave"), "", "data-n=\"46\" is the engine's own counter");
   assert.ok(messages.some(m => m.includes('data-n="r.nope"')), "a missing path warns in the console");
+});
+
+test("numbers component: a deck that fills its numbers itself keeps them after an upgrade", async t => {
+  const dir = await scratch(t), index = join(dir, "index.html");
+  await writeFile(index, deckHtml({ title: "Own numbers", template: "community", lib: pathToFileURL(REPO).href + "/", slides: [slide("s", '<b id="own" data-n="r.ms">840 ms</b><b id="empty" data-n="r.nope"></b>', 'data-section="Demo" data-title="S"')] }));
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(pathToFileURL(index).href);
+  await page.waitForFunction(() => window.Deck && document.querySelector(".slide.is-active"));
+  assert.deepEqual(await page.$$eval("#own, #empty", els => els.map(el => el.textContent)), ["840 ms", "–"]);
 });
 
 test("the blueprint example lists every presenter extra in PRESENTER.md", async () => {

@@ -157,6 +157,24 @@ test("lazy video metadata is probed and a failed slide retains the rest of the c
   assert(result.json.problems.some(p => p.check === "readiness"));
 });
 
+test("a slide that swaps blocks is checked before the swap as well as after", { timeout: 90000 }, async t => {
+  const root = await fixture(t), index = join(root, "site/index.html"), deck = await readFile(index, "utf8");
+  // The last slide: the deck hasn't opened or prepared it when its turn comes.
+  const write = (height, more = "") => writeFile(index, deck.replace(/(?<=<\/section>)(?![\s\S]*<\/section>)/, () => `
+<section class="slide" id="swap" data-title="Swap" data-section="Test"><h2 class="title">Swap</h2><div class="callout" data-step-hide="after" style="flex:none;height:${height}"><b>Before</b><p>Leaves on Space.</p></div><p class="sub" data-step="after">After.</p>${more}</section>`));
+  await write("120vh");
+  let result = await qa(root, "swap-too-tall", ["--slides", "swap", "--fast"], { code: 1 });
+  assert.equal(result.json.problems.length, 1);
+  assert.match(result.json.problems[0].where, /community 1920x1080 #swap, step 0$/);
+  const box = (text, overflow = "hidden") => `<p style="height:1.5lh;overflow:${overflow}">A whole line<br>${text}</p>`;
+  await write("20vh", '<p data-step-hide="9">No step has this number, so I stay.</p>' + box("half a line") + `<div data-step-hide="after">${box("half a line that leaves")}</div>` + box("outside its box and whole", "clip visible"));
+  result = await qa(root, "swap-fits", ["--slides", "swap", "--fast"], { code: 0 });
+  assert.deepEqual(result.json.problems, []);
+  const warned = check => result.json.warnings.filter(w => w.check === check);
+  assert.match(warned("step-refs")[0].message, /="9" names no step/);
+  assert.deepEqual(warned("cut-text").map(w => [w.where.split("#")[1], w.message.match(/“(.*)”/)[1]]), [["swap, step 0", "half a line"], ["swap, step 0", "half a line that leaves"]]);
+});
+
 test("real QA receipts distinguish full/scoped/fast, stale and tampered evidence", { timeout: 90000 }, async t => {
   const root = await fixture(t);
   const full = await qa(root, "full", [], { code: 0 });
@@ -365,6 +383,20 @@ async function author(tool, dir, ...args) {
   assert.ifError(r.error);
   return r;
 }
+
+test("upgrade adds the commands a deck lacks and keeps every one its owner wrote", async t => {
+  const deck = join(await authoringFixture(t), "talk"), file = join(deck, "package.json");
+  assert.equal((await author("new", deck, "--title", "A talk")).status, 0);
+  const { words, ...scripts } = JSON.parse(await readFile(file, "utf8")).scripts;
+  const mine = { qa: "node tools/qa.mjs --jobs 1", pdf: "node tools/pdf.mjs && node tools/watermark.mjs", inline: "node tools/my-handout.mjs", deploy: "surge site" };
+  await writeFile(file, JSON.stringify({ ...JSON.parse(await readFile(file, "utf8")), scripts: { ...scripts, ...mine } }));
+  const r = await author("upgrade", deck, "--write");
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /"pdf" stays as you wrote it\. This repo has one too: node tools\/pdf\.mjs/);
+  assert.match(r.stdout, /What is new.*https:.*\/changes\/README\.md/);
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")).scripts, { ...scripts, ...mine, words });
+  assert.match((await author("upgrade", deck)).stdout, /up to date/);
+});
 
 test("outline preserves the deck boundary and config, and rejects ambiguous markup before writing", async t => {
   const dir = await authoringFixture(t), index = join(dir, "index.html"), outline = join(dir, "outline.json");
@@ -814,7 +846,7 @@ test("QA rejects an explicit repository deck outside the fingerprinted examples"
   await assert.rejects(readFile(join(output, "latest.json")), { code: "ENOENT" });
 });
 
-test("repository QA fingerprints ignore generated rehearsal folders", async t => {
+test("repository QA fingerprints ignore generated rehearsal folders, PDFs and single-file decks", async t => {
   const root = await authoringFixture(t);
   const deck = join(root, "examples", "keynote");
   const index = join(deck, "index.html");
@@ -825,12 +857,22 @@ test("repository QA fingerprints ignore generated rehearsal folders", async t =>
   const before = await fingerprint(plan, {});
   await mkdir(out);
   await writeFile(join(out, "rehearsal.mp4"), "generated video");
+  await writeFile(join(deck, "slides.pdf"), "generated PDF");
+  await writeFile(join(deck, "standalone.html"), "<title>Keynote</title>");
   assert.equal((await fingerprint(plan, {})).digest, before.digest);
+  // The same names further down are the deck's own: a demo it embeds, a paper it links to.
+  await mkdir(join(deck, "assets"));
+  for (const name of ["standalone.html", "slides.pdf"]) {
+    const was = (await fingerprint(plan, {})).digest;
+    await writeFile(join(deck, "assets", name), "embedded");
+    assert.notEqual((await fingerprint(plan, {})).digest, was, name);
+  }
   const excluded = join(out, "index.html");
   await writeFile(excluded, "<title>Excluded</title>");
   await assert.rejects(assertDeckInput(root, true, excluded), /fingerprinted examples/);
+  const { digest } = await fingerprint(plan, {});
   await writeFile(index, "<title>Edited keynote</title>");
-  assert.notEqual((await fingerprint(plan, {})).digest, before.digest);
+  assert.notEqual((await fingerprint(plan, {})).digest, digest);
 });
 
 test("QA refuses uncovered resources through HTTP and reports file requests, including symlink aliases", { timeout: 90000 }, async t => {

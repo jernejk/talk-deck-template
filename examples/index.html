@@ -13,7 +13,7 @@ p{margin:6px 0 0;color:#a3a3a0;max-width:70ch}
 code{font:14px ui-monospace,Menlo,monospace;color:#e9e9e6}
 p a{color:#e9e9e6}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,384px);gap:28px;margin-top:20px}
-.card{display:grid;gap:6px;color:inherit;text-decoration:none}
+.card{display:grid;align-content:start;gap:6px;color:inherit;text-decoration:none}
 .card b{margin-top:6px;font-size:17px}
 .card span:last-child{color:#a3a3a0;font-size:14px}
 .frame{position:relative;width:384px;height:216px;overflow:hidden;border-radius:10px;border:1px solid #2a2b2e;background:#000}
@@ -28,6 +28,7 @@ p a{color:#e9e9e6}
 <h2>Examples</h2>
 <p>Complete decks, each in its own template.</p>
 <div class="grid">
+  <a class="card" href="ai-hackfest/index.html"><span class="frame"><iframe src="ai-hackfest/index.html" title="AI HackFest: one day, one demo" loading="lazy" tabindex="-1"></iframe></span><b>AI HackFest: one day, one demo</b><span>Community Codex · The host's slides for a made-up AI hackathon: the Wi-Fi on the B key, a morning tea that starts when you get there, and a lunch at noon.</span></a>
   <a class="card" href="aurora-conference/index.html"><span class="frame"><iframe src="aurora-conference/index.html" title="Agents in production. What actually broke." loading="lazy" tabindex="-1"></iframe></span><b>Agents in production. What actually broke.</b><span>Aurora · Agents in production. What actually broke. · Conference talk · 25 minutes</span></a>
   <a class="card" href="blueprint-architecture/index.html"><span class="frame"><iframe src="blueprint-architecture/index.html" title="How the ledger works. One event at a time." loading="lazy" tabindex="-1"></iframe></span><b>How the ledger works. One event at a time.</b><span>Blueprint · How the ledger works. One event at a time. · Architecture walkthrough · Team brown bag</span></a>
   <a class="card" href="codex-lightning/index.html"><span class="frame"><iframe src="codex-lightning/index.html" title="Prompt it. Run it. Ship it." loading="lazy" tabindex="-1"></iframe></span><b>Prompt it. Run it. Ship it.</b><span>Community Codex · A Codex lightning talk: one plan, one prompt, one run, and the real diff.</span></a>

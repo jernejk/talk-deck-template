@@ -14,6 +14,8 @@
 {
   "title": "How the ledger works. One event at a time.",
   "brand": "Your Name · Architecture walkthrough · Team brown bag",
+  "text": "room",
+  "standby": "black",
   "sections": {
     "Welcome": 1,
     "The shape": 1,
@@ -96,7 +98,7 @@
 </section>
 
 <section class="slide" id="code" data-section="The read path" data-title="The one function that matters">
-  <div class="split split--even">
+  <div class="split split--wide">
     <div class="text">
       <div class="eyebrow">How it works</div>
       <h2 class="title">The one function <em>that matters.</em></h2>
@@ -134,9 +136,9 @@
       </ol>
     </div>
     <div class="fan">
-      <figure class="shot f1"><img src="assets/sample/app.svg" alt="Drawn overview screen with counts, an activity chart and a queue"></figure>
-      <figure class="shot f2"><img src="assets/sample/answer.svg" alt="Drawn card listing three changes from the log"></figure>
-      <figure class="shot f3"><img src="assets/sample/state-b.svg" alt="Drawn snapshot screen after a consumed event, with three steps checked"></figure>
+      <figure class="shot f1"><img src="assets/sample/app.svg" alt="Drawn overview screen with counts, an activity chart and a queue" loading="lazy"></figure>
+      <figure class="shot f2"><img src="assets/sample/answer.svg" alt="Drawn card listing three changes from the log" loading="lazy"></figure>
+      <figure class="shot f3"><img src="assets/sample/state-b.svg" alt="Drawn snapshot screen after a consumed event, with three steps checked" loading="lazy"></figure>
       <p class="fan-cap"><b>Drawn</b>three illustrative screens, not captures</p>
     </div>
   </div>
@@ -154,8 +156,8 @@
       <p class="hint"><b>Why it matters</b>A projection is disposable. Drop it, replay from event one, and it comes back identical.</p>
     </div>
     <div class="stage">
-      <figure class="scrollshot"><div class="scrollshot-view"><img src="assets/sample/tall.svg" alt="Drawn long page listing the replay steps in order"></div><figcaption><b>Drawn</b>a replay log, illustrative</figcaption></figure>
-      <figure class="shot inset"><img src="assets/sample/source.svg" alt="Drawn notes page standing in for the raw event list"></figure>
+      <figure class="scrollshot"><div class="scrollshot-view"><img src="assets/sample/tall.svg" alt="Drawn long page listing the replay steps in order" loading="lazy"></div><figcaption><b>Drawn</b>a replay log, illustrative</figcaption></figure>
+      <figure class="shot inset" style="--inset-b:10vh"><img src="assets/sample/source.svg" alt="Drawn notes page standing in for the raw event list" loading="lazy"></figure>
     </div>
   </div>
   <aside class="notes">
@@ -201,7 +203,7 @@
       </nav>
     </div>
     <a class="close-qr" href="https://example.com/slides" data-slides-url>
-      <span class="qr-ring"><span class="qr-card"><img src="assets/qr-slides.png" alt="QR code linking to these slides"></span></span>
+      <span class="qr-ring"><span class="qr-card"><img src="assets/qr-slides.png" alt="QR code linking to these slides" loading="lazy"></span></span>
       <span class="qr-label">Grab the slides</span>
       <span class="qr-url">example.com/slides</span>
       <i class="mascot m-pentagon qm1" aria-hidden="true"></i>
@@ -252,7 +254,7 @@
       </ul>
       <div class="chips"><span>Append-only</span><span>Replayable</span><span>Single writer</span></div>
     </div>
-    <figure class="shot" style="--h:46vh"><img src="assets/sample/state-a.svg" alt="Drawn screen showing a planned state before any consumed event"><figcaption><b>Drawn</b>a planned state, illustrative</figcaption></figure>
+    <figure class="shot" style="--h:46vh"><img src="assets/sample/state-a.svg" alt="Drawn screen showing a planned state before any consumed event" loading="lazy"><figcaption><b>Drawn</b>a planned state, illustrative</figcaption></figure>
   </div>
   <aside class="notes"><p>For “does it really work?”. Say the limit plainly before anyone has to ask twice.</p></aside>
 </section>

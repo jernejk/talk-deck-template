@@ -4,7 +4,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { deckIndex, exists, REPO } from "./lib.mjs";
+import { deckIndex, exists, loadPictures, REPO } from "./lib.mjs";
 import { selectSlides } from "./qa-scope.mjs";
 import { acquireResourceLock } from "./qa-lock.mjs";
 import { usesNumbers } from "./numbers-lib.mjs";
@@ -39,13 +39,16 @@ export async function withBrowser(fn) {
 }
 
 // A page showing the deck at 1920×1080 with reduced motion, offline, over file://.
-export async function openDeck(browser, index, { theme, size = [1920, 1080] } = {}) {
-  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: "reduce", offline: true });
+export async function openDeck(browser, index, { theme, size = [1920, 1080], scale = 1 } = {}) {
+  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: scale, reducedMotion: "reduce", offline: true });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
+  // A script or stylesheet of the deck that isn't there: nothing on the slides says so.
+  page.on("requestfailed", r => { if (/^file:/.test(r.url()) && /^(script|stylesheet)$/.test(r.resourceType()) && r.frame() === page.mainFrame()) errors.push(`${decodeURIComponent(new URL(r.url()).pathname.split("/").pop())} didn't load`); });
   await page.goto(pathToFileURL(index).href + `?res=auto${theme ? `&theme=${encodeURIComponent(theme)}` : ""}`, { waitUntil: "load" });
   await page.waitForFunction(() => window.Deck && document.querySelector(".slide.is-active"));
+  await loadPictures(page);
   return { page, context, errors };
 }
 

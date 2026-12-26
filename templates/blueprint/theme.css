@@ -22,6 +22,7 @@
   --m4:#fff;
   --m5:#fff;
   --ok:#8ef0b8;
+  --bad:#ffa08f;
   --signal:#ffd23f;
   --on-accent:#0d3b8c;
   --sticker:#ffa08f;
@@ -80,6 +81,7 @@
   --frame:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Cg stroke='white' stroke-width='1.6'%3E%3Cpath d='M0 7H60M0 53H60M7 0V60M53 0V60'/%3E%3C/g%3E%3C/svg%3E");
 }
 
+:root:where([data-text="room"]){--grid-minor:rgba(255,255,255,.06);--grid-major:rgba(255,255,255,.12)}
 .slide::before{
   inset:2.2vh 1.4vw;border:1px solid rgba(255,255,255,.3);
   background:radial-gradient(120% 100% at 50% 40%,transparent 55%,rgba(0,10,40,.35));
@@ -107,10 +109,12 @@
 .close-title{font-size:clamp(3rem,6vw,7rem)}
 .title em,.close-title em{
   display:inline;color:var(--bg);padding:0 .14em;margin:0 -.04em;animation:none;
-  background:linear-gradient(var(--accent),var(--accent)) 0 .2em/100% .78em no-repeat;-webkit-background-clip:border-box;background-clip:border-box;
+  background:linear-gradient(var(--accent),var(--accent)) 0 .2em/100% .88em no-repeat;-webkit-background-clip:border-box;background-clip:border-box;
   -webkit-box-decoration-break:clone;box-decoration-break:clone;
 }
-.slide--cover .title em{display:inline}
+.slide--cover .title em,.title.title--stack > em{display:inline}
+/* A numbered title is a grid (a block on phones), so its payoff is a box: one bar for each of its lines. */
+@media print,(min-aspect-ratio:1/1){.title.title--number > em{background:linear-gradient(transparent .02em,var(--accent) .02em .9em,transparent .9em) 0 0/100% 1lh}}
 .ask::before,.ask::after{color:var(--accent)}
 .chapter-num{-webkit-text-stroke:max(1.5px,.14vw) var(--ink);color:transparent}
 .chapter-num{line-height:.78}
@@ -191,6 +195,7 @@
 .qr-ring{padding:0;border-radius:0;background:none;box-shadow:none}
 .slide.is-active .qr-ring{animation:qr-in .9s cubic-bezier(.34,1.56,.64,1) .2s both}
 .qr-card{border-radius:0;background:#fff}
+.qr .qr-card{border-image:none;border-radius:inherit} /* its ring is the frame */
 .qr-url{letter-spacing:.06em}
 
 .progress{height:3px;background:repeating-linear-gradient(90deg,var(--accent) 0 14px,transparent 14px 20px)}

@@ -19,7 +19,7 @@ const controls = '<textarea id="text"></textarea><select id="select"><option>One
 const fixture = html(slide("intro", controls) + slide("clips", `<div data-step>${clip(1)}</div><figure class="video" data-step>${clip(2).match(/<video[\s\S]*<\/video>/)[0]}</figure>`) + slide("nested", embed("/child.html")) + slide("live", embed("/child.html").replace(" data-step", ' data-cap="1"').replace('<iframe', '<img class="embed-shot" src="/slides/assets/sample/demo-poster.png" alt="Local fallback"><iframe')) + slide("timed", '<div data-step><span data-type="A long typed workshop example that keeps going." data-delay="1"></span></div><strong data-step data-count="100">100</strong>') + slide("image", '<figure class="shot"><img src="/slides/assets/sample/demo-poster.png" alt="Local screenshot"></figure>') + slide("close", ""));
 let browser, safari, server, base, lease;
 const sockets = new Set();
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".mp4": "video/mp4", ".woff2": "font/woff2" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".mp4": "video/mp4", ".mp3": "audio/mpeg", ".woff2": "font/woff2" };
 let many, youtube, lifecycle;
 const stepHide = html(slide("room",
   '<p id="setup" data-step-hide="results">Setup that leaves</p>' +
@@ -141,8 +141,6 @@ test("generated agenda jumps skip extras, retain order and work with keys and to
     for (const sel of ["#interlude", "#close"]) {
       assert.equal(await p.locator(sel + " [aria-current] .agenda-title").textContent(), "Run it");
     }
-    assert.equal(await p.locator("#demo .sub[data-r]").count(), 1);
-    assert.equal(await p.locator("#demo .sub b[data-r]").count(), 0);
     assert.ok(await p.locator('[data-action="prev"]').isDisabled());
     // The last agenda item jumps to close on tap. A drag on it should just go forward one.
     await p.locator("#index button").last().evaluate(button => {
@@ -157,6 +155,8 @@ test("generated agenda jumps skip extras, retain order and work with keys and to
     await go(p, "index");
     await p.getByRole("button", { name: "Run it" }).press("Enter");
     assert.equal(await p.evaluate(() => Deck.current().id), "demo");
+    assert.equal(await p.locator("#demo .sub[data-r]").count(), 1);
+    assert.equal(await p.locator("#demo .sub b[data-r]").count(), 0);
     assert.equal(await p.locator("#badge").isHidden(), true);
     assert.equal(await p.locator("#demo").getAttribute("data-shown"), "0");
     assert.equal(await p.evaluate(() => document.activeElement.id), "demo");
@@ -367,6 +367,30 @@ test("cancelled media requires decoded metadata in the owner or its exact resolu
   }
 });
 
+// Chromium drops the second download of a bell that two neighbouring slides share, now and then, and plays both.
+test("a cancelled download of a bell passes once an element has decoded it, and not before", async t => {
+  const bell = src => `<div class="timer" data-time="0:05"><audio class="cue" src="${src}" preload="none"></audio></div>`;
+  for (const engine of [browser, safari]) {
+    const p = await pageFor(t, engine);
+    await p.route("**/bells.html*", r => r.fulfill({ contentType: "text/html", body: html(slide("first", "") + slide("exercise", bell("/slides/assets/sample/bell.mp3")) + slide("broken", bell("/child.html"))) }));
+    await p.goto(`${base}/bells.html?res=auto`);
+    const events = new EventEmitter(), problems = [], warnings = [], flush = watchPage(events, "bells", problems, warnings);
+    const cancelled = async path => {
+      events.emit("requestfailed", { frame: () => p.mainFrame(), url: () => base + path, resourceType: () => engine === safari ? "other" : "media", failure: () => ({ errorText: "cancelled" }) });
+      await flush();
+      return { problem: problems.pop()?.errors, warning: warnings.pop()?.message };
+    };
+    const file = "/slides/assets/sample/bell.mp3";
+    assert.deepEqual(await cancelled(file), { problem: [`failed: ${base}${file} (cancelled)`], warning: undefined }, "nothing has decoded it yet");
+    await go(p, "exercise");
+    await p.waitForFunction(() => document.querySelector("#exercise audio").readyState >= 1);
+    assert.deepEqual(await cancelled(file), { problem: undefined, warning: `decoded audio metadata: cancelled ${base}${file} (cancelled)` });
+    await go(p, "broken");
+    await p.waitForFunction(() => document.querySelector("#broken audio").error);
+    assert.deepEqual(await cancelled("/child.html"), { problem: [`failed: ${base}/child.html (cancelled)`], warning: undefined }, "a file that isn't a sound");
+  }
+});
+
 test("62-slide workshop stays lazy on HTTP and offline files; visited trimmed players and embeds still work", async t => {
   for (const name of ["video", "player"]) assert.match(await readFile(join(ROOT, `slides/${name}.html`), "utf8"), /preload="none"/);
   const temp = await mkdtemp(join(tmpdir(), "workshop-offline-")); t.after(() => rm(temp, { recursive: true, force: true }));
@@ -446,13 +470,15 @@ test("data-step-hide leaves the layout on its step and data-chrome-off clears th
     await p.goto(`${base}/step-hide.html?res=auto#room`);
     const state = () => p.evaluate(() => {
       const $ = id => document.getElementById(id);
-      const gone = el => getComputedStyle(el).display === "none";
+      const gone = el => getComputedStyle(el).visibility === "hidden" && getComputedStyle(el).position === "absolute";
+      const top = el => Math.round(el.getBoundingClientRect().top);
       const foot = document.querySelector("#room .slide-foot");
       return {
         setup: gone($("setup")), setupAria: $("setup").getAttribute("aria-hidden"), setupInert: $("setup").inert,
         deco: gone($("deco")), decoAria: $("deco").getAttribute("aria-hidden"),
         byNumber: gone($("by-number")), typo: gone($("typo")),
-        footOff: getComputedStyle(foot).visibility === "hidden", resultsTop: $("results").offsetTop
+        footOff: getComputedStyle(foot).visibility === "hidden",
+        titleTop: top(document.querySelector("#room .title")), setupTop: top($("setup")), resultsTop: top($("results"))
       };
     });
     const start = await state();
@@ -465,7 +491,7 @@ test("data-step-hide leaves the layout on its step and data-chrome-off clears th
     assert.deepEqual([results.setup, results.deco, results.byNumber, results.footOff], [true, true, false, false], engine.browserType().name());
     assert.equal(results.setupAria, "true");
     assert.equal(results.setupInert, true);
-    assert.ok(results.resultsTop < start.resultsTop, "the results move up into the hidden element's place");
+    assert.equal(results.resultsTop, start.setupTop, "the results take the hidden element's place");
 
     await p.evaluate(() => Deck.next());
     const last = await state();
@@ -481,12 +507,67 @@ test("data-step-hide leaves the layout on its step and data-chrome-off clears th
     assert.equal(again.setupAria, null);
     assert.equal(again.setupInert, false);
     assert.equal(again.decoAria, "true", "an authored aria-hidden survives the round trip");
-    assert.equal(again.resultsTop, start.resultsTop);
+    assert.equal(again.setupTop, start.setupTop);
+    for (const at of [results, last, back, again]) assert.equal(at.titleTop, start.titleTop, `the title stands still: ${engine.browserType().name()}`);
 
     await go(p, "close");
     await go(p, "room", true);
     const end = await state();
     assert.deepEqual([end.setup, end.byNumber, end.footOff, end.typo], [true, true, true, false], `entering at the end: ${engine.browserType().name()}`);
+  }
+});
+
+test("a fold opened by hand before its step shows what is in it, also on a slide that swaps blocks", async t => {
+  const body = html(slide("swap", '<p data-step-hide="1">Before</p><p data-step>After</p><details class="fold"><summary>More</summary><div class="fold-body" data-step><p id="log">The whole log</p></div></details>'));
+  for (const engine of [browser, safari]) {
+    const p = await pageFor(t, engine);
+    await p.route("**/swap.html*", r => r.fulfill({ contentType: "text/html", body }));
+    await p.goto(`${base}/swap.html?res=auto`);
+    await p.click("#swap summary");
+    const seen = await p.evaluate(() => { const log = document.getElementById("log"); return [getComputedStyle(log).visibility, getComputedStyle(log.parentElement).position, log.getBoundingClientRect().height > 10]; });
+    assert.deepEqual(seen, ["visible", "static", true], engine.browserType().name());
+  }
+});
+
+test("a fold that opens on a step leaves the title on the screen, also on a slide that swaps blocks", async t => {
+  const block = (attrs, height) => `<div ${attrs} style="flex:none;height:${height};background:var(--panel)"></div>`;
+  const bodies = ['<details class="fold" style="flex:none" data-step="log"><summary>Log</summary><div style="height:26vh"></div></details>', '<details class="fold" style="flex:none"><summary>Log</summary><div style="height:26vh" data-step="log"></div></details>'];
+  const body = html(bodies.map((fold, i) => slide(`log-${i}`, block('data-step-hide="log"', "60vh") + fold)).join(""));
+  for (const engine of [browser, safari]) {
+    const p = await pageFor(t, engine);
+    await p.route("**/log.html*", r => r.fulfill({ contentType: "text/html", body }));
+    await p.goto(`${base}/log.html?res=auto`);
+    for (const i of [0, 1]) for (const atEnd of [false, true]) {
+      await go(p, `log-${i}`, atEnd);
+      if (!atEnd) await p.evaluate(() => Deck.next());
+      await p.waitForFunction(i => document.querySelector(`#log-${i} details div`).getBoundingClientRect().height > 100, i);
+      const top = await p.locator(`#log-${i} .title`).evaluate(el => el.getBoundingClientRect().top);
+      assert.ok(top > 40, `${engine.browserType().name()}, ${i ? "in" : "on"} the fold${atEnd ? ", at the end" : ""}: the title starts at ${top}`);
+    }
+    await p.emulateMedia({ reducedMotion: "no-preference" });
+    await go(p, "log-0");
+    const highest = await p.evaluate(async () => {
+      const title = document.querySelector("#log-0 .title"), tops = [];
+      for (Deck.next(); tops.length < 40;) { await new Promise(requestAnimationFrame); tops.push(title.getBoundingClientRect().top); }
+      return Math.min(...tops);
+    });
+    assert.ok(highest > 40, `${engine.browserType().name()}: on its way there the title gets up to ${highest}`);
+  }
+});
+
+test("a step that swaps blocks fades out what leaves before the rest arrives, and reduced motion swaps at once", async t => {
+  for (const reducedMotion of ["no-preference", "reduce"]) {
+    const p = await pageFor(t, browser, { reducedMotion });
+    await p.goto(`${base}/step-hide.html?res=auto#room`);
+    const [now, later] = await p.evaluate(async () => {
+      const state = () => ["setup", "results"].map(id => { const { visibility, opacity } = getComputedStyle(document.getElementById(id)); return visibility === "hidden" ? 0 : Number(opacity); });
+      Deck.next();
+      const now = state();
+      await Promise.all(document.getElementById("room").getAnimations({ subtree: true }).map(a => a.finished));
+      return [now, state()];
+    });
+    assert.deepEqual(now, reducedMotion === "reduce" ? [0, 1] : [1, 0], reducedMotion);
+    assert.deepEqual(later, [0, 1], reducedMotion);
   }
 });
 
@@ -579,7 +660,7 @@ test("YouTube Play creates an HTTP embed and opens a file fallback without scrip
       await p.locator("#youtube .player-big").click();
       assert.equal(await p.locator('#youtube iframe[src^="https://www.youtube-nocookie.com/embed/"]').count(), 1);
       assert.equal(await p.frameLocator("#youtube iframe").locator("title").textContent(), "Local video fixture");
-      assert.deepEqual(requests, ["https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?autoplay=1&start=0&rel=0"]);
+      assert.deepEqual(requests, ["https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?autoplay=1&start=0&rel=0&enablejsapi=1"]);
       await go(p, "close");
       assert.equal(await p.locator("#youtube iframe").count(), 0);
     }

@@ -24,10 +24,20 @@ The cover, speaker and close slides carry `data-fill` markers (`title`, `event`,
 
 `data-step` reveals content on Space. Two attributes take things away again, for slides whose later steps need the space:
 
-- `data-step-hide="results"` on any element: once the step named `results` has been shown, the element fades and leaves the layout, so what follows moves up. A number counts the slide's steps from 1 (`data-step-hide="2"`). Stepping back brings it back.
+- `data-step-hide="results"` on any element: when the step named `results` is shown, the element fades where it stands, what follows glides up, and the new step comes in after it. A number counts the slide's steps from 1 (`data-step-hide="2"`). Stepping back brings it back. A step that arrives when something leaves takes no room before that, so it can stand in the same place. The title stays still: every part of the slide gets the room of its tallest part. Only on a slide with a fold (`details`) it can move, because how tall that is depends on who opens it.
 - `data-chrome-off="last"` on the slide: the footer fades from that step on, for a last line near the bottom. Stepping back brings it back.
 
 A name that matches no step on the slide never fires, and `npm run lint` warns about it (`step-refs`). Print shows each slide at its end state, so step-hidden elements and stepped-off footers are left out. The `make-room` pattern shows both.
+
+## Carrying an object to the next slide
+
+Give an element on two slides the same `data-morph="name"`, and it travels from its old place and size to the new one while the rest of the slide changes around it. It works in both directions. Use it when the thing is the same thing: a number that becomes the first bar of a chart, a screenshot that shrinks to make room for its explanation, a part of a diagram that becomes the next diagram.
+
+- Text and pictures keep their shape. A text scales with its font size, so keep the wording the same; a picture scales with its width, so keep its proportions.
+- An element inside a step that isn't shown yet doesn't travel.
+- One or two objects a slide are enough. Reduced motion changes the slide as usual.
+
+`big-number` and `measured` show it.
 
 ## Layouts
 
@@ -122,10 +132,13 @@ It warns, but still writes, when two neighbouring slides share a layout, when th
 | `agents` | columns | Agents working one task, their states and pets changing on Space | agents, pet |
 | `delegation` | split | A drawn agent app: a lead thread starts child threads with a tool call | facts, threads |
 | `get-the-code` | split | A mid-talk QR to the repo, with the path and steps | pipe, qr |
-| `exercise` | split | A workshop task with three steps, a hint and a countdown timer | facts, timer |
+| `exercise` | split | A workshop task with three steps, a hint and a countdown timer that rings a bell at zero (M mutes it) | cue, facts, timer |
+| `break` | statement | A break that starts when you arrive on the slide and says until when, with a bell at the end; ↑ ↓ and small buttons change it on the fly | breaktime, cue, pet |
+| `lunch` | split | A break with fixed times, 12:00 to 13:00, beside where the food is and what comes next | breaktime, facts |
 | `rule` | table | A table whose columns reveal one step at a time | ledger |
 | `at-a-glance` | columns | KPI cards that build up one at a time, with a note | kpis |
-| `measured` | list | Bars and figures read from the deck's number ledger, one batch per chart | numbers |
+| `big-number` | statement | One measured number, as large as the slide allows, that travels into the chart on the next slide | morph, numbers, stats |
+| `measured` | list | Bars and figures read from the deck's number ledger, one batch per chart | morph, numbers |
 | `numbers` | media | Count-up stats next to a phone capture | count, phone, stats |
 | `poll` | columns | Poll results as big percentages, with who answered | count, stats |
 | `quote` | split | A real quote, with the chat that followed | bubbles, quote |
@@ -139,6 +152,7 @@ It warns, but still writes, when two neighbouring slides share a layout, when th
 | `milestones` | timeline | A horizontal timeline whose dots reveal one by one | milestones |
 | `how-its-made` | media | Numbered steps beside a fan of screenshots | fan, pipe, shot |
 | `code` | split | A code card with the line that matters highlighted | callout, code |
+| `code-walk` | split | Code read one part at a time: Space moves a light through the lines, with a note beside them | code, walk |
 | `diff` | split | A small code diff with added lines on Space and folded context | diff |
 | `fold` | split | Long output folded away: the plan, the test log and the diff summary | fold |
 | `make-room` | list | Results take the setup card’s place on Space, then the footer steps aside for a last line | code, findings |
@@ -150,6 +164,7 @@ It warns, but still writes, when two neighbouring slides share a layout, when th
 | `questions` | split | A prompt question, a QR to the slides and links | qr |
 | `follow-up` | columns | Project cards with a stat, a QR and a handle line | pillars, qr |
 | `close` | split | The key line, links and a QR code to the slides | close, fx, mascots, pet, sticker |
+| `wifi` | columns | Extra: the Wi-Fi and the slides as two QR codes, big enough for the back row. Made for the B key: `"standby": "wifi"` | qr |
 | `x-timeline` | timeline | Extra: the build log as a timeline | timeline |
 | `x-compare` | table | Extra: a comparison table | compare |
 | `x-ladder` | columns | Extra: four approaches as a ladder | ladder |

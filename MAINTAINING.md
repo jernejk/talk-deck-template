@@ -12,6 +12,7 @@ For people who review and merge changes to this repo. `CONTRIBUTING.md` covers h
 | Templates | `templates/<name>/` | Tokens in `docs/styles.md` |
 | Tools | `tools/` | `new`, `add`, `outline`, `export`, `upgrade`, `build`, `qa`, `lint`, `perf`, `inline`, `route`, `showcase` |
 | Agent skills | `skills/` | Linked as `.claude/skills` and `.agents/skills`. `DECK_SKILLS` in `tools/lib.mjs` lists the ones that standalone decks get |
+| Versions | `changes/` | One page for each change that people notice, with films for the big ones |
 | Generated | `components/components.*`, `examples/catalog/`, `examples/index.html`, `docs/agent-index.md`, `docs/showcase/` | Never edit by hand |
 
 ## Review a change
@@ -22,6 +23,7 @@ For people who review and merge changes to this repo. `CONTRIBUTING.md` covers h
 - A new drawn component goes into the drawn lists in `tools/lint.mjs`, `tools/qa.mjs` and the docs. Search for `.composer` to find them.
 - A change to `core/`, `tools/qa.mjs` or a standalone tool: make a deck with `npm run new` in a scratch folder, then run its `qa`, `lint`, `inline` and `route`.
 - A change to the agent guide or a skill: read it as an agent would. Each skill points to the docs and does not copy them.
+- A change that people notice has its page in `changes/`. No check sees that it is missing, so look for it. Read it as somebody with an older deck would: does it say what to do, and does the film show the same slide before and after?
 - For a large change, ask a reviewer, or a model from a different lab than the one that wrote it.
 - Changes to `core/`, `components/`, `templates/`, `slides/` or `tools/` are tier T3 in `skills/deck-check/tiers.md`: checks may wait while the batch is open, but every one above passes before it's done, and anything put off sits in the pending record until its output clears it.
 - One person builds at a time. QA and reviewers read generated files only after the build that writes them has finished.
@@ -29,6 +31,7 @@ For people who review and merge changes to this repo. `CONTRIBUTING.md` covers h
 ## Merge
 
 - Squash-merge, with the PR number in the subject.
+- The version's page goes in with the change, and so do its films. If nobody could make a film yet, the page goes in alone as `<date>-<name>.md` and moves into a folder with the film. The rules and the sizes are in [`changes/README.md`](https://github.com/jernejk/talk-deck-template/blob/main/changes/README.md). Merge a film only once and only when it is final: Git keeps every file for ever, and a version adds up to 10 MB to each clone.
 - Stacked PRs: merge in dependency order, and rebase each one onto `main` before you merge it.
 - Conflicts in generated files: take `main`'s side, then run `npm run build`. Conflicts in the README pattern count or the pattern table: keep both rows and fix the count.
 - A pattern from before the layout tags needs a `layout` in `slides/index.json` and the same `data-layout` on its `<section>`.
@@ -51,7 +54,9 @@ A deck runs for an hour on a laptop or a phone battery. Hidden slides pause thei
 
 ## Standalone decks
 
-`npm run new` and `npm run export` copy the library into `site/lib/`, the tools into `tools/`, the agent guide into `AGENTS.md`, and the deck skills into `skills/`. These copies do not change when this repo changes. `npm run upgrade -- <deck>` shows what a refresh would change, and `--write` applies it. It never touches the deck's `index.html`, `PRESENTER.md` or assets. In a batch, one person refreshes each deck, after the engine's tools have stopped changing: a dry run, a read of the list, then `--write`. Never copy tools or bundles by hand.
+`npm run new` and `npm run export` copy the library into `site/lib/`, the tools into `tools/`, the agent guide into `AGENTS.md`, and the deck skills into `skills/`. These copies do not change when this repo changes. `npm run upgrade -- <deck>` shows what a refresh would change, and `--write` applies it. It leaves the deck's `index.html`, `PRESENTER.md`, assets and your own `package.json` commands alone, and refreshes only the `scene-frame.js` beside its scenes. In a batch, one person refreshes each deck, after the engine's tools have stopped changing: a dry run, a read of the list, then `--write`. Never copy tools or bundles by hand.
+
+Two improvements need a change in the deck itself, because an upgrade doesn't edit slides: `loading="lazy"` on the pictures, which `npm run lint` lists (`lazy-pictures`), and sizes for the back row, which you can try with `?text=room` before you set `"text": "room"`.
 
 ## Delegating work
 

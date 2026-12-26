@@ -1,11 +1,17 @@
 .slide--close{padding:0;display:block;overflow:hidden}
 .close-grid{position:relative;z-index:2;height:100%;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:center;gap:4vw;padding:8vh 7vw}
 .close-title{font-size:clamp(2.6rem,5.2vw,6rem);max-width:15ch;line-height:.95}
-.close-title em{background:linear-gradient(90deg,var(--a1),var(--a6),var(--a1));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 6s linear infinite}
+.close-title em{background:linear-gradient(90deg,var(--a1),var(--a6),var(--a1));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 6s linear 2}
+/* Two passes, then still: a gradient moving through text repaints every frame, on the slide that stays up during questions. */
 @keyframes shimmer{to{background-position:-200% 0}}
 .close-socials{--rise:1;display:flex;flex-wrap:wrap;gap:.7vw;margin-top:5vh}
+/* Room text: four links don't fit one line, and three and one look like a mistake. */
+@media (min-aspect-ratio:1/1) and (min-height:501px){
+  :where(:root[data-text="room"]) .close-socials:where(:has(> :nth-child(4):last-child)){display:grid;grid-template-columns:repeat(2,fit-content(calc(50% - .35vw)));overflow-wrap:anywhere}
+  :where(:root[data-text="room"]) .close-socials a b{flex:none;overflow-wrap:normal}
+}
 .close-socials a{display:inline-flex;align-items:baseline;gap:.5em;padding:.9vh 1vw;border-radius:999px;background:color-mix(in srgb,var(--ink) 6%,transparent);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);text-decoration:none;font:600 clamp(.85rem,1.15vw,1.25rem)/1 var(--sans);transition:border-color .2s}
-.close-socials a b{font-weight:500;font-size:.78em;color:var(--accent)}
+.close-socials a b{font-weight:500;font-size:max(var(--text-floor,0px),.78em);color:var(--accent)}
 .close-socials a:hover{border-color:var(--accent)}
 .close-qr{position:relative;justify-self:center;display:flex;flex-direction:column;align-items:center;text-decoration:none;color:inherit}
 .qr-ring{position:relative;padding:5px;border-radius:30px;overflow:hidden;isolation:isolate;box-shadow:0 30px 80px -20px color-mix(in srgb,var(--a1) calc(var(--shot-glow) * 1.2),transparent)}
@@ -20,7 +26,7 @@
 .qr-label{margin-top:2.6vh;font:800 clamp(1.3rem,2.2vw,2.5rem)/1 var(--display);letter-spacing:-.03em}
 .qr-url{margin-top:1vh;font:500 clamp(.8rem,1.05vw,1.15rem)/1 var(--mono);color:var(--muted)}
 .close-qr .mascot{opacity:0}
-.slide.is-active .close-qr .mascot{animation:pop .8s cubic-bezier(.34,1.56,.64,1) both,bob var(--d,7s) ease-in-out infinite}
+.slide.is-active .close-qr .mascot{animation:mascot-in .8s cubic-bezier(.34,1.56,.64,1) both,bob var(--d,7s) ease-in-out infinite}
 .close-qr .qm1{--s:6.5vw;left:-5vw;top:-4vh;--r:-10deg;--d:6s}
 .close-qr .qm2{--s:5.5vw;right:-4.5vw;top:6vh;--r:8deg;--d:7s}
 .close-qr .qm3{--s:4.5vw;left:-4vw;bottom:22vh;--r:12deg;--d:5.5s}
@@ -41,7 +47,9 @@
   .slide--close{overflow-y:auto}
   .close-grid{display:flex;flex-direction:column;align-items:flex-start;padding:max(9vh,var(--deck-content-top,0px)) 6vw 6vh;height:auto}
   .qr-card img{width:60vw}
-  .close-pet{display:none}
+  .pet.close-pet,.close-qr :is(.qm1,.qm5){display:none} /* they would sit on the links */
 }
 
 @media screen and (max-height:500px){.slide--close{overflow-y:auto}}
+/* A Mac draws gradient text in a PDF as a solid box. */
+@media print{.close-title em{background:none;color:var(--accent)}}

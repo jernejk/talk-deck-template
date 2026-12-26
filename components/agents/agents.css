@@ -1,5 +1,12 @@
 .agents{--rise:1;list-style:none;margin:4.4vh 0 0;padding:0;display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:1.4vw}
 .agent{--state:var(--accent);position:relative;display:flex;flex-direction:column;min-width:0;padding:2vh 1.1vw 2.2vh;border-radius:var(--radius);background:var(--panel);border:1px solid var(--rule);border-top:3px solid var(--accent);transition:border-color .45s var(--ease),box-shadow .45s var(--ease)}
+/* Room text: the jobs start on one line, and so do the logs, also when one job takes two. A card with something else in it
+   lays itself out. */
+@media (min-aspect-ratio:1/1) and (min-height:501px){
+  :where(:root[data-text="room"] .agents:not(:has(> .agent > :not(.agent-head,.agent-task,.agent-log,.agent-state)))) > .agent{display:grid;grid-template-rows:subgrid;grid-row:span 3;row-gap:0;align-content:start}
+  :where(:root[data-text="room"]) .agent > .agent-task{grid-row:2}
+  :where(:root[data-text="room"]) .agent > .agent-log{grid-row:3;align-self:start}
+}
 .agent[data-state="queued"]{--state:var(--muted)}
 .agent[data-state="blocked"]{--state:var(--signal);border-color:color-mix(in srgb,var(--signal) 55%,var(--rule));border-top-color:var(--signal)}
 .agent[data-state="done"]{--state:var(--ok)}
@@ -10,8 +17,8 @@
 .agent[data-state="queued"] .agent-avatar{filter:grayscale(1);opacity:.5}
 .agents .pet{display:block;position:relative;--pw:70%}
 .agent-name{display:block;font:var(--title-weight) clamp(1.05rem,1.7vw,1.9rem)/1.05 var(--display);letter-spacing:-.025em;color:var(--accent)}
-.agent-model{display:inline-block;margin-top:.7vh;padding:.3em .6em;border-radius:999px;background:var(--panel-2);border:1px solid var(--rule);font:500 clamp(.62rem,.8vw,.86rem)/1 var(--mono);color:var(--muted);white-space:nowrap}
-.agent-state{position:absolute;top:0;right:.9vw;translate:0 -50%;display:inline-flex;align-items:center;gap:.4em;padding:.3em .6em;border-radius:999px;font:700 clamp(.56rem,.72vw,.78rem)/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--state);background:color-mix(in srgb,var(--state) 14%,var(--panel));border:1px solid color-mix(in srgb,var(--state) 55%,var(--panel));transition:color .45s var(--ease),background .45s var(--ease),border-color .45s var(--ease)}
+.agent-model{display:inline-block;margin-top:.7vh;padding:.3em .6em;border-radius:999px;background:var(--panel-2);border:1px solid var(--rule);font:500 max(var(--text-floor,0px),clamp(.62rem,.8vw,.86rem))/1 var(--mono);color:var(--muted);white-space:nowrap}
+.agent-state{position:absolute;top:0;right:.9vw;translate:0 -50%;display:inline-flex;align-items:center;gap:.4em;padding:.3em .6em;border-radius:999px;font:700 max(var(--text-floor,0px),clamp(.56rem,.72vw,.78rem))/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--state);background:color-mix(in srgb,var(--state) 14%,var(--panel));border:1px solid color-mix(in srgb,var(--state) 55%,var(--panel));transition:color .45s var(--ease),background .45s var(--ease),border-color .45s var(--ease)}
 .slide:not(.is-active) :is(.agent,.agent-avatar,.agent-state){transition:none}
 .agent-state::before{content:"";width:.6em;height:.6em;border-radius:50%;background:currentColor}
 .agent[data-state="thinking"] .agent-state::before,.agent[data-state="coding"] .agent-state::before{animation:agent-pulse 1.2s ease-in-out infinite}

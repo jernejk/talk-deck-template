@@ -1,0 +1,26 @@
+/* The presenter window: notes on the right, what the room sees and what comes next on the left. */
+.backstage{height:100vh;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,.72fr) minmax(0,1fr);gap:18px 28px;padding:18px 24px 24px;font:500 15px/1.3 var(--sans);color:var(--ink);background:var(--bg)}
+.backstage header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding-bottom:14px;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums}
+.backstage-time{font:600 30px/1 var(--mono);letter-spacing:-.02em}
+.backstage-total{font:600 24px/1 var(--mono);color:var(--muted)}
+.backstage-status{padding:.35em .7em;border:1px solid;border-radius:999px;font-size:13px;line-height:1;color:var(--muted)}
+.backstage-status:empty{display:none}
+.backstage[data-status="on-time"] .backstage-status{color:var(--ok)}
+.backstage:is([data-status="behind"],[data-status="over"]) .backstage-status{color:var(--signal)}
+.backstage-plan{margin-right:auto;color:var(--muted)}
+.backstage .btn{font-size:14px;padding:.6em .8em}
+.backstage-jump{max-width:260px}
+.backstage-slides{min-height:0;display:flex;flex-direction:column;gap:8px}
+.backstage-slides h2{margin:0;font:600 15px/1.3 var(--sans);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.backstage-slides .backstage-next{margin-top:12px;color:var(--accent)}
+.backstage-now{order:1}.backstage-picture{order:2}.backstage-next{order:3}.backstage-picture.is-next{order:4}
+.backstage-picture{position:relative;overflow:hidden;width:100%;max-width:calc((50vh - 92px)*16/9);border:1px solid var(--rule);border-radius:8px;background:var(--bg)}
+.backstage-picture iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none;transition:opacity .2s}
+.backstage-picture.is-waiting iframe,.is-blank .backstage-picture:not(.is-next) iframe{opacity:0;transition:none}
+.is-blank .backstage-picture:not(.is-next){background:#000}
+.backstage-notes{--notes:1;overflow:auto;padding-right:12px;font:400 calc(clamp(20px,2vw,32px)*var(--notes))/1.45 var(--sans)}
+.backstage-notes:focus{outline:none}
+.backstage-notes p{margin:0 0 .7em}
+.backstage-notes b{color:var(--accent)}
+.backstage-notes .live{color:var(--signal);font-weight:600}
+.backstage-notes .src{color:var(--muted);font-size:.72em}

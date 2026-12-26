@@ -13,7 +13,7 @@
   font:500 clamp(.78rem,1.05vw,1.1rem)/1 var(--sans);
 }
 .legend span::before{content:"";width:.6em;height:.6em;border-radius:50%;background:var(--c,var(--accent));box-shadow:0 0 8px color-mix(in srgb,var(--c,var(--accent)) calc(var(--shot-glow) * 2),transparent)}
-.legend small{color:var(--muted);font:inherit;font-size:.85em}
+.legend small{color:var(--muted);font:inherit;font-size:max(var(--text-floor,0px),.85em)}
 .slide.is-active .legend span{animation:chip .6s var(--ease) both;animation-delay:calc(var(--i,0) * 90ms + 500ms)}
 
 @media (prefers-reduced-motion:reduce){

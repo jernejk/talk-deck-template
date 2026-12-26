@@ -15,12 +15,13 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { decksFor } from "./checks-lib.mjs";
 import { exists } from "./lib.mjs";
-import { initLedger, loadApi, mirrorText, usesNumbers, validateNumbers } from "./numbers-lib.mjs";
+import { NOT_A_MIRROR, initLedger, isMirror, loadApi, mirrorText, usesNumbers, validateNumbers } from "./numbers-lib.mjs";
 
 // Checks one deck. Returns { name, errors, notices, summary, skipped } and writes the mirror unless check is set.
 export async function checkDeck(index, { check = false, allowTbd = false } = {}) {
   const dir = join(dirname(index), "data"), jsonFile = join(dir, "numbers.json"), jsFile = join(dir, "numbers.js");
-  const html = await readFile(index, "utf8");
+  const html = await readFile(index, "utf8"), old = await exists(jsFile) ? await readFile(jsFile, "utf8") : null;
+  if (old !== null && !isMirror(old)) return { errors: [], notices: [NOT_A_MIRROR], skipped: true, summary: NOT_A_MIRROR };
   if (!await exists(jsonFile)) {
     if (!usesNumbers(html)) return { errors: [], notices: [], skipped: true, summary: "no data/numbers.json, nothing to check" };
     return { errors: [`${relative(process.cwd(), index)} binds numbers with data-n, but there is no data/numbers.json. Run npm run numbers -- <deck> --init`], notices: [], summary: "" };
@@ -31,7 +32,6 @@ export async function checkDeck(index, { check = false, allowTbd = false } = {})
   const api = await loadApi();
   const { errors, notices, stats } = validateNumbers({ data, html, api, allowTbd });
   const mirror = mirrorText(data);
-  const old = await exists(jsFile) ? await readFile(jsFile, "utf8") : null;
   let mirrorState = "mirror up to date";
   if (old !== mirror) {
     // Validate first: a ledger with problems never reaches the mirror the deck ships, and --check writes nothing.
@@ -51,8 +51,9 @@ if (process.argv[1] && await realpath(process.argv[1]) === await realpath(fileUR
   let failed = false;
   for (const deck of decks) {
     if (o.init) {
-      const { scriptAdded, mirrorWritten } = await initLedger(deck.index);
-      console.log(`${deck.name}: data/numbers.json ready, ${mirrorWritten ? "mirror written" : "mirror not written, fix the errors below first"}${scriptAdded ? ", data/numbers.js now loads in index.html" : ""}.`);
+      const { data, scriptAdded, mirrorWritten } = await initLedger(deck.index);
+      if (!data) failed = true; // the check below says why
+      else console.log(`${deck.name}: data/numbers.json ready, ${mirrorWritten ? "mirror written" : "mirror not written, fix the errors below first"}${scriptAdded ? ", data/numbers.js now loads in index.html" : ""}.`);
     }
     const r = await checkDeck(deck.index, { check: o.check, allowTbd: o["allow-tbd"] });
     report.push({ deck: deck.name, ...r });

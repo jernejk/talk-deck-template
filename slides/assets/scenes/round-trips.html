@@ -10,48 +10,50 @@
 #stage{--edge:color-mix(in srgb,var(--ink,#1d1d1f) 28%,transparent);--trip:var(--accent,#2563eb);--fix:var(--ok,#16a34a);
   color:var(--ink,#1d1d1f);font-family:var(--sans,system-ui,sans-serif)}
 body{background:var(--bg,#fff)}
-.box{position:absolute;top:70px;width:340px;height:200px;display:grid;place-content:center;gap:10px;text-align:center;
+#stage *{box-sizing:border-box}
+.box{position:absolute;top:0;width:330px;height:160px;display:grid;place-content:center;gap:12px;text-align:center;
   border:3px solid var(--edge);border-radius:var(--radius,18px);background:var(--panel,#f4f4f5)}
-.box b{font:800 46px/1 var(--display,var(--sans,system-ui))}
+.box b{font:800 50px/1 var(--display,var(--sans,system-ui))}
 .box span{font:600 26px/1.2 var(--sans,system-ui);color:var(--muted,#6e6e73)}
-.app{left:60px}
-.db{right:60px}
-.wire{position:absolute;left:400px;right:400px;top:166px;height:8px;border-radius:4px;background:var(--edge)}
-.packet{position:absolute;left:400px;top:146px;width:64px;height:48px;opacity:0;background:var(--trip);
+.app{left:0}
+.db{right:0}
+.wire{position:absolute;left:330px;right:330px;top:62px;height:8px;border-radius:4px;background:var(--edge)}
+.packet{position:absolute;left:330px;top:42px;width:64px;height:48px;opacity:0;background:var(--trip);
   clip-path:polygon(0 18%,62% 18%,62% 0,100% 50%,62% 100%,62% 82%,0 82%)}
-.packet.fat{width:96px;height:64px;top:138px;background:var(--fix)}
-.query{position:absolute;left:400px;right:400px;top:210px;text-align:center;font:650 28px/1.2 var(--mono,ui-monospace,monospace);
+.packet.fat{width:96px;height:64px;top:34px;background:var(--fix)}
+.query{position:absolute;left:330px;right:330px;top:108px;text-align:center;font:650 32px/1.2 var(--mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);
   color:var(--muted,#6e6e73);opacity:0;transition:opacity .5s}
 .query.on{opacity:1}
 
-.rows{position:absolute;left:60px;top:330px;width:720px;margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.rows li{display:flex;align-items:center;gap:16px;height:62px;padding:0 20px;border:2px solid var(--edge);border-radius:12px;
-  background:var(--panel,#f4f4f5);font:700 28px/1 var(--sans,system-ui);transition:border-color .4s}
+.rows{position:absolute;left:0;top:206px;width:860px;margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.rows li{display:flex;align-items:center;gap:16px;height:70px;padding:0 24px;border:2px solid var(--edge);border-radius:12px;
+  background:var(--panel,#f4f4f5);font:700 32px/1 var(--sans,system-ui);transition:border-color .4s}
 .rows li .name{flex:1;transition:color .4s,background-color .4s;border-radius:6px}
 .rows.pending li .name{color:transparent;background:color-mix(in srgb,var(--ink,#1d1d1f) 14%,transparent)}
-.rows li i{width:22px;height:22px;border-radius:50%;border:3px solid var(--edge);transition:background-color .4s,border-color .4s}
+.rows li i{width:26px;height:26px;border-radius:50%;border:3px solid var(--edge);transition:background-color .4s,border-color .4s}
 .rows li.live{border-color:var(--trip)}
 .rows li.done i{background:var(--trip);border-color:var(--trip)}
 .fix .rows li.done i{background:var(--fix);border-color:var(--fix)}
 
-.count{position:absolute;right:60px;top:320px;width:640px;padding-left:40px;border-left:3px solid var(--edge)}
-.label{font:700 28px/1.2 var(--sans,system-ui);color:var(--muted,#6e6e73)}
-.trips{display:block;margin:6px 0 4px;font:800 170px/1 var(--display,var(--sans,system-ui));letter-spacing:-.04em;
+.count{position:absolute;right:0;top:206px;width:680px;height:242px;display:grid;grid-template-columns:auto 1fr;align-content:center;column-gap:28px;padding-left:36px;border-left:3px solid var(--edge)}
+.label{font:700 32px/1.2 var(--sans,system-ui);color:var(--muted,#6e6e73)}
+.count .label{align-self:end;margin:0 0 6px}
+.trips{grid-row:span 2;min-width:.62em;font:800 270px/.82 var(--display,var(--sans,system-ui));letter-spacing:-.04em;text-align:center;
   font-variant-numeric:tabular-nums;color:var(--ink,#1d1d1f);transition:color .4s}
 .many .trips{color:var(--signal,#dc2626)}
 .fix .trips{color:var(--fix)}
-.formula{font:650 34px/1.2 var(--mono,ui-monospace,monospace)}
+.formula{margin:0;white-space:nowrap;font:650 34px/1.2 var(--mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace)}
 
-.time{position:absolute;left:60px;right:60px;bottom:50px}
+.time{position:absolute;left:0;right:0;bottom:0}
 .time header{display:flex;justify-content:space-between;align-items:baseline}
-.time header b{font:700 34px/1 var(--mono,ui-monospace,monospace)}
-.rail{height:24px;margin-top:14px;border-radius:12px;background:var(--panel,#f4f4f5);border:2px solid var(--edge);overflow:hidden}
+.time header b{font:700 44px/1 var(--mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace)}
+.rail{height:28px;margin-top:14px;border-radius:14px;background:var(--panel,#f4f4f5);border:2px solid var(--edge);overflow:hidden}
 .fill{display:block;height:100%;width:0;background:var(--trip);transition:width .9s cubic-bezier(.2,.75,.25,1)}
 .fix .fill{background:var(--fix)}
 </style>
 </head>
 <body>
-<div id="stage" data-steps="3" data-width="1600" data-height="800">
+<div id="stage" data-steps="3" data-width="1600" data-height="600">
   <section class="box app"><b>App</b><span>one page load</span></section>
   <div class="wire" aria-hidden="true"></div>
   <i class="packet" id="packet" aria-hidden="true"></i>
@@ -59,8 +61,8 @@ body{background:var(--bg,#fff)}
   <section class="box db"><b>Database</b><span>one network hop away</span></section>
   <ol class="rows pending" id="rows"></ol>
   <section class="count">
-    <h2 class="label" id="count-label">Round trips</h2>
     <strong class="trips" id="trips">0</strong>
+    <h2 class="label" id="count-label">Round trips</h2>
     <p class="formula" id="formula">&nbsp;</p>
   </section>
   <section class="time">
@@ -105,8 +107,8 @@ Scene.define({
     p.classList.toggle("fat", fat);
     return s.animate(p, [
       { transform: "translateX(0)", opacity: 1 },
-      { transform: "translateX(704px)", opacity: 1, offset: .48 },
-      { transform: "translateX(704px) scaleX(-1)", opacity: 1, offset: .52 },
+      { transform: "translateX(844px)", opacity: 1, offset: .48 },
+      { transform: "translateX(844px) scaleX(-1)", opacity: 1, offset: .52 },
       { transform: "translateX(0) scaleX(-1)", opacity: 1 }
     ], { duration: ms, easing: "ease-in-out" });
   },

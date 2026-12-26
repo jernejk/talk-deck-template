@@ -17,8 +17,11 @@ export const CHECKS = {
   "drawn-disclosure": "Drawn mock-ups say they are drawn, and generated images keep their prompt in the notes",
   "fixed-colour": "Inline styles outside drawn mock-ups use palette slots, not fixed colours",
   "layout-variety": "Two main slides in a row don't share a data-layout",
-  "step-refs": "data-step-hide and data-chrome-off name a step that exists on their slide",
-  "scene-poster": "A scene has an img.scene-poster of its last step, so print and a failed load show it"
+  "step-refs": "data-step-hide, data-chrome-off and a sound's data-on name a step that exists on their slide",
+  "break-times": "A .breaktime says how long it lasts or when it ends, with times such as 12:00",
+  "standby": "\"standby\" in the config says what B shows: a slide of the deck, or \"black\"",
+  "scene-poster": "A scene has an img.scene-poster of its last step, so print and a failed load show it",
+  "lazy-pictures": "Every picture after the first slide has loading=\"lazy\", so a phone opens the deck without downloading them all"
 };
 
 // Runs in the browser on a parsed copy of the deck: DOMParser loads nothing and runs no scripts.
@@ -109,7 +112,9 @@ function check([html, catalog]) {
   for (const s of slides) {
     const names = new Set();
     let steps = 0;
-    for (const el of s.querySelectorAll("[data-step]")) {
+    for (const el of s.querySelectorAll("[data-step], .scene[data-steps]")) {
+      steps += parseInt(el.getAttribute("data-steps"), 10) || 0; // a scene adds its own when the deck runs
+      if (!el.hasAttribute("data-step")) continue;
       const key = el.getAttribute("data-step");
       if (key && names.has(key)) continue;
       if (key) names.add(key);
@@ -120,12 +125,36 @@ function check([html, catalog]) {
       if (!ok(el.getAttribute("data-step-hide"))) warn(s, "step-refs", `data-step-hide="${el.getAttribute("data-step-hide")}" names no step on this slide`);
     }
     if (s.hasAttribute("data-chrome-off") && !ok(s.getAttribute("data-chrome-off"))) warn(s, "step-refs", `data-chrome-off="${s.getAttribute("data-chrome-off")}" names no step on this slide`);
+    for (const el of s.querySelectorAll("audio.cue")) {
+      if (!el.closest(".timer, .breaktime") && !ok(el.getAttribute("data-on"))) warn(s, "step-refs", `a sound that never plays: ${el.hasAttribute("data-on") ? `data-on="${el.getAttribute("data-on")}" names no step on this slide` : "give it data-on with a step, or put it in a .timer or a .breaktime"}`);
+    }
   }
+
+  // Without times it stays empty, and a slip such as 12.00 would show only on the day.
+  const TIME = /^\s*(?:[01]?\d|2[0-3]):[0-5]\d\s*$/;
+  for (const s of slides) for (const el of s.querySelectorAll(".breaktime")) {
+    const { minutes, from, to } = el.dataset, wrong = Object.entries({ from, to }).filter(([, v]) => v !== undefined && !TIME.test(v));
+    if (wrong.length) warn(s, "break-times", `a break with ${wrong.map(([k, v]) => `data-${k}="${v}"`).join(" and ")}; write the time as 12:00`);
+    else if (!to && !(Number(minutes) > 0)) warn(s, "break-times", 'a break that never says when it ends; give it data-minutes="15", or data-from="12:00" and data-to="13:00"');
+  }
+
+  // What B shows is the presenter's choice, so somebody has to ask. With a wrong id it would go black on stage, where nobody can look up why.
+  let standby;
+  try { standby = JSON.parse(doc.getElementById("deck-config")?.textContent || "{}").standby; } catch {}
+  if (!standby) { if (!catalog) warn(null, "standby", 'nobody has said what B shows. Ask the presenter: a slide, such as the Wi-Fi and the link to the slides, or the close with its QR code during questions, or "standby": "black" (docs/standby.md)'); }
+  else if (standby !== "black" && !slides.some(s => s.id === standby)) warn(null, "standby", `no slide has the id "${standby}", so B shows the black screen`);
 
   // A frame never opened prints blank, and a failed one shows nothing behind Retry: the poster stands in for both.
   for (const s of slides) {
     const bare = [...s.querySelectorAll("figure.scene")].filter(f => !f.querySelector("img.scene-poster[src]")).length;
     if (bare) warn(s, "scene-poster", `${bare === 1 ? "a scene has" : `${bare} scenes have`} no img.scene-poster, so a printed deck shows a blank frame (docs/scenes.md)`);
+  }
+
+  // A picture that doesn't wait for its slide competes with the first one for a phone's connection. The catalog's covers stand in for a first slide.
+  for (const s of slides.slice(1)) {
+    if (catalog && s.matches(".slide--cover")) continue;
+    const n = [...s.querySelectorAll('img[src]:not([loading="lazy"], [src^="data:"])')].filter(img => !img.closest("aside.notes")).length;
+    if (n) warn(s, "lazy-pictures", `${n === 1 ? "a picture downloads" : `${n} pictures download`} before the deck opens; add loading="lazy" to ${n === 1 ? "its" : "each"} <img>`);
   }
 
   let last = null;

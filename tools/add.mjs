@@ -1,8 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
-import { copyAssets, deckIndex, fail, patterns, slideSections, uniqueId, withId } from "./lib.mjs";
-import { initLedger, patternSample, usesNumbers } from "./numbers-lib.mjs";
+import { SAMPLE_ADDRESS, copyAssets, deckAddress, deckIndex, fail, patterns, readDeck, slideSections, slidesQr, uniqueId, withAddress, withId } from "./lib.mjs";
+import { initLedger, patternSample, planLedger, usesNumbers } from "./numbers-lib.mjs";
 
 const USAGE = `Usage: npm run add -- <deck> <slide> [--before <id> | --after <id>]
        npm run add -- --list
@@ -28,12 +28,13 @@ if (o.before && o.after) fail("Use --before or --after, not both.");
 const [deckPath, name] = positionals;
 const pattern = library.find(p => p.name === name) || fail(`No slide called "${name}". See npm run add -- --list.`);
 const index = await deckIndex(deckPath);
-let html = await readFile(index, "utf8");
+let html = await readFile(index, "utf8"), config;
+try { ({ config } = readDeck(html)); } catch (error) { fail(`Nothing changed: ${error.message}`); }
 
 const existing = slideSections(html);
 const baseId = slideSections(pattern.html)[0].id;
 const id = uniqueId(baseId, new Set(existing.map(s => s.id)));
-const slide = id === baseId ? pattern.html : withId(pattern.html, id);
+const address = deckAddress(html), own = id === baseId ? pattern.html : withId(pattern.html, id), slide = address ? withAddress(own, address) : own;
 
 const find = target => existing.find(s => s.id === target) || fail(`No slide with id "${target}" in ${index}.`);
 const isExtra = /^<section[^>]*\sdata-hidden\b/i.test(slide);
@@ -48,12 +49,19 @@ else {
   if (mainEnd < 0) fail(`${index} has no </main>.`);
   at = isExtra ? mainEnd : close ? close.start : marker >= 0 ? marker : firstExtra ? firstExtra.start : mainEnd;
 }
+// A pattern that binds numbers brings its sample data into the deck's ledger and makes sure the deck loads it.
+const sample = usesNumbers(slide) ? await patternSample(name) : null;
+const { errors } = sample ? await planLedger(index, sample, slide) : { errors: [] };
+if (errors.length) fail(`Nothing changed: the numbers of "${name}" can't go into this deck's ledger yet.\n  ${errors.join("\n  ")}`);
+
 html = `${html.slice(0, at).replace(/\s*$/, "\n\n")}${slide}\n\n${html.slice(at).replace(/^\s*/, "")}`;
 await writeFile(index, html);
 const copied = await copyAssets(slide, dirname(index));
-// A pattern that binds numbers brings its sample data into the deck's ledger and makes sure the deck loads it.
-const ledger = usesNumbers(slide) ? await initLedger(index, await patternSample(name)) : null;
+if (!await slidesQr(dirname(index), slide, address)) process.exitCode = 1;
+const ledger = sample ? await initLedger(index, sample) : null;
 
 console.log(`Added "${name}" as #${id} to ${index}${copied.length ? `, with ${copied.join(", ")}` : ""}.`);
 if (ledger) console.log(`Its numbers are in ${ledger.file}${ledger.scriptAdded ? " and index.html now loads data/numbers.js" : ""}. Replace the sample values with your measurements, then run npm run numbers.`);
+if (SAMPLE_ADDRESS.test(slide)) console.log("It links to the sample address, example.com/slides. Put the slides' own there, and into assets/qr-slides.png.");
+if (pattern.standby && config.standby !== id) console.log(`It is made for the B key. To let B show it, put "standby": "${id}" into #deck-config.`);
 console.log(`Edit its text and notes, then run QA. Its section is "${slide.match(/data-section="([^"]+)"/)?.[1] ?? "none"}".`);

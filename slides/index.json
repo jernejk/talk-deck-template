@@ -192,7 +192,17 @@
   {
     "name": "exercise",
     "layout": "split",
-    "summary": "A workshop task with a countdown timer"
+    "summary": "A workshop task with a countdown timer that rings a bell at zero"
+  },
+  {
+    "name": "break",
+    "layout": "statement",
+    "summary": "A break that starts when you arrive and says until when; change it on the slide"
+  },
+  {
+    "name": "lunch",
+    "layout": "split",
+    "summary": "A break with fixed times beside where, diets and what comes next"
   },
   {
     "name": "rule",
@@ -203,6 +213,11 @@
     "name": "at-a-glance",
     "layout": "columns",
     "summary": "KPI cards that build up one at a time, with a note"
+  },
+  {
+    "name": "big-number",
+    "layout": "statement",
+    "summary": "One measured number, as large as the slide allows, that travels into the chart on the next slide"
   },
   {
     "name": "measured",
@@ -275,6 +290,11 @@
     "summary": "A code card with the line that matters highlighted"
   },
   {
+    "name": "code-walk",
+    "layout": "split",
+    "summary": "Code read one part at a time: Space moves a light through the lines, with a note beside them"
+  },
+  {
     "name": "diff",
     "layout": "split",
     "summary": "What changed: added and removed lines, with the context folded"
@@ -328,6 +348,12 @@
     "name": "close",
     "layout": "split",
     "summary": "The key line, links and a QR code to the slides"
+  },
+  {
+    "name": "wifi",
+    "layout": "columns",
+    "standby": true,
+    "summary": "Wi-Fi and slides as two QR codes, for the B key (\"standby\")"
   },
   {
     "name": "x-timeline",

@@ -111,6 +111,7 @@ const each = (els, bind) => {
 function fill(root) {
   const within = sel => [...(root.matches?.(sel) ? [root] : []), ...root.querySelectorAll(sel)];
   each(within("[data-n]").filter(el => isPath(el.dataset.n)), el => {
+    if (!window.DECK_NUMBERS && el.textContent.trim()) return; // a deck that fills its numbers with a script of its own
     const r = resolve(NUMBERS, el.dataset.n);
     const o = optionsOf(el, NUMBERS);
     const tbd = r.found && !r.group && (r.tbd || o.perTbd);

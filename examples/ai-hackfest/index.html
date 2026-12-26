@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en-AU" data-pet="jk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI HackFest: one day, one demo</title>
+<meta name="description" content="The host's slides for a made-up AI hackathon: the Wi-Fi on the B key, a morning tea that starts when you get there, and a lunch at noon.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../core/deck.css">
+<link rel="stylesheet" href="../../components/components.css">
+<link rel="stylesheet" href="../../templates/community-codex/theme.css" id="theme">
+<script src="../../core/theme.js"></script>
+<script type="application/json" id="deck-config">
+{
+  "title": "AI HackFest",
+  "brand": "AI HackFest · a made-up event",
+  "text": "room",
+  "standby": "wifi",
+  "petWalk": true,
+  "duration": "22:00",
+  "sections": {
+    "Welcome": 1,
+    "Get going": 2,
+    "Break": 3,
+    "Build": 4,
+    "Show it": 5,
+    "Extras": 0
+  }
+}
+</script>
+<style>
+/* The host: a pet with something to say, in the corner of a slide. */
+.host{position:absolute;right:6.5vw;bottom:12.6vh;z-index:2;display:flex;flex-direction:column;align-items:center;gap:1.8vh}
+.host .pet{position:relative}
+/* Beside the pet, where something else fills the width above it. */
+.host--side{flex-direction:row;align-items:flex-start;gap:1.6vw}
+.host--side .pet-say{margin-top:2vh}
+.host--side .pet-say::after{top:50%;left:100%;border-width:1px 1px 0 0}
+
+/* The three tracks: the names are the choice, so they are the big words. */
+#tracks .pets{grid-template-columns:repeat(3,minmax(0,1fr))}
+#tracks .pets b{font:var(--title-weight) clamp(1.4rem,2.5vw,2.8rem)/1.05 var(--display);letter-spacing:-.03em}
+
+/* Ten points, as ten faces. */
+.points{--rise:1;list-style:none;margin:4.6vh 0 0;padding:0}
+.points li{display:grid;grid-template-columns:30vw minmax(0,1fr);align-items:center;gap:3vw;padding:2.2vh 0;border-top:1px solid var(--rule)}
+.points li:last-child{border-bottom:1px solid var(--rule)}
+.points .faces{display:flex;gap:.7vw}
+.points .mascot{position:static;width:min(5.2vw,10vh);animation:none}
+.points strong{font:var(--title-weight) clamp(1.4rem,2.7vw,3rem)/1.05 var(--display);letter-spacing:-.03em;color:var(--accent)}
+.points span span{display:block;margin-top:.7vh;font-size:clamp(.95rem,1.4vw,1.5rem);line-height:1.3;color:var(--muted)}
+
+/* One clock in the middle of the stage. */
+#demos .eyebrow{justify-content:center;text-align:center}
+#demos .timer{--d:min(34vw,48vh);margin-top:3vh}
+
+/* Made-up sponsors, so their logos are only names. */
+.sponsors{--rise:1;list-style:none;margin:5vh 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6vw}
+.sponsors li{display:grid;justify-items:center;gap:1.8vh;padding:4vh 1.4vw 3.6vh;border-radius:var(--radius);background:var(--panel);border:1px solid var(--rule);text-align:center}
+.sponsors .mascot{position:static;width:min(8vw,15vh);animation:none}
+.sponsors strong{font:var(--title-weight) clamp(1.3rem,2.2vw,2.5rem)/1.05 var(--display);letter-spacing:-.03em}
+.sponsors span{font-size:clamp(.95rem,1.35vw,1.45rem);line-height:1.3;color:var(--muted)}
+
+@media screen and (max-aspect-ratio:1/1){
+  .host{display:none}
+  #tracks .pets,.sponsors{grid-template-columns:1fr}
+  #tracks .pets li + li{margin-top:2vh}
+  .sponsors{gap:2vh}
+  .sponsors .mascot{width:20vw}
+  #demos .timer{--d:min(60vw,34vh)}
+  .points li{grid-template-columns:1fr;gap:1.2vh}
+  .points .mascot{width:12vw}
+  .points .faces{gap:2vw}
+}
+</style>
+</head>
+<body>
+
+<main id="deck">
+
+<section class="slide slide--cover" id="cover" data-layout="split" data-section="Welcome" data-chrome="off" data-title="AI HackFest">
+  <div class="split">
+    <div class="text">
+      <div class="eyebrow">A made-up hackathon · Saturday 13 March 2027</div>
+      <h1 class="title"><span>AI HackFest.</span><span>One day.</span><em>One demo.</em></h1>
+      <div class="cover-meta"><span><b>9:30</b> we start</span><span><b>3:30</b> you demo</span></div>
+    </div>
+    <div class="mascots">
+      <i class="mascot m-pentagon" aria-hidden="true"></i>
+      <i class="mascot m-octagon" aria-hidden="true"></i>
+      <i class="mascot m-hexagon" aria-hidden="true"></i>
+      <i class="mascot m-diamond" aria-hidden="true"></i>
+      <i class="mascot m-triangle" aria-hidden="true"></i>
+    </div>
+  </div>
+  <aside class="notes">
+    <p class="live">Up from 9:00, while people find a seat. The first question is always the Wi-Fi: press B. The next press brings you back.</p>
+    <p><b>0:00–0:30.</b> “Good morning! By this afternoon every one of you has shown this room something that works. Let me tell you when.”</p>
+  </aside>
+</section>
+
+<section class="slide" id="deadline" data-layout="statement" data-section="Welcome" data-title="At 3:30 you demo">
+  <div class="eyebrow">The deal</div>
+  <h2 class="title title--wide">At 3:30 you demo. <em>It has to run.</em></h2>
+  <p class="sub" data-step>No slides. No mock-ups. <strong>Three minutes.</strong></p>
+  <div class="host"><i class="pet" data-pose="thinking" aria-hidden="true"></i></div>
+  <aside class="notes">
+    <p><b>0:30–1:00.</b> Say the time, then wait. Space brings the line under it.</p>
+    <p>“Small is fine. Ugly is fine. A slide about it isn’t. Here is how the day gets you there.”</p>
+  </aside>
+</section>
+
+<section class="slide" id="day" data-layout="columns" data-section="Welcome" data-title="The day">
+  <div class="eyebrow">The plan</div>
+  <h2 class="title title--wide">Two sprints, <em>one deadline.</em></h2>
+  <div class="schedule" style="--n:4">
+    <div class="slot"><time>9:00</time><strong>Doors</strong><span>Coffee and Wi-Fi.</span></div>
+    <div class="slot is-now" style="--c:var(--a1)"><time>9:30</time><strong>Kick-off</strong><span>This bit.</span></div>
+    <div class="slot"><time>10:00</time><strong>First sprint</strong><span>Get it running.</span></div>
+    <div class="slot"><time>When we’re ready</time><strong>Morning tea</strong><span>Fifteen minutes.</span></div>
+    <div class="slot"><time>12:00 – 1:00</time><strong>Lunch</strong><span>On the dot.</span></div>
+    <div class="slot"><time>1:00</time><strong>Second sprint</strong><span>Make it good.</span></div>
+    <div class="slot"><time>2:45</time><strong>Feature freeze</strong><span>Only fixes.</span></div>
+    <div class="slot"><time>3:30</time><strong>Demos</strong><span>Three minutes each.</span></div>
+  </div>
+  <aside class="notes">
+    <p><b>1:00–2:00.</b> Point at three blocks and no more: now, lunch, demos.</p>
+    <p>“Lunch is at noon, because the kitchen says so. Morning tea is when you need it. And there is one rule while you build.”</p>
+    <p class="src">Both kinds of break are in this deck: morning tea starts when the presenter gets to it, lunch has fixed times.</p>
+  </aside>
+</section>
+
+<section class="slide" id="stuck" data-layout="statement" data-section="Welcome" data-title="Stuck for ten minutes?">
+  <div class="eyebrow">House rule</div>
+  <h2 class="title title--wide">Stuck for ten minutes? <em>Put a hand up.</em></h2>
+  <p class="sub" data-step>Look for an <strong>orange lanyard.</strong></p>
+  <div class="host">
+    <p class="pet-say">“It worked a minute ago.”</p>
+    <i class="pet" data-pose="facepalm" aria-hidden="true"></i>
+  </div>
+  <aside class="notes">
+    <p><b>2:00–2:30.</b> “Ten minutes, not an hour. Nobody gets points for suffering.” Ask the mentors to wave: they wear the orange lanyards, and they love strange errors.</p>
+    <p>“Now, what will you build? You have three choices.”</p>
+  </aside>
+</section>
+
+<section class="slide" id="tracks" data-layout="columns" data-section="Get going" data-title="Three tracks, pick one">
+  <div class="eyebrow">What to build</div>
+  <h2 class="title title--wide">Three tracks. <em>Pick one.</em></h2>
+  <ol class="pets">
+    <li style="--accent:var(--a1)">
+      <p class="pet-say">“Every. Single. Sunday.”</p>
+      <i class="pet" data-pose="facepalm" aria-hidden="true"></i>
+      <b>Fix a chore</b>
+      <span>You still do it by hand.</span>
+    </li>
+    <li style="--accent:var(--a3)" data-step>
+      <p class="pet-say">“Hi! I made you a thing.”</p>
+      <i class="pet" data-pose="wave" aria-hidden="true"></i>
+      <b>Help one person</b>
+      <span>Somebody you can name.</span>
+    </li>
+    <li style="--accent:var(--a4)" data-step>
+      <p class="pet-say">“But why?” “Why not?”</p>
+      <i class="pet" data-pose="coding" aria-hidden="true"></i>
+      <b>Make us laugh</b>
+      <span>Useless is fine. Boring isn’t.</span>
+    </li>
+  </ol>
+  <aside class="notes">
+    <p><b>2:30–3:30.</b> One line for each track, Space between them. Tell the story of your own worst Sunday chore on the first.</p>
+    <p>“You have the idea? Then don’t build it yet. Write it down.”</p>
+    <p class="src">The host is JK’s Codex pet, from the Community Codex template: <code>data-pet="jk"</code> on <code>&lt;html&gt;</code>. Take it out and the drawn robot hosts the day.</p>
+  </aside>
+</section>
+
+<section class="slide" id="prompt" data-layout="flow" data-section="Get going" data-title="The first prompt is a plan">
+  <div class="eyebrow">Your first ten minutes</div>
+  <h2 class="title title--wide">First prompt: <em>the plan, not the code.</em></h2>
+  <div class="flow">
+    <div class="mock" role="img" aria-label="Drawn illustration of an idea file with four parts: who it is for, what we will see, what to leave out, and when it is done">
+      <div class="mock-title">📝 IDEA.md</div>
+      <div class="mock-sub">One page, in your own words</div>
+      <div class="tiles" style="--n:2">
+        <div class="tile" style="--i:0;--t:#d3e5ef"><em>🙋</em><strong>Who it’s for</strong><span>One person</span></div>
+        <div class="tile is-hit" style="--i:1;--t:#dbeddb"><em>📺</em><strong>What we’ll see</strong><span>At 3:30</span></div>
+        <div class="tile" style="--i:2;--t:#fadec9"><em>✂️</em><strong>Not today</strong><span>Cut it now</span></div>
+        <div class="tile" style="--i:3;--t:#fdecc8"><em>✅</em><strong>Done when</strong><span>It runs twice</span></div>
+      </div>
+    </div>
+    <span class="flow-arrow" aria-hidden="true">→</span>
+    <div class="composer">
+      <div class="composer-mode"><span class="on">Local</span><span>Cloud</span></div>
+      <div class="composer-box">
+        <div class="composer-chips"><span class="composer-chip"><i>›_</i>Codex</span><span class="composer-chip">IDEA.md</span></div>
+        <div class="composer-text" data-type="Read IDEA.md. Ask me three questions. Then plan a demo we can show at 3:30. No code yet." data-ph="Ask Codex to do anything">Read IDEA.md. Ask me three questions. Then plan a demo we can show at 3:30. No code yet.</div>
+        <div class="composer-bar"><span class="plus">+</span><span>Medium ⌄</span><span class="send">↑</span></div>
+      </div>
+      <p class="composer-label"><b>Drawn</b>a sample prompt</p>
+    </div>
+  </div>
+  <aside class="notes">
+    <p><b>3:30–4:30.</b> Let the prompt type itself, then read it aloud once.</p>
+    <p>“Three questions first. It’s the cheapest bug fix you’ll do today. When the plan is good, you hand it to a team.”</p>
+    <p class="src">The idea file and the prompt box are drawn; the prompt is a sample.</p>
+  </aside>
+</section>
+
+<section class="slide" id="team" data-layout="columns" data-section="Get going" data-title="Two of you, three of them">
+  <div class="eyebrow">Your team</div>
+  <h2 class="title title--wide">Two of you. <em>Three of them.</em></h2>
+  <ol class="agents" data-pet="robot" style="--n:3">
+    <li class="agent" style="--accent:var(--a1)">
+      <div class="agent-head">
+        <span class="agent-avatar" aria-hidden="true"><i class="pet"></i></span>
+        <div><strong class="agent-name">Planner</strong><span class="agent-model">big model</span></div>
+      </div>
+      <p class="agent-task">Turns your page into small steps.</p>
+      <ol class="agent-log">
+        <li data-state="thinking">Asking you three questions</li>
+        <li data-state="done" data-step="s1">Plan: four small steps</li>
+      </ol>
+    </li>
+    <li class="agent" style="--accent:var(--a2)">
+      <div class="agent-head">
+        <span class="agent-avatar" aria-hidden="true"><i class="pet"></i></span>
+        <div><strong class="agent-name">Builder</strong><span class="agent-model">fast model</span></div>
+      </div>
+      <p class="agent-task">Builds one step at a time.</p>
+      <ol class="agent-log">
+        <li data-state="queued">Waiting for the plan</li>
+        <li data-state="coding" data-step="s1">Step one: a button</li>
+        <li data-state="coding" data-step="s2">Now the button does something</li>
+        <li data-state="done" data-step="s3">It runs. Ugly, but it runs</li>
+      </ol>
+    </li>
+    <li class="agent" style="--accent:var(--a5)">
+      <div class="agent-head">
+        <span class="agent-avatar" aria-hidden="true"><i class="pet"></i></span>
+        <div><strong class="agent-name">Tester</strong><span class="agent-model">small model</span></div>
+      </div>
+      <p class="agent-task">Clicks through your demo.</p>
+      <ol class="agent-log">
+        <li data-state="queued">Waiting for a button</li>
+        <li data-state="blocked" data-step="s2">The button does nothing</li>
+        <li data-state="done" data-step="s3">Demo path passes, twice</li>
+      </ol>
+    </li>
+  </ol>
+  <aside class="notes">
+    <p><b>4:30–6:00.</b> Space moves the story on: the plan, a button that does nothing, a button that works.</p>
+    <p>“You two decide. They type. If all five of you are typing, something is wrong. Right, your turn.”</p>
+    <p class="src">Drawn: no agents ran. The robots stay robots here because the list has <code>data-pet="robot"</code>.</p>
+  </aside>
+</section>
+
+<section class="slide" id="sentence" data-layout="split" data-section="Get going" data-title="Ten minutes, one sentence">
+  <div class="split split--even">
+    <div class="text">
+      <div class="eyebrow">Your turn · hands on</div>
+      <h2 class="title">Ten minutes. <em>One sentence.</em></h2>
+      <ol class="facts">
+        <li><strong>Find a partner.</strong> Not the one you came with.</li>
+        <li><strong>Pick a track.</strong> Chore, person or laugh.</li>
+        <li><strong>Finish it.</strong> “At 3:30 you will see…”</li>
+      </ol>
+      <p class="hint"><b>No idea?</b>What annoyed you this week?</p>
+    </div>
+    <div class="timer" data-time="10:00"><audio class="cue" src="assets/sample/bell.mp3" preload="none"></audio></div>
+  </div>
+  <aside class="notes">
+    <p class="live">Press Start before you stop talking, then walk the room. Somebody still needs the Wi-Fi? B, and B again.</p>
+    <p><b>6:00–16:00.</b> At zero a bell rings once. Hear two sentences aloud, then let them build.</p>
+    <p class="src">The bell is a CC0 recording from Freesound (docs/images.md). M switches it off. The clock keeps running when you change the slide or show the Wi-Fi.</p>
+  </aside>
+</section>
+
+<section class="slide" id="morning-tea" data-layout="statement" data-section="Break" data-title="Morning tea">
+  <div class="eyebrow">Break</div>
+  <h2 class="title title--wide">Morning tea. <em>Leave the agent running.</em></h2>
+  <div class="breaktime" data-minutes="15"><audio class="cue" src="assets/sample/bell.mp3" preload="none"></audio></div>
+  <div class="host host--side">
+    <p class="pet-say">“Go. I’ve got this.”</p>
+    <i class="pet" data-pose="coding" aria-hidden="true"></i>
+  </div>
+  <aside class="notes">
+    <p class="live">The break starts when this slide opens, whenever that is. ↑ and ↓ move its end to the next five minutes.</p>
+    <p><b>16:00–16:20.</b> “Back at the time in colour. Give your agent something to do first, then go and get a coffee.” Leave the slide up; the bell rings once when it’s time.</p>
+    <p class="src">Dynamic, because a hackathon runs loosely: <code>data-minutes="15"</code> counts from the moment you arrive. The buttons under the times are for you, and in full screen they leave with the mouse pointer.</p>
+  </aside>
+</section>
+
+<section class="slide" id="ugly" data-layout="flow" data-section="Build" data-title="Ugly and running beats pretty and planned">
+  <div class="eyebrow">After tea</div>
+  <h2 class="title title--wide">Ugly and running <em>beats pretty and planned.</em></h2>
+  <ol class="stages">
+    <li data-step="s1"><i class="pin" aria-hidden="true"></i><strong>Ugly</strong><span>It runs on your laptop. Once.</span></li>
+    <li data-step="s2"><i class="pin" aria-hidden="true"></i><strong>Honest</strong><span>Real input, not the one you typed for it.</span></li>
+    <li data-step="s3"><i class="pin" aria-hidden="true"></i><strong>Twice</strong><span>It runs again when somebody watches.</span></li>
+    <li data-step="s4"><i class="pin" aria-hidden="true"></i><strong>Pretty</strong><span>If there is time. There won’t be.</span></li>
+  </ol>
+  <aside class="notes">
+    <p><b>16:20–17:40.</b> Space once for each stage, one sentence each. Pause before the last one.</p>
+    <p>“Most of you want to start at the end. Start at ugly. You have until noon.”</p>
+  </aside>
+</section>
+
+<section class="slide" id="lunch" data-layout="split" data-section="Break" data-title="Lunch">
+  <div class="split split--even">
+    <div class="text">
+      <div class="eyebrow">Lunch</div>
+      <h2 class="title">Lunch. <em>Leave the laptop.</em></h2>
+      <ol class="facts">
+        <li><strong>Where.</strong> The long tables by the windows.</li>
+        <li><strong>Diets.</strong> Every tray has a label.</li>
+        <li><strong>Then.</strong> The second sprint, at one.</li>
+      </ol>
+    </div>
+    <div class="breaktime breaktime--stack" data-from="12:00" data-to="13:00"></div>
+  </div>
+  <aside class="notes">
+    <p><b>17:40–18:00.</b> Say where the food is, and stop talking: nobody listens once they can smell it.</p>
+    <p class="src">Fixed, because the kitchen keeps to a schedule: <code>data-from="12:00" data-to="13:00"</code> shows the same times whenever you get here.</p>
+  </aside>
+</section>
+
+<section class="slide" id="freeze" data-layout="statement" data-section="Build" data-title="Feature freeze">
+  <div class="chapter">
+    <span class="chapter-num" style="font-size:clamp(7rem,21vw,24rem);letter-spacing:-.01em">2:45</span>
+    <div class="text">
+      <div class="eyebrow">Feature freeze</div>
+      <h2 class="title title--small">Nothing new. <em>Only fixes.</em></h2>
+      <p class="sub" data-step>Then say your demo out loud. <strong>Twice.</strong></p>
+    </div>
+  </div>
+  <aside class="notes">
+    <p><b>18:00–18:30.</b> Show this at a quarter to three. Some will groan. Good.</p>
+    <p>“Commit what works. Now make sure it works again. And think about your first ten seconds.”</p>
+  </aside>
+</section>
+
+<section class="slide" id="first-line" data-layout="columns" data-section="Show it" data-title="Open with the thing itself">
+  <div class="eyebrow">Your first ten seconds</div>
+  <h2 class="title title--wide">Don’t explain it. <em>Show it.</em></h2>
+  <div class="versus">
+    <div class="versus-panel">
+      <span class="versus-chip">You start with the stack</span>
+      <p class="versus-body">“So, um, we used a vector database, and then we had some trouble with the login, so…”</p>
+      <p class="versus-verdict"><b>The room</b>is reading the lunch menu again.</p>
+    </div>
+    <div class="versus-panel" data-step="show">
+      <span class="versus-chip">You start with the thing</span>
+      <p class="versus-body">“This is my inbox. <mark>Watch.</mark>”</p>
+      <p class="versus-verdict"><b>The room</b>looks up.</p>
+    </div>
+  </div>
+  <aside class="notes">
+    <p><b>18:30–19:30.</b> Read the first one badly, with every “um”. Space. Say the second one, and stop.</p>
+    <p>“Three minutes is long when you start with the good part. So who decides what is good?”</p>
+    <p class="src">Both openings are made up.</p>
+  </aside>
+</section>
+
+<section class="slide" id="points" data-layout="list" data-section="Show it" data-title="Ten points, five for running">
+  <div class="eyebrow">How we judge</div>
+  <h2 class="title title--wide">Ten points. <em>Half of them for running.</em></h2>
+  <ol class="points">
+    <li style="--accent:var(--m1)">
+      <span class="faces" role="img" aria-label="Five points"><i class="mascot m-pentagon"></i><i class="mascot m-pentagon"></i><i class="mascot m-pentagon"></i><i class="mascot m-pentagon"></i><i class="mascot m-pentagon"></i></span>
+      <span><strong>It runs.</strong><span>Live, in front of us.</span></span>
+    </li>
+    <li style="--accent:var(--m4)" data-step>
+      <span class="faces" role="img" aria-label="Three points"><i class="mascot m-hexagon"></i><i class="mascot m-hexagon"></i><i class="mascot m-hexagon"></i></span>
+      <span><strong>It helps somebody.</strong><span>Tell us who.</span></span>
+    </li>
+    <li style="--accent:var(--m3)" data-step>
+      <span class="faces" role="img" aria-label="Two points"><i class="mascot m-diamond"></i><i class="mascot m-diamond"></i></span>
+      <span><strong>We laughed.</strong><span>On purpose is better.</span></span>
+    </li>
+  </ol>
+  <aside class="notes">
+    <p><b>19:30–20:30.</b> Space for each line. Say “five for running” twice.</p>
+    <p>“No points for the number of agents. No points for the idea you didn’t get to. Who’s first?”</p>
+    <p class="src">The ten points are this made-up event’s own rule, not a measurement.</p>
+  </aside>
+</section>
+
+<section class="slide" id="demos" data-layout="statement" data-section="Show it" data-title="Three minutes, then the bell">
+  <div class="eyebrow">Demo time</div>
+  <h2 class="title title--wide title--center">Three minutes. <em>Then the bell.</em></h2>
+  <div class="timer" data-time="3:00"><audio class="cue" src="assets/sample/bell.mp3" preload="none"></audio></div>
+  <aside class="notes">
+    <p class="live">Start for every team, Reset between them. When the bell rings, clap: that ends any demo kindly.</p>
+    <p><b>20:30–21:00.</b> “The bell isn’t rude. The bell is fair.”</p>
+    <p class="src">The rehearsal clock counts only what the host says, so the demos themselves aren’t in it.</p>
+  </aside>
+</section>
+
+<section class="slide slide--close" id="close" data-layout="split" data-section="Show it" data-chrome="off" data-title="Thank you">
+  <div class="fx" aria-hidden="true">
+    <div class="orb" style="--c:var(--a1);right:8vw;top:-14vh"></div>
+    <div class="orb" style="--c:var(--a3);--size:34vw;right:-8vw;bottom:-16vh;animation-delay:-4s"></div>
+    <div class="sparks" data-n="16"></div>
+  </div>
+  <div class="close-grid">
+    <div class="close-text">
+      <div class="eyebrow">Thank you!</div>
+      <h2 class="title close-title">Go home. <em>Show somebody.</em></h2>
+      <p class="sticker" data-step>It ran. We all saw it ✓</p>
+      <nav class="close-socials" aria-label="Event links">
+        <a href="https://example.com/"><b>Photos</b>example.com</a>
+        <a href="https://github.com/"><b>Code</b>#ai-hackfest</a>
+      </nav>
+    </div>
+    <a class="close-qr" href="https://example.com/slides" data-slides-url>
+      <span class="qr-ring"><span class="qr-card"><img src="assets/qr-slides.png" alt="QR code linking to these slides" loading="lazy"></span></span>
+      <span class="qr-label">Grab the slides</span>
+      <span class="qr-url">example.com/slides</span>
+      <i class="mascot m-pentagon qm1" aria-hidden="true"></i>
+      <i class="mascot m-hexagon qm2" aria-hidden="true"></i>
+      <i class="mascot m-diamond qm3" aria-hidden="true"></i>
+      <i class="mascot m-octagon qm4" aria-hidden="true"></i>
+      <i class="mascot m-triangle qm5" aria-hidden="true"></i>
+    </a>
+  </div>
+  <i class="pet close-pet" data-pose="wave" aria-hidden="true"></i>
+  <aside class="notes">
+    <p><b>21:00–22:00.</b> Prizes, then one ask: “Tonight, show one person what you made. Not the code. The thing.” Space brings the sticker.</p>
+    <p>“The slides are on that code. See you next year!” Leave it up while people pack.</p>
+  </aside>
+</section>
+
+<!-- Presenter extras -->
+
+<section class="slide" id="wifi" data-hidden data-layout="columns" data-section="Extras" data-title="Wi-Fi and slides" style="--accent:var(--a1)">
+  <div class="eyebrow">Get connected</div>
+  <h2 class="title title--wide">Get online. <em>Grab the slides.</em></h2>
+  <div class="cols" style="--n:2;margin-top:5.4vh">
+    <div class="qr">
+      <span class="qr-link" data-qr="WIFI:T:WPA;S:AI HackFest;P:ship-it-by-330;;"><span class="qr-card"><img src="assets/qr-wifi.png" alt="QR code that joins the Wi-Fi" loading="lazy"></span></span>
+      <span class="qr-label">Wi-Fi: AI HackFest</span>
+      <span class="qr-path"><span class="qr-key">Password</span> ship-it-by-330</span>
+    </div>
+    <div class="qr">
+      <a class="qr-link" href="https://example.com/slides"><span class="qr-card"><img src="assets/qr-slides.png" alt="QR code linking to these slides" loading="lazy"></span></a>
+      <span class="qr-label">These slides</span>
+      <span class="qr-path">example.com/slides</span>
+    </div>
+  </div>
+  <aside class="notes">
+    <p class="live">This is the slide on B. It comes up from anywhere in the day, and B, Space or an arrow takes it away again.</p>
+    <p>For everyone who is late, and for the moment a laptop forgets the network. During the demos it’s one key away too.</p>
+    <p class="src"><code>"standby": "wifi"</code> in the config. The network and its password are made up. A real one goes online with the slides, so use the guest network.</p>
+  </aside>
+</section>
+
+<section class="slide" id="sponsors" data-hidden data-layout="columns" data-section="Extras" data-title="The people who paid" style="--accent:var(--a2)">
+  <div class="eyebrow">Our sponsors</div>
+  <h2 class="title title--wide">Clap for <em>the people who paid.</em></h2>
+  <ul class="sponsors">
+    <li><i class="mascot m-octagon" aria-hidden="true"></i><strong>Imaginary Coffee</strong><span>The first four hours.</span></li>
+    <li><i class="mascot m-triangle" aria-hidden="true"></i><strong>Pretend Pizza</strong><span>The hot food at noon.</span></li>
+    <li><i class="mascot m-hexagon" aria-hidden="true"></i><strong>Rubber Duck Supplies</strong><span>For when the mentors are busy.</span></li>
+  </ul>
+  <aside class="notes">
+    <p>Show it once before lunch and once before the demos: pick it from O. All three sponsors are made up.</p>
+    <p class="src">Another good slide for B: <code>"standby": "sponsors"</code>. An event chooses the one that people ask for most, and here that is the Wi-Fi.</p>
+  </aside>
+</section>
+
+</main>
+
+<script src="../../core/deck.js"></script>
+<script src="../../components/components.js"></script>
+</body>
+</html>

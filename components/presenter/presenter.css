@@ -1,6 +1,6 @@
 .slide--presenter{padding:0;display:block;overflow:hidden}
-.presenter-panel{position:relative;z-index:2;height:100%;width:min(56%,860px);padding:6vh 0 8vh 7vw;display:flex;flex-direction:column;justify-content:center}
-.presenter-logo{--rise:1;width:clamp(48px,4.6vw,72px);height:auto;margin-bottom:2vh}
+.presenter-panel{position:relative;z-index:2;height:100%;width:min(56%,860*var(--px,1px));padding:6vh 0 8vh 7vw;display:flex;flex-direction:column;justify-content:center}
+.presenter-logo{--rise:1;width:clamp(48px,4.6vw,72*var(--px,1px));height:auto;margin-bottom:2vh}
 .presenter-name{--rise:1;font-family:var(--display);font-size:clamp(2.2rem,4.2vw,4.4rem);font-weight:var(--title-weight);letter-spacing:var(--tight);line-height:.95;margin:1vh 0 0}
 .presenter-name span{color:var(--muted);font-weight:400}
 .presenter-name b{font-weight:inherit}
@@ -9,7 +9,7 @@
 .presenter-tags{--rise:1;display:flex;flex-wrap:wrap;gap:.6vw;margin-top:2.4vh}
 .presenter-tags span{padding:.55em .85em;border-radius:var(--radius);background:color-mix(in srgb,var(--ink) 6%,transparent);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);font:600 clamp(.8rem,1.05vw,1.15rem)/1 var(--sans)}
 .presenter-tags span:first-child{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
-.presenter-links{--rise:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8vw;max-width:min(620px,38vw);margin-top:2.6vh}
+.presenter-links{--rise:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8vw;max-width:min(620*var(--px,1px),38vw);margin-top:2.6vh}
 .presenter-links a{display:grid;gap:4px;padding:1vh 1vw;text-decoration:none;background:color-mix(in srgb,var(--bg) 60%,transparent);border:1px solid var(--rule);border-radius:var(--radius);font-size:clamp(.9rem,1.2vw,1.25rem);font-weight:600}
 .presenter-links a span{color:var(--accent);font:500 .74rem/1 var(--sans)}
 
@@ -18,10 +18,10 @@
 .presenter-portrait{--rise:1;position:relative;width:min(26vw,40vh);aspect-ratio:1;margin:0;flex:0 0 auto}
 .presenter-portrait img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;border:max(3px,.3vw) solid var(--accent);box-shadow:0 0 0 max(6px,.6vw) color-mix(in srgb,var(--accent) 22%,transparent),0 30px 70px -30px color-mix(in srgb,var(--accent) calc(var(--shot-glow) * 1.5),transparent),var(--drop)}
 .presenter-badge{position:absolute;right:-8%;top:-4%;padding:.7em 1em;border-radius:var(--radius);background:var(--sticker);color:var(--on-sticker);font:800 clamp(1.1rem,1.9vw,2.1rem)/1 var(--display);letter-spacing:-.02em;box-shadow:var(--drop);rotate:3deg}
-.presenter-badge small{display:block;margin-bottom:.3em;font:700 .42em/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;opacity:.8}
+.presenter-badge small{display:block;margin-bottom:.3em;font:700 max(var(--text-floor,0px),.42em)/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;opacity:.8}
 .slide.is-active .presenter-badge{animation:pop .7s cubic-bezier(.34,1.56,.64,1) .6s both}
 .presenter-coins{--rise:1;display:flex;gap:.8vw;margin:0;padding:0;list-style:none}
-.presenter-coins li{display:grid;place-items:center;width:clamp(44px,4vw,64px);aspect-ratio:1;border-radius:50%;background:var(--panel);border:2px solid color-mix(in srgb,var(--accent) 60%,transparent);font:700 clamp(.7rem,.85vw,.95rem)/1 var(--sans);color:var(--ink);box-shadow:var(--drop)}
+.presenter-coins li{display:grid;place-items:center;width:clamp(44px,4vw,64*var(--px,1px));aspect-ratio:1;border-radius:50%;background:var(--panel);border:2px solid color-mix(in srgb,var(--accent) 60%,transparent);font:700 clamp(.7rem,.85vw,.95rem)/1 var(--sans);color:var(--ink);box-shadow:var(--drop)}
 .presenter-focus{--rise:1;width:100%;max-width:30vw;padding:2vh 1.6vw;border-radius:var(--radius);background:var(--panel);border:1px solid var(--rule);border-top:max(3px,.3vw) solid var(--accent);box-shadow:var(--drop)}
 .presenter-focus b{display:block;font:700 clamp(.7rem,.85vw,.92rem)/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
 .presenter-focus strong{display:block;margin-top:1vh;font:var(--title-weight) clamp(1.2rem,1.9vw,2.1rem)/1.1 var(--display);letter-spacing:var(--tight)}

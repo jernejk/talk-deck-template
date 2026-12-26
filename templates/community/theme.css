@@ -22,6 +22,7 @@
   --m4:#00d084;
   --m5:#ff8500;
   --ok:#00d084;
+  --bad:#ff6b6b;
   --signal:#ff8500;
   --on-accent:#000;
   --sticker:#ff8500;
@@ -55,3 +56,5 @@
   --ui-chip-ink:#2563eb;
   --ui-send:#3b82f6;
 }
+/* Room text: the grey in drawn windows reads from the back. */
+:root:where([data-text="room"]){--ui-muted:#696969}

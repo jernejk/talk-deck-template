@@ -1,4 +1,4 @@
-.versus{--rise:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2.4vw;margin-top:3.6vh;max-width:84vw}
+.versus{--rise:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2.4vw;margin-top:3.6vh;max-width:var(--wide,84vw)}
 .versus-panel{--vs:var(--accent);display:flex;flex-direction:column;gap:1.6vh;padding:2.2vh 1.6vw 2.4vh;border-radius:var(--radius);background:var(--panel);border:1px solid var(--rule);border-top:3px solid var(--vs);min-width:0}
 .versus-panel:first-child{--vs:var(--bad,#e5484d)}
 .versus-panel:last-child{--vs:var(--ok)}

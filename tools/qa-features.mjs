@@ -12,7 +12,7 @@ export async function inspectDeck(html, browser) {
           features: [".embed, iframe", "video", ".zoom", ".player"].filter(sel => s.querySelector(sel)),
           scene: !!s.querySelector(".scene iframe.scene-frame"),
           posters: [...s.querySelectorAll("video[poster]")].map(v => v.getAttribute("poster")),
-          qr: !!s.querySelector("a.close-qr, a.qr-link")
+          qr: !!s.querySelector("a.close-qr, a.qr-link, [data-qr]")
         }))
       };
     }, html);
@@ -35,10 +35,11 @@ export function nativeWebkitControlDiagnostic(message) {
 }
 
 // WebKit reports media as "other". A deferred preview can discard the host's
-// speculative load before the framed deck has decoded the same video. Require
+// speculative load before the framed deck has decoded the same video, and
+// Chromium keeps one download when two slides ask for the same bell. Require
 // positive evidence in the owner or its exact resolution preview, never a URL
 // suffix, an arbitrary child frame or merely a successful HTTP response.
-async function decodedVideo(request) {
+async function decodedMedia(request) {
   const owner = request.frame();
   if (owner.isDetached()) return false;
   const type = request.resourceType();
@@ -46,14 +47,16 @@ async function decodedVideo(request) {
   let timer;
   try {
     return await Promise.race([owner.evaluate(url => {
-      const decoded = doc => [...doc.querySelectorAll("video")].some(v => v.currentSrc === url && v.readyState >= 1 && !v.error);
-      if (decoded(document)) return "decoded video metadata";
+      const decoded = doc => [...doc.querySelectorAll("video, audio")].find(m => m.currentSrc === url && m.readyState >= 1 && !m.error)?.localName;
+      const own = decoded(document);
+      if (own) return `decoded ${own} metadata`;
       const preview = document.querySelector("body > iframe.res-frame:only-child")?.contentDocument;
       if (window !== window.top || !preview?.defaultView?.Deck?.current()) return false;
       const expected = new URL(location.href), actual = new URL(preview.URL);
       expected.searchParams.set("framed", "1");
       expected.hash = actual.hash = "";
-      return expected.href === actual.href && decoded(preview) && "decoded video metadata in resolution preview";
+      const there = expected.href === actual.href && decoded(preview);
+      return there && `decoded ${there} metadata in resolution preview`;
     }, request.url()), new Promise(r => { timer = setTimeout(() => r(false), 1000); })]);
   } finally { clearTimeout(timer); }
 }
@@ -71,9 +74,9 @@ export function watchPage(page, where, problems, warnings = [], nativeWebkitCont
     if (!cancelled) return errors.push(`failed: ${request.url()} (${error})`);
     // Preserve evidence if a later navigation replaces the document. Retry at
     // flush only when the cancellation raced ahead of metadata readiness.
-    const early = decodedVideo(request).catch(() => false);
+    const early = decodedMedia(request).catch(() => false);
     requests.push(async () => {
-      const reason = await early || await decodedVideo(request).catch(() => false);
+      const reason = await early || await decodedMedia(request).catch(() => false);
       if (reason) warnings.push({ where, check: "expected-request-cancellation", message: `${reason}: cancelled ${request.url()} (${error})` });
       else errors.push(`failed: ${request.url()} (${error})`);
     });

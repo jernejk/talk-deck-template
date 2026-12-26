@@ -56,3 +56,4 @@ Do not change the deck. It keeps its own copy of the library. Tell the user that
 - The user agreed on the list of widgets and fixes.
 - Each new component has a pattern, a row in `docs/components.md`, and a row in `docs/slides.md` for its pattern.
 - `npm run build -- --check` passes, and QA reports no problems in every template.
+- The parts that people will notice have a page in `changes/`, as `changes/README.md` says.

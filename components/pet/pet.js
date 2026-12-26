@@ -5,7 +5,7 @@ let timer = 0;
 Deck.use({
   name: "pet-walk",
   enter(slide, deck) {
-    if (!deck.config.petWalk) return;
+    if (!deck.config.petWalk || slide !== deck.talk()) return;
     if (!walker) {
       walker = document.createElement("i");
       walker.className = "pet pet-walk";

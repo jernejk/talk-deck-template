@@ -18,7 +18,7 @@ In the template repo, run the `npm run` commands from the repo root. `<deck>` is
 2. Crop out the tab strip and URL bar, sidebars with chat or project titles, avatars, emails, IDs and private prices.
 3. Pick a pattern that holds a picture: the `media`, `gallery` and `full-bleed` layouts in `docs/agent-index.md`.
 4. Give each picture a caption label from `docs/images.md`, for example `<figcaption><b>Real run</b>names hidden</figcaption>`.
-5. Write alt text that says what the picture shows.
+5. Write alt text that says what the picture shows, and keep `loading="lazy"` on every `<img>` after the first slide.
 
 ## Drawn illustrations
 

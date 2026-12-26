@@ -52,6 +52,8 @@ List every claim the deck makes and where it came from. The audience can't tell 
 
 Arrow keys, Space or PageDown move forward, including step reveals. Left or PageUp goes back. N toggles notes, O opens the overview, H toggles extras, C jumps to the close, T opens the rehearsal timer, Home goes to the title and F requests fullscreen (use the browser menu if it's denied). Click any screenshot to enlarge it, and Esc to close. Each slide's footer shows "● Live: …" where a switch is possible.
 
+**B shows** the slide with the link to the repo, because somebody always asks for it again. Shift+B is the black screen.
+
 ## Before the talk
 
 1. Keep the complete exported deck and assets locally, then walk through every demo with the network disabled, including cold video playback and reverse steps. Opening the cover does not cache lazy clips or embeds. Rehearse native portrait → landscape → portrait on a phone; verify the local fallbacks when a live app is unavailable.

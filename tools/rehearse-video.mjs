@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { loadPictures } from "./lib.mjs";
 
 const viewport = { width: 1920, height: 1080 };
 const swiftMuxer = fileURLToPath(new URL("./rehearse-mux.swift", import.meta.url));
@@ -46,6 +47,7 @@ export async function openRehearsalDeck(index) {
     })).catch(() => null);
     if (!ready) throw new Error("The slide engine did not start. Check that the deck opens locally and loads its engine files.");
     await ready.evaluate(() => document.fonts.ready);
+    await loadPictures(ready);
     const { html, groups } = await ready.evaluate(() => {
       const slides = [...document.querySelectorAll("section.slide")];
       return {

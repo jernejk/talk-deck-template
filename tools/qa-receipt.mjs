@@ -31,27 +31,29 @@ export async function assertOutputBoundary(output, inputs, exact = []) {
 
 export async function snapshot(paths, { examples } = {}) {
   const files = [];
-  async function walk(path, label, ancestors = new Set()) {
+  async function walk(root, path, label, ancestors = new Set()) {
     let info;
     try { info = await lstat(path); }
     catch (e) { if (e.code !== "ENOENT") throw e; files.push({ path: label, missing: true }); return; }
     if (info.isSymbolicLink()) {
       const target = await realpath(path);
       if (ancestors.has(target)) throw new Error(`Fingerprint symlink cycle at ${path}.`);
-      await walk(target, label, new Set([...ancestors, target]));
+      await walk(root, target, label, new Set([...ancestors, target]));
     } else if (info.isDirectory()) {
       if (examples && within(examples, label) && basename(label) === "rehearsal") return;
       files.push({ path: label + "/", directory: true });
+      // What npm run pdf and inline write beside a deck isn't part of it. Deeper down such a file is the deck's own.
+      const beside = label === root || dirname(label) === examples ? ["slides.pdf", "standalone.html"] : [];
       for (const name of (await readdir(path)).sort()) {
-        if ([".git", "node_modules", ".DS_Store"].includes(name)) continue;
-        await walk(join(path, name), join(label, name), ancestors);
+        if ([".git", "node_modules", ".DS_Store", ...beside].includes(name)) continue;
+        await walk(root, join(path, name), join(label, name), ancestors);
       }
     } else if (info.isFile()) {
       const bytes = await readFile(path);
       files.push({ path: label, ...(path !== label ? { target: path } : {}), bytes: bytes.length, sha256: hash(bytes) });
     }
   }
-  for (const path of [...new Set(paths.map(p => resolve(p)))].sort()) await walk(path, path);
+  for (const path of [...new Set(paths.map(p => resolve(p)))].sort()) await walk(path, path, path);
   return { digest: hash(files), files };
 }
 

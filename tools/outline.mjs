@@ -2,7 +2,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { attributes, htmlTags } from "./qa-scope.mjs";
-import { copyAssets, coverTitleHtml, deckIndex, esc, fail, patterns, plainTitle, retime, routeTable, sectionsOf, slideSections, uniqueId, withId } from "./lib.mjs";
+import { initLedger, patternSamples, planLedger, usesNumbers } from "./numbers-lib.mjs";
+import { SAMPLE_ADDRESS, configTags, copyAssets, coverTitleHtml, deckAddress, deckIndex, esc, fail, parseConfig, patterns, plainTitle, retime, routeTable, sectionsOf, slideSections, slidesQr, uniqueId, withAddress, withId } from "./lib.mjs";
 
 const USAGE = `Usage: npm run outline -- <deck> <outline.json> [--dry-run] [--force]
 
@@ -48,7 +49,7 @@ let html = await readFile(index, "utf8");
 // Identify the owned region before planning any writes. A second deck or an
 // unmatched main makes the replacement unsafe.
 let openMain, boundary, headEnd, openDeckStart;
-const configs = [], titles = [];
+const configs = configTags(html), titles = [];
 for (const tag of htmlTags(html)) {
   if (tag.namespace !== "html" || tag.inert) continue;
   if (tag.closing && tag.name === "head" && !openMain && !boundary) headEnd = tag.start;
@@ -66,7 +67,6 @@ for (const tag of htmlTags(html)) {
       openMain = null;
     }
   }
-  if (!tag.closing && tag.name === "script" && attributes(tag.tag).get("id") === "deck-config") configs.push(tag);
   if (!tag.closing && tag.name === "title") titles.push(tag);
 }
 if (openMain || !boundary) fail(index + ' needs a matching <main id="deck">…</main>.');
@@ -74,7 +74,8 @@ if (configs.length > 1 || configs.some(tag => tag.start >= boundary.start && tag
   fail(index + " has ambiguous #deck-config markup.");
 }
 const configTag = configs[0];
-const config = configTag ? JSON.parse(html.slice(configTag.end, configTag.contentEnd)) : {};
+let config;
+try { config = parseConfig(configTag && html.slice(configTag.end, configTag.contentEnd)); } catch (error) { fail(`Nothing changed: ${error.message}`); }
 const existing = slideSections(html);
 
 const entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
@@ -100,8 +101,10 @@ const plan = outline.slides.map(s => {
   return { id, pattern, slide, shown, section, renamed: s.id && s.id !== id ? s.id : null, seconds: s.minutes === undefined ? undefined : Math.round(s.minutes * 60) };
 });
 let slides = retime(plan.map(p => p.slide), plan.map(p => p.seconds));
-// Keep what npm run new filled in on the slides being replaced: event, speaker, date and the close slide's link.
-for (const key of ['data-fill="event">', 'data-fill="speaker">', 'data-fill="date">', '<a class="close-qr" href="', '<span class="qr-url">']) {
+// Keep what npm run new filled in on the slides being replaced: event, speaker, date and the slides' address.
+const address = deckAddress(html);
+if (address) slides = slides.map(s => withAddress(s, address));
+for (const key of ['data-fill="event">', 'data-fill="speaker">', 'data-fill="date">']) {
   const at = html.indexOf(key);
   if (at < 0) continue;
   const value = html.slice(at + key.length).match(/^[^<"]*/)[0];
@@ -117,6 +120,8 @@ for (let i = 1; i < main.length; i++) {
   const [a, b] = [main[i - 1], main[i]];
   if (a.pattern.layout === b.pattern.layout) warnings.push(`Slides ${a.n} and ${b.n} (#${a.id}, #${b.id}) are both "${a.pattern.layout}". Neighbours read better in different layouts (docs/slides.md, Layouts).`);
 }
+const sampled = plan.filter((_, i) => SAMPLE_ADDRESS.test(slides[i])).map(p => `#${p.id}`);
+if (sampled.length) warnings.push(`${sampled.join(", ")}: still the sample address, example.com/slides. Put the slides' own there, and into assets/qr-slides.png.`);
 const total = clockOf(main.at(-1)?.html ?? "")?.[1] ?? "0:00";
 const duration = outline.duration ?? total;
 const secs = c => +c.split(":")[0] * 60 + +c.split(":")[1];
@@ -125,6 +130,12 @@ if (secs(total) > secs(duration)) warnings.push(`The clocks run to ${total}, pas
 config.title = outline.title ? plainTitle(outline.title) : config.title;
 config.duration = duration;
 config.sections = { ...sectionsOf(slides), ...config.sections };
+// B keeps its slide. If these slides don't have it any more, or none was chosen, a pattern made for the B key takes its place, such as wifi.
+const { standby } = config;
+if (standby !== "black" && !plan.some(p => p.id === standby)) {
+  config.standby = plan.find(p => p.pattern.standby)?.id;
+  if (standby) warnings.push(`B showed #${standby}, which isn't in the outline. Now it shows ${config.standby ? `#${config.standby}` : "the black screen, so ask the presenter"}.`);
+}
 if (outline.agenda === true || Array.isArray(config.agenda)) {
   // Same parts the agenda component would pick: each section in slide order, except Welcome and slot-0 sections.
   const parts = [];
@@ -137,6 +148,9 @@ if (outline.agenda === true || Array.isArray(config.agenda)) {
   config.agenda = parts;
 }
 
+const sample = slides.some(usesNumbers) ? await patternSamples(plan.map(p => p.pattern.name)) : null;
+const { errors: ledgerErrors } = sample ? await planLedger(index, sample, slides.join("\n")) : { errors: [] };
+if (ledgerErrors.length) fail(`Nothing changed: the numbers of these slides can't go into this deck's ledger yet.\n  ${ledgerErrors.join("\n  ")}`);
 if (existing.length && !o.force && !o["dry-run"]) fail(`${index} already has ${existing.length} slides. Pass --force to replace them with the outline, or --dry-run to see the plan.`);
 
 console.log(`${o["dry-run"] ? "Plan for" : "Writing"} ${index}:`);
@@ -171,6 +185,8 @@ for (const edit of edits.sort((a, b) => b.start - a.start)) {
 }
 await writeFile(index, html);
 const copied = await copyAssets(slides.join("\n"), dirname(index));
+if (!await slidesQr(dirname(index), slides.join("\n"), address)) process.exitCode = 1;
+if (sample) await initLedger(index, sample);
 
 const route = routeTable(slides);
 console.log(`\nWrote ${slides.length} slides${copied.length ? `, with ${copied.join(", ")}` : ""}. Route table for PRESENTER.md:\n`);

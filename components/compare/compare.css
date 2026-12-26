@@ -1,6 +1,13 @@
-.compare{--rise:1;width:100%;margin-top:2.4vh;border-collapse:separate;border-spacing:0;font-size:clamp(.72rem,1vw,1.08rem);line-height:1.3;background:var(--panel);border:1px solid var(--rule);border-radius:14px;overflow:hidden}
-.compare th,.compare td{padding:1.1vh .9vw;text-align:left;vertical-align:top;border-top:1px solid var(--rule)}
+.compare{--rise:1;width:100%;margin-top:2.4vh;border-collapse:separate;border-spacing:0;font-size:var(--cell-text,clamp(.72rem,1vw,1.08rem));line-height:1.3;background:var(--panel);border:1px solid var(--rule);border-radius:14px;overflow:hidden}
+.compare th,.compare td{padding:var(--cell-pad,1.1vh .9vw);text-align:left;vertical-align:top;border-top:1px solid var(--rule)}
 .compare thead th{border-top:0;background:var(--panel-2);font-weight:600;font-size:1.05em}
-.compare tbody th{width:13%;color:var(--muted);font-weight:600}
-.compare .is-hero{background:color-mix(in srgb,var(--ok) 8%,transparent)}
+.compare tbody th{width:var(--row-head,13%);color:var(--muted);font-weight:600}
+.compare .is-hero{background:color-mix(in srgb,var(--ok) var(--hero,8%),transparent)}
 .compare .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.compare .is-total :is(th,td){border-top:2px solid color-mix(in srgb,var(--ink) 45%,transparent);color:var(--ink);font-weight:700}
+/* Room text: a stronger tint, the source right under the table, and larger type while the table has at most five rows of four. */
+@media (min-aspect-ratio:1/1) and (min-height:501px){
+  :where(:root[data-text="room"]) .compare{--hero:14%}
+  :where(:root[data-text="room"]) .compare:where(:not(:has(tbody tr:nth-child(6),tr > :nth-child(5)))){--cell-text:.87rem;--cell-pad:1.8vh 1.2vw;--row-head:17%}
+  :where(:root[data-text="room"]) .compare + .srcline{position:static;margin-top:2.2vh}
+}

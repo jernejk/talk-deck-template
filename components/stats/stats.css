@@ -1,6 +1,8 @@
 .stats{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:2.6vh 2vw;margin-top:3.6vh;max-width:var(--w,40vw)}
 .stat{--rise:1;border-top:2px solid var(--accent);padding-top:1.4vh}
 .stat strong{display:block;font:var(--title-weight) clamp(1.8rem,3.4vw,3.8rem)/1 var(--display);letter-spacing:-.04em;color:var(--accent);font-variant-numeric:tabular-nums}
+.stat--big{margin:1vh 0 2vh;border-top:0;padding-top:0}
+.stat--big strong{width:max-content;font-size:var(--size,min(22vw,44vh));line-height:.86;margin-left:-.025em}
 .stat > span{display:block;margin-top:.8vh;font-size:clamp(.9rem,1.25vw,1.35rem);color:var(--muted);line-height:1.3}
 
 .counters{--rise:1;display:flex;gap:2.6vw;margin-top:3.4vh}

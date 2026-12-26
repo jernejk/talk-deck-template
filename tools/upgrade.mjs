@@ -2,7 +2,7 @@ import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } 
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
-import { REPO, SCENE_RUNTIME, exists, fail, inside, vendorLib, writeTooling } from "./lib.mjs";
+import { REPO, SCENE_RUNTIME, docsBase, exists, fail, inside, vendorLib, writeTooling } from "./lib.mjs";
 
 const USAGE = `Usage: npm run upgrade -- <standalone deck folder> [--write]
 
@@ -78,7 +78,10 @@ async function upgrade(fresh) {
   const pkgPath = join(target, "package.json");
   const pkg = await exists(pkgPath) ? JSON.parse(await readFile(pkgPath, "utf8")) : { name: basename(target), private: true };
   const ours = JSON.parse(await readFile(join(fresh, "package.json"), "utf8"));
-  const nextPkg = { ...pkg, type: ours.type, scripts: { ...pkg.scripts, ...ours.scripts }, devDependencies: { ...pkg.devDependencies, ...ours.devDependencies } };
+  // A command that differs from this repo's is the owner's and stays: so far each of ours has only ever had one form,
+  // node tools/<name>.mjs. If one of them ever changes, its old form has to be replaced here.
+  const own = Object.entries(pkg.scripts ?? {}).filter(([name, run]) => Object.hasOwn(ours.scripts, name) && run !== ours.scripts[name]);
+  const nextPkg = { ...pkg, type: ours.type, scripts: { ...pkg.scripts, ...ours.scripts, ...Object.fromEntries(own) }, devDependencies: { ...pkg.devDependencies, ...ours.devDependencies } };
   const pkgChanged = JSON.stringify(pkg) !== JSON.stringify(nextPkg);
 
   const ignorePath = join(target, ".gitignore");
@@ -97,9 +100,12 @@ async function upgrade(fresh) {
   if (added.length) console.log(`  ${added.length} new file(s), for example ${added.slice(0, 4).join(", ")}`);
   if (lib.length) console.log(`  ${lib.length} changed file(s) in site/lib/:\n${lib.map(f => `    ${f}`).join("\n")}`);
   if (other.length) console.log(`  ${other.length} changed file(s) elsewhere: ${other.join(", ")}`);
-  if (pkgChanged) console.log("  package.json: scripts and devDependencies from this repo; the name and other keys stay");
+  if (pkgChanged) console.log("  package.json: the scripts it lacks and this repo's devDependencies; everything else stays");
+  for (const [name] of own) console.log(`  package.json: "${name}" stays as you wrote it. This repo has one too: ${ours.scripts[name]}`);
   if (ignoreAdd.length) console.log(`  .gitignore: adds ${ignoreAdd.join(", ")}`);
   if (links.length) console.log(`  new link(s): ${links.join(", ")}`);
+  const docs = await docsBase();
+  if (docs) console.log(`\nWhat is new, version by version, with films of the bigger changes: ${docs}changes/README.md`);
 
   if (!o.write) {
     console.log(`\nNothing changed. Changed files are replaced, so copy out any edits you made to them in this deck.

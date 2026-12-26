@@ -1,4 +1,4 @@
-.qmap{--rise:1;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:1.2vh .9vw;height:var(--h,54vh);max-width:84vw;margin-top:3.6vh}
+.qmap{--rise:1;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:1.2vh .9vw;height:var(--h,54vh);max-width:var(--wide,84vw);margin-top:3.6vh}
 .qmap-x,.qmap-y{display:flex;justify-content:space-between;margin:0;font:500 clamp(.7rem,.92vw,1rem)/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .qmap-x{grid-area:2/2}
 .qmap-y{grid-area:1/1;writing-mode:vertical-rl;rotate:180deg}

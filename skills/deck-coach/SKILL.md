@@ -16,6 +16,7 @@ Ask once, in one message, for what only the presenter has. Then build. Use clear
 - Their current title, logos, a portrait, socials and the slides URL.
 - Real numbers, real stories and the joke that they like to tell.
 - The demos: what is live, what is recorded, and what you can simulate.
+- The breaks, if there are any: fixed times, or a length that starts when the presenter gets there.
 - The look: a template, a brand, or a deck or site that they like.
 
 ## Show a draft
@@ -26,6 +27,8 @@ Ask once, in one message, for what only the presenter has. Then build. Use clear
    - Does the hook land?
    - Which slide drags?
    - What do only you know that is missing?
+
+   And one more, if the config has no `standby` yet: **what should B show?** Black, or a slide in front of the talk that the room may need at any moment. Offer the two or three ideas from `docs/standby.md` that fit this event: the Wi-Fi and the link for a hackathon, the thank-you slide with its QR code for questions, the sponsors, lunch.
 4. If someone watches the work as it happens, post screenshots as you go.
 
 ## Take feedback
@@ -51,6 +54,7 @@ For a second opinion, ask a model from a different lab to read the contact sheet
 
 - Check the deck where it will be shown: the projector size (`?res=1920x1080`), and the presenter's phone if they will present or share from it.
 - Each live beat has a screenshot and a reset step in `PRESENTER.md` (`deck-demo`).
+- The presenter has chosen what B shows, tried it once, and `"standby"` in the config says it (`"black"` is a choice too).
 - Rehearse with the T timer. Write in `PRESENTER.md` which slides to skip if the talk runs long.
 - Publish only after a clear yes (`deck-publish`).
 

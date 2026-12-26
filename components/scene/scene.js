@@ -24,8 +24,10 @@ const markers = fig => [...fig.querySelectorAll(".scene-step")];
 const shown = fig => fig.querySelectorAll(".scene-step.is-shown").length;
 const info = fig => { let s = state.get(fig); if (!s) state.set(fig, s = {}); return s; };
 const isReady = fig => info(fig).ready === true;
-const resting = () => document.documentElement.classList.contains("is-resting");
-const reduced = () => deckApi?.reducedMotion() ?? false;
+// With the whole deck, or behind the standby slide that B put in front.
+const resting = fig => document.documentElement.classList.contains("is-resting") || Boolean(fig.closest(".is-behind"));
+// A picture of the slide in the presenter window (backstage) never moves.
+const reduced = fig => fig.ownerDocument !== document || (deckApi?.reducedMotion() ?? false);
 
 /* Messages count only from the frame's own window and from the origin the deck loaded: over http(s), a scene that
    redirects to another origin is refused. A file:// deck and a single-file deck (data: scenes) have opaque origins,
@@ -37,8 +39,11 @@ function originOf(url) {
 const trusted = (s, origin) => s.url !== undefined && (s.origin === null ? origin === "null" || origin === "file://" : origin === s.origin);
 
 function post(fig, { type, ...msg }) {
-  const frame = frameOf(fig), s = info(fig);
-  if (frame?.contentWindow && s.ready) frame.contentWindow.postMessage({ deckScene: type, ...msg }, s.origin ?? "*");
+  const to = frameOf(fig)?.contentWindow, s = info(fig), view = fig.ownerDocument.defaultView;
+  if (!to || !s.ready) return;
+  // A scene listens only to the window it sits in, so in a picture of the slide that window has to be the sender.
+  const send = view === window ? (to, ...rest) => to.postMessage(...rest) : view.sceneSend ??= view.Function("to", "...rest", "to.postMessage(...rest)");
+  send(to, { deckScene: type, ...msg }, s.origin ?? "*");
 }
 
 function theme(fig) {
@@ -141,7 +146,7 @@ function nextSlide(slide) {
 function onMessage(e) {
   const d = e.data;
   if (!d || typeof d !== "object" || typeof d.deckScene !== "string") return;
-  const frame = [...document.querySelectorAll("iframe.scene-frame")].find(f => f.contentWindow === e.source);
+  const frame = [...e.currentTarget.document.querySelectorAll("iframe.scene-frame")].find(f => f.contentWindow === e.source);
   if (!frame) return;
   const fig = frame.closest(".scene"), slide = fig.closest(".slide"), s = info(fig);
   if (!trusted(s, e.origin)) return;
@@ -158,11 +163,11 @@ function onMessage(e) {
   if (d.steps !== want) console.error(`Scene ${frame.dataset.src} has ${d.steps} steps, but its figure gives it ${want}: set data-steps="${d.steps}" on the figure.`);
   const on = slide.classList.contains("is-active");
   theme(fig);
-  post(fig, { type: "motion", reduced: reduced() });
-  post(fig, { type: "rest", on: resting() });
+  post(fig, { type: "motion", reduced: reduced(fig) });
+  post(fig, { type: "rest", on: resting(fig) });
   post(fig, { type: "active", on });
   // A forward press made while the frame was loading: open one step short, then play that press.
-  const n = shown(fig), play = on && s.pending && n > 0 && !reduced();
+  const n = shown(fig), play = on && s.pending && n > 0 && !reduced(fig);
   s.pending = false;
   if (play) {
     post(fig, { type: "step", step: n - 1, instant: true });
@@ -200,12 +205,18 @@ Deck.use({
       if (info(fig).stepsOff) dropUnseen(fig);
       load(fig);
       theme(fig);
-      post(fig, { type: "motion", reduced: reduced() });
-      post(fig, { type: "rest", on: resting() });
+      post(fig, { type: "motion", reduced: reduced(fig) });
+      post(fig, { type: "rest", on: resting(fig) });
       post(fig, { type: "active", on: true });
       sync(fig, true);
     });
     figures(nextSlide(slide)).forEach(load);
+  },
+  // The copy's own window hears its scene. It loads once, then only follows the steps. Paper can't wait for a frame.
+  still(slide) {
+    if (slide.ownerDocument === document) return;
+    slide.ownerDocument.defaultView.addEventListener("message", onMessage);
+    figures(slide).forEach(fig => { load(fig); sync(fig, true); });
   },
   leave(slide) {
     figures(slide).forEach(fig => { info(fig).pending = false; post(fig, { type: "active", on: false }); });
@@ -226,6 +237,6 @@ Deck.use({
   },
   // Rest and wake reach every loaded frame, not only the open slide's, so a preloaded neighbour never keeps resting.
   rest() { figures(document).forEach(fig => post(fig, { type: "rest", on: true })); },
-  wake() { figures(document).forEach(fig => post(fig, { type: "rest", on: false })); },
+  wake() { figures(document).forEach(fig => post(fig, { type: "rest", on: resting(fig) })); },
   motion(reduced) { figures(document).forEach(fig => post(fig, { type: "motion", reduced })); }
 });
