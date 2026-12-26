@@ -18,7 +18,7 @@ Speaker notes ship in the public HTML, so private links, IDs and anything you wo
 
 1. **Name and date:** the cover, `brand` and `title` in the config.
 2. **Wi-Fi:** `swift tools/qr.swift 'WIFI:T:WPA;S:<name>;P:<password>;;' <deck>/assets/qr-wifi.png`, then the same text in `data-qr` and on the slide `wifi`. The password goes online with the slides, so use the guest network.
-3. **The link to the slides:** a new `assets/qr-slides.png`, then the link and `.qr-url` on `close` and `wifi`.
+3. **The link to the slides:** a new `assets/qr-slides.png`, then the link on `close` and `wifi`, and the address under both codes.
 4. **The times:** the slides `day`, `lunch` and `freeze`, and 3:30 on `cover`, `deadline`, `prompt` and `sentence`. Morning tea needs none.
 5. **The host:** the pet is JK's own Codex pet. Take `data-pet="jk"` off `<html>` and the drawn robot hosts the day, or bring your own (`docs/styles.md`, "The pet").
 

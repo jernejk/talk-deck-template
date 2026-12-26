@@ -3,7 +3,7 @@ import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { execFileSync } from "node:child_process";
 import { initLedger, patternSamples, usesNumbers } from "./numbers-lib.mjs";
-import { REPO, copyAssets, coverTitleHtml, deckHtml, esc, exists, fail, inside, libPrefix, patterns, plainTitle, retime, routeTable, slideSections, templates, uniqueId, vendorLib, withAddress, withId, writeTooling } from "./lib.mjs";
+import { REPO, addressOf, copyAssets, coverTitleHtml, deckHtml, esc, exists, fail, inside, libPrefix, patterns, plainTitle, retime, routeTable, slideSections, templates, uniqueId, vendorLib, withAddress, withId, writeTooling } from "./lib.mjs";
 
 const USAGE = `Usage: npm run new -- <dir> --title "Big words.|Real demos.|*Honest fallbacks.*" [options]
 
@@ -60,7 +60,7 @@ slides = slides.map(html => {
   for (const [key, value] of Object.entries({ event: o.event, speaker: o.speaker, date: o.date })) {
     if (value) s = s.replace(new RegExp(`(data-fill="${key}">)[^<]*`, "g"), (_, a) => a + esc(value));
   }
-  return url ? withAddress(s, url) : s;
+  return url ? withAddress(s, addressOf(url)) : s;
 });
 
 slides = retime(slides);

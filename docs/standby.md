@@ -36,9 +36,9 @@ Put the answer into `"standby"` and write it down in `PRESENTER.md`. Until the c
 
 ### How it behaves
 
-- **B**, or the full stop that the black-screen button of a clicker sends, shows the slide with all its steps. B, Space, an arrow key, a swipe or Esc takes it away, and does nothing else.
-- **The talk stays where it was:** the slide, the step, the clock, the notes and the page number. What moves or plays on its slide rests meanwhile. Only the bell of a timer or a break still rings.
-- Links and buttons on the slide in front work.
+- **B**, or the full stop that the black-screen button of a clicker sends, shows the slide with all its steps. B, Space, → or ←, a swipe or Esc takes it away, and does nothing else.
+- **The talk stays where it was:** the slide, the step, the clock, the notes and the page number. Films, sounds and looping motion on its slide wait meanwhile. Only the bell of a timer or a break still rings.
+- Links and buttons on the slide in front work. Its film or music stops when it goes.
 - **Shift+B is always the black screen**, also over that slide.
 - The presenter window (S) shows both slides, and has a button with the slide's name that does the same as B. So do the slide list (O), the counter's jump list and Options.
 - While the talk is on that very slide, B does nothing.
@@ -61,8 +61,10 @@ A break slide says until when. `break` and `lunch` are ready to use; both are bu
 
 **When it starts.** The minute you arrive on the slide. One that you only pass, in less than 20 seconds, doesn't start. A break that runs keeps its times when you go to another slide, press B or reload the page. Ten minutes after its end, arriving starts the next one.
 
-**When it ends.** The bar has run out, the slide says “Time’s up”, and a bell rings if there is one inside: `<audio class="cue" src="assets/bell.mp3" preload="none"></audio>`. M switches it off. In full screen the display stays awake for the whole break.
+**When it ends.** The bar has run out, the slide says “Time’s up”, and a bell rings if there is one inside: `<audio class="cue" src="assets/bell.mp3" preload="none"></audio>`. It rings once, while the talk is on the break's slide, also behind B; it doesn't ring over another slide you went on to. M switches it off. In full screen the display stays awake for the whole break.
 
 **How the times look.** As the deck's language writes them: `lang="en-AU"` says 1:00 pm, `lang="en-GB"` 13:00. A plain `en` follows your computer, and `data-clock="24"` or `"12"` decides it. `.breaktime--stack` puts the two times under each other, for a column.
+
+**For a minute or two** take the exercise timer (`.timer`): it counts seconds from the press, while a break goes by the minutes on the clock.
 
 **On phones and on paper.** A phone in the audience can't know when you arrived, so it shows how long the break is; so do print and the PDF. A fixed break shows its times everywhere.

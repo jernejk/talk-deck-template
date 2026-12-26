@@ -80,12 +80,15 @@
     openDialog: (dialog, invoker) => openDialog(dialog, invoker),
     control: opts => control(opts),
     reducedMotion,
-    mediaVisible
+    mediaVisible,
+    ownsKeys: el => Boolean(isOwnedByControl(el)),
+    forget: media => { held = held.filter(m => m !== media); }
   };
 
   // preload="none" is only a hint. Keep URLs out of reach of the parser
   // until the first reveal, then let native controls and plugins share one load.
-  function mediaVisible(el, slide = current()) {
+  function mediaVisible(el, slide) {
+    if (!(slide instanceof Element)) slide = current(); // in filter(deck.mediaVisible) the second argument is a number
     // A fold also has a manual reveal path. Its toggle handler removes inert
     // without advancing the slide, while step-hide always takes precedence.
     return el.closest(".slide") === slide &&
@@ -451,6 +454,7 @@
     }
     copy._parts = slide._parts;
     copy.classList.add("is-active");
+    copy.classList.remove("is-behind"); // copied while B covered the talk
     pose(copy, shown);
   }
 
@@ -859,6 +863,7 @@
     setSlideActive(slide, false);
     prepareNear();
     leave(slide);
+    slide.querySelectorAll("audio").forEach(sound => sound.pause()); // music for the break
     if (activation !== version) return;
     (cameFrom?.isConnected ? cameFrom : talk).focus({ preventScroll: true });
     announce();
@@ -964,7 +969,7 @@
 
     window.addEventListener("hashchange", () => {
       const target = slideFromHash();
-      if (target && target !== current()) goTo(target, { updateHash: false });
+      if (target && (deck.over || target !== deck.active)) goTo(target, { updateHash: false });
     });
   }
 
@@ -1176,7 +1181,7 @@
     sizeButtons();
     decorate();
     if (CONFIG.standby) {
-      deck.standby = deck.all.find(slide => slide.id === CONFIG.standby) || null;
+      deck.standby = CONFIG.standby !== "black" && deck.all.find(slide => slide.id === CONFIG.standby) || null;
       if (!deck.standby && CONFIG.standby !== "black") console.warn(`"standby": no slide has the id "${CONFIG.standby}", so B shows the black screen.`);
       if (deck.standby) ui.standbyBtn = control({ label: deck.standby.dataset.title || "Standby slide", key: "b", yields: true, pressed: false, action: () => cover() });
     }
@@ -1189,7 +1194,7 @@
         if (v instanceof HTMLVideoElement && !v.closest(".player,.video") && !mediaVisible(v)) v.pause();
       }, true);
       slide.querySelectorAll("details").forEach(fold => fold.addEventListener("toggle", () => {
-        if (slide === deck.active) syncMedia(slide);
+        if (slide === current()) syncMedia(slide);
       }));
     });
     wire();

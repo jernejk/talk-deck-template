@@ -8,7 +8,7 @@ let sound = !phone, button = null, deck = null;
 const CLOCK = ".timer, .breaktime";
 const cues = slide => [...slide.querySelectorAll("audio.cue")];
 const onStep = slide => cues(slide).filter(a => !a.closest(CLOCK));
-const stop = a => { a.pause(); a.currentTime = 0; };
+const stop = a => { a.pause(); a.currentTime = 0; deck.forget(a); }; // B doesn't bring it back either
 // Loading inside a press is also what lets Safari play the sound later without one, when a timer ends.
 const ready = slide => { if (sound) cues(slide).filter(a => a.paused).forEach(a => { a.load(); a.preload = "auto"; }); };
 

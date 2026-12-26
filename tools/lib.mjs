@@ -66,12 +66,13 @@ export const coverTitleHtml = text => text.split("|").map(part => {
   return `<span>${esc(t).replace(/\*([^*]+)\*/g, "<em>$1</em>")}</span>`;
 }).join("");
 
-// The slides' address in the patterns is a sample. This puts the deck's own in its place, in the links and in the text.
-export const withAddress = (html, url) => html.replace(/(https:\/\/)?example\.com\/slides\b/g, (_, link) => esc(link ? url.href : (url.host + url.pathname).replace(/\/$/, "")));
-// Where a deck says its slides are: on its close.
+// The slides' address in the patterns is a sample. This puts the deck's own in its place: href in the links, text where people read it.
+export const withAddress = (html, { href, text }) => html.replace(/(https:\/\/)?example\.com\/slides\b/g, (_, link) => link ? href : text);
+export const addressOf = url => ({ href: esc(url.href), text: esc((url.host + url.pathname).replace(/\/$/, "")) });
+// Where a deck says its slides are, as its HTML has it: on its close, else on another slide with their QR code.
 export function deckAddress(html) {
-  const href = html.match(/<a class="close-qr" href="([^"]*)"/)?.[1].replaceAll("&amp;", "&");
-  return href && URL.canParse(href) ? new URL(href) : null;
+  const link = html.match(/<a class="close-qr" href="([^"]*)"/) ?? html.match(/<a class="qr-link" href="([^"]*)"><span class="qr-card"><img src="assets\/qr-slides\.png"/);
+  return link && { href: link[1], text: html.slice(link.index).match(/<span class="qr-(?:url|path)">([^<]*)/)?.[1] ?? link[1].replace(/^https?:\/\/|\/$/g, "") };
 }
 
 export const toClock = sec => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
@@ -164,7 +165,9 @@ ${extras.length ? `\n<!-- Presenter extras -->\n\n${extras.join("\n\n")}\n` : ""
 }
 
 export function readDeck(html) {
-  const config = JSON.parse(html.match(/<script type="application\/json" id="deck-config">([\s\S]*?)<\/script>/)?.[1] || "{}");
+  let config;
+  try { config = JSON.parse(html.match(/<script type="application\/json" id="deck-config">([\s\S]*?)<\/script>/)?.[1] || "{}"); }
+  catch (error) { throw new Error(`#deck-config isn't valid JSON, so the deck can't open (${error.message}).`); }
   const theme = html.match(/href="([^"]*?)templates\/([\w-]+)\/theme\.css" id="theme"/);
   return { config, lib: theme?.[1] ?? "", template: theme?.[2] ?? null };
 }

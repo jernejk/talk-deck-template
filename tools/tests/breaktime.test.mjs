@@ -52,6 +52,9 @@ for (const engine of ["chromium", "webkit"]) {
     assert.equal(await press(p, "ArrowUp"), "9:57 – 10:10 am · 13 min left");
     assert.equal(await press(p, "ArrowDown", "ArrowDown"), "9:57 – 10:00 am · 3 min left");
     assert.equal(await press(p, "ArrowDown"), "9:57 – 10:00 am · 3 min left", "never an end that is over already");
+    await later(p, 1);
+    assert.equal(await press(p, "ArrowDown"), "9:57 – 10:00 am · 2 min left", "and never a later one");
+    await p.clock.setSystemTime(new Date("2026-10-17T09:57:10+10:00"));
     const button = name => p.locator(".breaktime").getByRole("button", { name });
     await button("End 5 minutes later").click();
     assert.equal(await reads(p), "9:57 – 10:05 am · 8 min left");
@@ -174,6 +177,76 @@ test("a break that runs keeps its times; one you only passed starts when you com
   assert.equal(await reads(p), "10:51 – 11:00 am · 7 min left", "times set by hand stay, however short the visit");
 });
 
+// What rang, and what a screen reader was told, since the page opened.
+const listen = p => p.evaluate(() => { window.rang = 0; addEventListener("timer:end", () => window.rang++); });
+const heard = p => p.evaluate(() => `${window.rang} ${document.querySelector('.breaktime [aria-live="polite"].sr-only').textContent}`.trim());
+
+test("the end is told once: through a clock that is put right, and after a laptop slept through the start", async t => {
+  const p = await open(t, "chromium", deck(breaktime('data-minutes="5"')), "09:55:00");
+  await listen(p);
+  await go(p, "pause");
+  assert.equal(await heard(p), "0");
+  await later(p, 5);
+  assert.equal(await heard(p), "1 Time’s up");
+  await p.clock.setSystemTime(new Date("2026-10-17T09:59:30+10:00"));
+  await later(p, .2);
+  assert.equal(`${await reads(p)} ${await heard(p)}`, "9:55 – 10:00 am · Last minute 1");
+  await later(p, 1);
+  assert.equal(await heard(p), "1 Time’s up", "the same end doesn't ring again");
+  await press(p, "ArrowUp");
+  assert.equal(await heard(p), "1");
+  await later(p, 5);
+  assert.equal(await heard(p), "2 Time’s up", "a later one does");
+
+  const q = await open(t, "chromium", deck(breaktime('data-from="10:00" data-to="10:05"')), "09:59:10");
+  await go(q, "pause");
+  await listen(q);
+  await later(q, 6);
+  assert.equal(`${await reads(q)} ${await heard(q)}`, "10:00 – 10:05 am · Time’s up 1 Time’s up");
+  await go(q, "one");
+  await go(q, "pause");
+  await later(q, .2);
+  assert.equal(await heard(q), "1 Time’s up", "coming back to it says nothing new");
+});
+
+test("a fixed break is always today's, also in a deck left open overnight", async t => {
+  const lunch = 'data-from="12:00" data-to="13:00"', p = await open(t, "chromium", deck(breaktime(lunch)), "20:00:00");
+  await go(p, "pause");
+  await later(p, 16 * 60 + 20);
+  assert.equal(await reads(p), "12:00 – 1:00 pm · 40 min left");
+
+  const q = await open(t, "chromium", deck(breaktime(`${lunch} data-adjust="on"`)), "12:10:00");
+  await go(q, "pause");
+  assert.equal(await press(q, "ArrowUp"), "12:00 – 1:05 pm · 55 min left");
+  await go(q, "one");
+  await later(q, 24 * 60);
+  await q.reload();
+  await q.waitForFunction(() => window.Deck?.current());
+  assert.equal(await q.locator(".breaktime-times").textContent(), "12:00 – 1:00 pm", "yesterday's five minutes more are gone, on paper too");
+});
+
+test("a slide that was only passed doesn't start its break, not even through a reload", async t => {
+  const p = await open(t, "chromium", deck(breaktime('data-minutes="15"'), { standby: "pause" }), "09:55:00");
+  await p.keyboard.press("b");
+  await later(p, .1);
+  await p.reload();
+  await p.waitForFunction(() => window.Deck?.current());
+  await later(p, 2);
+  assert.equal(await press(p, "b"), "9:57 – 10:12 am · 15 min left");
+});
+
+test("↑ and ↓ stay with an editor on the slide, and with a break that is on the screen", async t => {
+  const editor = '<div id="editor" tabindex="0" data-deck-interactive>Mine</div>', p = await open(t, "chromium", deck(`${editor}<div data-step>${breaktime('data-minutes="5"')}</div>`), "09:57:10");
+  await go(p, "pause");
+  await p.keyboard.press("ArrowUp");
+  await p.keyboard.press(" ");
+  assert.equal(await reads(p), "9:57 – 10:02 am · 5 min left", "nobody saw it yet");
+  await p.locator("#editor").focus();
+  assert.equal(await press(p, "ArrowUp"), "9:57 – 10:02 am · 5 min left");
+  await p.locator("#pause").focus();
+  assert.equal(await press(p, "ArrowUp"), "9:57 – 10:05 am · 8 min left");
+});
+
 test("data-adjust decides who may change a break, and data-to alone runs from now until then", async t => {
   const locked = await open(t, "chromium", deck(breaktime('data-minutes="5" data-adjust="off"')), "09:55:00");
   await go(locked, "pause");
@@ -191,6 +264,12 @@ test("data-adjust decides who may change a break, and data-to alone runs from no
   await go(until, "pause");
   assert.equal(await reads(until), "10:07 – 10:30 am · 23 min left");
   assert.equal(await press(until, "ArrowUp"), "10:07 – 10:35 am · 28 min left");
+  const now = async (time, minutes) => { const p = await open(t, "chromium", deck(breaktime('data-to="10:30"')), time); await go(p, "pause"); await later(p, minutes); await p.getByRole("button", { name: "Start now" }).click(); return reads(p); };
+  assert.equal(await now("10:07:00", 20.5), "10:27 – 10:30 am · 3 min left", "Start now keeps the end while there is one");
+  assert.equal(await now("10:07:00", 24), "10:31 – 10:35 am · 4 min left");
+  const at = async (to, time) => { const p = await open(t, "chromium", deck(breaktime(`data-to="${to}"`)), time); await go(p, "pause"); return reads(p); };
+  assert.equal(await at("23:30", "09:55:00"), "9:55 am – 11:30 pm · 13 h 35 min left");
+  assert.equal(await at("10:30", "10:32:00"), "10:30 am · Time’s up");
 });
 
 test("over midnight, over noon and by the 24-hour clock", async t => {

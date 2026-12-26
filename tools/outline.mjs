@@ -128,8 +128,12 @@ if (secs(total) > secs(duration)) warnings.push(`The clocks run to ${total}, pas
 config.title = outline.title ? plainTitle(outline.title) : config.title;
 config.duration = duration;
 config.sections = { ...sectionsOf(slides), ...config.sections };
-const forB = plan.find(p => p.pattern.standby); // a pattern made for the B key, such as wifi
-if (forB) config.standby ??= forB.id;
+// B keeps its slide. If these slides don't have it any more, or none was chosen, a pattern made for the B key takes its place, such as wifi.
+const { standby } = config;
+if (standby !== "black" && !plan.some(p => p.id === standby)) {
+  config.standby = plan.find(p => p.pattern.standby)?.id;
+  if (standby) warnings.push(`B showed #${standby}, which isn't in the outline. Now it shows ${config.standby ? `#${config.standby}` : "the black screen, so ask the presenter"}.`);
+}
 if (outline.agenda === true || Array.isArray(config.agenda)) {
   // Same parts the agenda component would pick: each section in slide order, except Welcome and slot-0 sections.
   const parts = [];

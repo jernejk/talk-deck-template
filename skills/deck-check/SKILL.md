@@ -52,7 +52,7 @@ All the steps in `AGENTS.md` "Before calling a deck done" are true:
 - `npm run qa` reports no problems, and you read the warnings.
 - You read the screenshots of each slide that you changed, from a full run.
 - Every check you put off has passed, with its evidence in `PENDING.json`, or is listed as outstanding (`tiers.md`).
-- If the URL changed, the QR, `.qr-url` and `CNAME` match it (`deck-publish`).
+- If the URL changed, the QR, the address under it (`.qr-url`, `.qr-path`) and `CNAME` match it (`deck-publish`).
 - The notes have nothing private, and each drawn illustration has a disclosure.
 - The presenter said what B shows, and `"standby"` in the config says it.
 - `PRESENTER.md` is current: route, timings, what is real, the extras and what B shows (`deck-notes`).

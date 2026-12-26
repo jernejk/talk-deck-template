@@ -196,8 +196,9 @@ function open() {
     if (/^s$/i.test(e.key)) return close();
     if (e.key === "+" || e.key === "=") return resize(1.12);
     if (e.key === "-") return resize(1 / 1.12);
-    const adjusts = /^Arrow(Up|Down)$/.test(e.key) && Deck.current().querySelector(".breaktime.is-adjustable"); // else they scroll the notes
-    if (!FORWARD.test(e.key) && !adjusts) return;
+    // Esc takes the standby slide away, and ↑ and ↓ move a break. Otherwise they are this window's own.
+    const here = Deck.current(), more = e.key === "Escape" ? here !== Deck.talk() : /^Arrow(Up|Down)$/.test(e.key) && here.querySelector(".breaktime.is-adjustable");
+    if (!FORWARD.test(e.key) && !more) return;
     e.preventDefault();
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, shiftKey: e.shiftKey, repeat: e.repeat, bubbles: true, cancelable: true }));
     refresh();

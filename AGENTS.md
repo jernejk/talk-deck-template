@@ -104,7 +104,7 @@ Agent skills in `skills/` give the steps for each job, from shaping the story to
    If the deck has a number ledger, `npm run numbers -- <deck folder> --check` must pass: no missing keys, no stale mirror, no TBD on a main slide, one batch per chart. Then run `npm run words`, `npm run textsize` and `npm run contrast` on the deck (add `--min 7` to `contrast` for a projector room) and look at each slide they list; they only fail with `--strict`, and `npm run qa -- --readability` reports them as warnings.
 3. For a phone-facing workshop, also check dense code/schedules/demos in native portrait and short landscape, rotate after scrolling/expanding an embed, and test Notes, overview and Back/Close. Emulation never clears the physical-phone row.
 4. Look at the screenshots from that full run of every slide you touched, in each template you ship. `sheet-<size>.png` beside them shows the whole deck at once.
-5. If the slides URL changed, regenerate the QR with `swift tools/qr.swift <url> <deck folder>/assets/qr-slides.png` (it decodes what it wrote and fails on a mismatch), then update the link and `.qr-url` on every slide that shows it, and `CNAME`.
+5. If the slides URL changed, regenerate the QR with `swift tools/qr.swift <url> <deck folder>/assets/qr-slides.png` (it decodes what it wrote and fails on a mismatch), then update the link and the address under it (`.qr-url`, `.qr-path`) on every slide that shows it, and `CNAME`.
 6. Read the notes as a stranger would: nothing private, and every drawn illustration disclosed.
 7. The presenter has said what B shows, and `"standby"` in the config says it too. QA warns until it does.
 8. Update PRESENTER.md: route table, timings, what's real, extras, what B shows.

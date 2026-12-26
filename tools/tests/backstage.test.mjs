@@ -144,8 +144,22 @@ for (const engine of ["chromium", "webkit"]) {
     await win.waitForTimeout(700);
     assert.match(await text(win, "total"), /^0:00/, "looking at it doesn't start the clock");
     await button.click();
+    await win.keyboard.press("Escape");
+    assert.equal(await where(page), "code-walk/1", "Esc in this window takes it away too");
+    await button.click();
     await win.locator(".backstage-jump").selectOption({ index: 0 });
     assert.equal(await page.evaluate(() => Deck.current() === Deck.slides()[0]), true);
+
+    // Opened while B covers the talk, the window still shows the talk's slide, now and when it comes back.
+    await page.keyboard.press("s");
+    await page.keyboard.press("b");
+    const again = await backstage(page), visible = which => page.evaluate(which => { const slide = [...presenter.document.querySelectorAll(".backstage-picture")].find(b => b.matches(".is-next") === (which === "next")).querySelector("iframe").contentDocument.querySelector("#deck > .slide:last-child"); return `${slide.id} ${getComputedStyle(slide).visibility} ${getComputedStyle(slide).opacity}`; }, which);
+    await settled(again);
+    const first = await page.evaluate(() => Deck.talk().id);
+    assert.deepEqual([await visible("now"), await visible("next")], ["pets visible 1", `${first} visible 1`]);
+    await again.keyboard.press("b");
+    await settled(again);
+    assert.equal(await visible("now"), `${first} visible 1`);
     assert.deepEqual(errors, []);
   });
 

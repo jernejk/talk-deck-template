@@ -28,7 +28,8 @@ if (o.before && o.after) fail("Use --before or --after, not both.");
 const [deckPath, name] = positionals;
 const pattern = library.find(p => p.name === name) || fail(`No slide called "${name}". See npm run add -- --list.`);
 const index = await deckIndex(deckPath);
-let html = await readFile(index, "utf8");
+let html = await readFile(index, "utf8"), config;
+try { ({ config } = readDeck(html)); } catch (error) { fail(`Nothing changed: ${error.message}`); }
 
 const existing = slideSections(html);
 const baseId = slideSections(pattern.html)[0].id;
@@ -60,5 +61,6 @@ const ledger = sample ? await initLedger(index, sample) : null;
 
 console.log(`Added "${name}" as #${id} to ${index}${copied.length ? `, with ${copied.join(", ")}` : ""}.`);
 if (ledger) console.log(`Its numbers are in ${ledger.file}${ledger.scriptAdded ? " and index.html now loads data/numbers.js" : ""}. Replace the sample values with your measurements, then run npm run numbers.`);
-if (pattern.standby && readDeck(html).config.standby !== id) console.log(`It is made for the B key. To let B show it, put "standby": "${id}" into #deck-config.`);
+if (/example\.com\/slides\b/.test(slide)) console.log("It links to the sample address, example.com/slides. Put the slides' own there, and into assets/qr-slides.png.");
+if (pattern.standby && config.standby !== id) console.log(`It is made for the B key. To let B show it, put "standby": "${id}" into #deck-config.`);
 console.log(`Edit its text and notes, then run QA. Its section is "${slide.match(/data-section="([^"]+)"/)?.[1] ?? "none"}".`);

@@ -338,8 +338,9 @@ function open() {
     if (/^s$/i.test(e.key)) return close();
     if (e.key === "+" || e.key === "=") return resize(1.12);
     if (e.key === "-") return resize(1 / 1.12);
-    const adjusts = /^Arrow(Up|Down)$/.test(e.key) && Deck.current().querySelector(".breaktime.is-adjustable"); // else they scroll the notes
-    if (!FORWARD.test(e.key) && !adjusts) return;
+    // Esc takes the standby slide away, and ↑ and ↓ move a break. Otherwise they are this window's own.
+    const here = Deck.current(), more = e.key === "Escape" ? here !== Deck.talk() : /^Arrow(Up|Down)$/.test(e.key) && here.querySelector(".breaktime.is-adjustable");
+    if (!FORWARD.test(e.key) && !more) return;
     e.preventDefault();
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, shiftKey: e.shiftKey, repeat: e.repeat, bubbles: true, cancelable: true }));
     refresh();
@@ -401,6 +402,7 @@ const OVER = 10 * MINUTE; // A break that has ended stays as it was for this lon
 // The audience's phones show how long the break is, never a start of their own.
 const phone = matchMedia("(any-pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
 const breaks = [];
+let deck = null;
 
 const minute = at => at - at % MINUTE;
 const nextFive = at => (Math.floor(at / FIVE) + 1) * FIVE;
@@ -430,7 +432,7 @@ function partsOf(format, from, to) {
   return [...format.formatToParts(from), { value: " – " }, ...format.formatToParts(to).map(part => ({ ...part, source: "endRange" }))];
 }
 
-function build(slide, el, n, deck) {
+function build(slide, el, n) {
   const { minutes, from: first, to: last, adjust } = el.dataset;
   const fixed = Boolean(first), span = (Number(minutes) || 0) * MINUTE, adjustable = adjust ? adjust !== "off" : !fixed;
   if (!span && moment(last, 0) === null || fixed && moment(first, 0) === null) console.warn(`#${slide.id}: a .breaktime needs data-minutes="15", or data-from="12:00" and data-to="13:00".`);
@@ -439,18 +441,20 @@ function build(slide, el, n, deck) {
   el.innerHTML = `
 <p class="breaktime-range" aria-live="polite"><span class="breaktime-length"></span><span class="breaktime-times"><time class="breaktime-from"></time><time class="breaktime-to"></time></span></p>
 <div class="breaktime-bar" aria-hidden="true"><i></i></div>
-<p class="breaktime-left" role="timer"></p>
+<p class="breaktime-left" role="timer"></p><p class="breaktime-end sr-only" aria-live="polite"></p>
 <div class="breaktime-tools" data-min-text="0">
 <button type="button" class="btn" data-break="less" aria-label="End 5 minutes earlier">−5 min</button><button type="button" class="btn" data-break="more" aria-label="End 5 minutes later">+5 min</button><button type="button" class="btn" data-break="now">Start now</button><span class="breaktime-exact"><input type="time" data-break="from" aria-label="The break starts at"> – <input type="time" data-break="to" aria-label="The break ends at"></span></div>`;
   el.append(...sounds);
   el.classList.toggle("is-fixed", fixed);
   el.classList.toggle("is-adjustable", adjustable);
   const part = name => el.querySelector(`.breaktime-${name}`), start = el.querySelector('input[data-break="from"]'), end = el.querySelector('input[data-break="to"]');
-  const t = { slide, adjustable, from: 0, to: 0, since: 0, byHand: false, state: "", id: 0 };
+  const t = { el, slide, adjustable, from: 0, to: 0, since: 0, byHand: false, state: "", rang: 0, id: 0 };
   try { Object.assign(t, JSON.parse(sessionStorage.getItem(key))); } catch {}
 
   const open = () => slide.classList.contains("is-active");
-  const endOf = from => last ? moment(last, fixed ? from + 12 * HOUR : from) : from + span;
+  // Its end comes after the start of a fixed one. One that starts when you arrive may have ended up to four hours ago.
+  const endOf = from => last ? moment(last, from + (fixed ? 12 : 8) * HOUR) : from + span;
+  const done = () => !t.to || Date.now() > t.to + OVER;
   const keepTo = near => { t.from = moment(first, near); t.to = endOf(t.from); t.byHand = false; };
   const save = () => { try { sessionStorage.setItem(key, JSON.stringify({ from: t.from, to: t.to, since: t.since, byHand: t.byHand })); } catch {} };
 
@@ -490,17 +494,24 @@ function build(slide, el, n, deck) {
 
   function tick() {
     clearTimeout(t.id);
-    const was = t.state;
+    const was = t.state, now = Date.now();
+    if (fixed && (!t.byHand || now - t.to > 12 * HOUR)) keepTo(now); // left open overnight, it is today's break
     render();
-    if (was === "on" && t.state === "over" && Date.now() - t.to < MINUTE) el.dispatchEvent(new CustomEvent("timer:end", { bubbles: true }));
-    if (open()) t.id = setTimeout(tick, 10010 - Date.now() % 10000);
+    const ends = t.state === "over" && was && was !== "over";
+    if (ends || t.state !== "over") part("end").textContent = ends ? "Time’s up" : ""; // read out, once
+    // Once for each end: a laptop can sleep through the start, and a clock that is put right can come past the end again.
+    if (ends && t.rang !== t.to && now - t.to < MINUTE) {
+      t.rang = t.to;
+      el.dispatchEvent(new CustomEvent("timer:end", { bubbles: true }));
+    }
+    if (open()) t.id = setTimeout(tick, 10010 - now % 10000);
   }
   t.tick = tick;
 
   t.arrive = () => {
-    const now = Date.now(), done = !t.to || now > t.to + OVER;
-    if (fixed && (done || !t.byHand)) keepTo(now);
-    else if (done) {
+    const now = Date.now();
+    if (fixed && (done() || !t.byHand)) keepTo(now);
+    else if (done()) {
       const to = phone ? 0 : endOf(minute(now));
       Object.assign(t, { from: Math.min(minute(now), to), to, since: now, byHand: false });
       save();
@@ -508,9 +519,11 @@ function build(slide, el, n, deck) {
     t.state = "";
     tick();
   };
+  const passed = () => !fixed && !t.byHand && t.since && Date.now() - t.since <= PASSING;
+  t.forget = () => { try { if (passed()) sessionStorage.removeItem(key); } catch {} };
   t.leave = () => {
     clearTimeout(t.id);
-    if (fixed || t.byHand || !t.since || Date.now() - t.since > PASSING) return;
+    if (!passed()) return;
     t.from = t.to = 0;
     save();
     render();
@@ -523,10 +536,13 @@ function build(slide, el, n, deck) {
     if (!deck.reducedMotion()) part("times").animate([{ opacity: .25 }, { opacity: 1 }], { duration: 400, easing: "ease-out" });
   }
   t.more = () => set(t.from, nextFive(Math.max(t.to, Date.now())));
-  t.less = () => set(t.from, Math.max(lastFive(t.to), nextFive(Math.max(t.from, Date.now()))));
+  t.less = () => {
+    const to = Math.max(lastFive(t.to), nextFive(Math.max(t.from, Date.now())));
+    if (to < t.to) set(t.from, to); // in the last five minutes there is no earlier one left
+  };
   t.now = () => {
-    const from = minute(Date.now());
-    set(from, last && !fixed ? Math.max(t.to || endOf(from), nextFive(from)) : from + (t.to ? t.to - t.from : span));
+    const from = minute(Date.now()), to = t.to || endOf(from);
+    set(from, fixed || !last ? from + (t.to ? t.to - t.from : span) : to > from ? to : nextFive(from));
   };
   // Typed times count when the field is left or Enter is pressed, not while the room could see half of one.
   const typed = input => {
@@ -550,7 +566,7 @@ function build(slide, el, n, deck) {
     });
   }
   part("length").textContent = last ? `until ${format.format(moment(last, Date.now()))}` : length(span);
-  if (fixed && !t.byHand) keepTo(Date.now());
+  if (fixed && (done() || !t.byHand)) keepTo(Date.now());
   if (fixed) render();
   return t;
 }
@@ -558,19 +574,20 @@ function build(slide, el, n, deck) {
 addEventListener("keydown", e => {
   const job = { ArrowUp: "more", ArrowDown: "less" }[e.key];
   if (!job || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-  if (document.querySelector("dialog[open]") || e.target.closest?.("input, textarea, select, [contenteditable], .notes-panel")) return;
-  const t = breaks.find(t => t.slide === Deck.current() && t.adjustable && t.to);
-  if (!t) return;
+  const t = breaks.find(t => t.slide === deck.current() && t.adjustable && t.to && deck.mediaVisible(t.el));
+  if (!t || document.querySelector("dialog[open]") || deck.ownsKeys(e.target) || e.target.closest?.(".notes-panel")) return;
   e.preventDefault();
   t[job]();
 });
-// A page in the background is late with its minutes.
-document.addEventListener("visibilitychange", () => breaks.filter(t => t.slide.classList.contains("is-active")).forEach(t => t.tick()));
+const inView = job => breaks.filter(t => t.slide.classList.contains("is-active")).forEach(t => t[job]());
+// A page in the background is late with its minutes. A reload is a way to leave, too.
+document.addEventListener("visibilitychange", () => inView("tick"));
+addEventListener("pagehide", () => inView("forget"));
 
 const on = (slide, job) => breaks.filter(t => t.slide === slide).forEach(t => t[job]());
 Deck.use({
   name: "breaktime",
-  init(slide, deck) { slide.querySelectorAll(".breaktime").forEach((el, n) => breaks.push(build(slide, el, n, deck))); },
+  init(slide, api) { deck = api; slide.querySelectorAll(".breaktime").forEach((el, n) => breaks.push(build(slide, el, n))); },
   enter: slide => on(slide, "arrive"),
   leave: slide => on(slide, "leave")
 });
@@ -675,7 +692,7 @@ let sound = !phone, button = null, deck = null;
 const CLOCK = ".timer, .breaktime";
 const cues = slide => [...slide.querySelectorAll("audio.cue")];
 const onStep = slide => cues(slide).filter(a => !a.closest(CLOCK));
-const stop = a => { a.pause(); a.currentTime = 0; };
+const stop = a => { a.pause(); a.currentTime = 0; deck.forget(a); }; // B doesn't bring it back either
 // Loading inside a press is also what lets Safari play the sound later without one, when a timer ends.
 const ready = slide => { if (sound) cues(slide).filter(a => a.paused).forEach(a => { a.load(); a.preload = "auto"; }); };
 

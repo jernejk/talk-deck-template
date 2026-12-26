@@ -153,6 +153,41 @@ for (const engine of ["chromium", "webkit"]) {
   });
 }
 
+test("a sound that M switched off stays off when the talk comes back, and music for the break stops with it", async t => {
+  const tune = id => `<audio id="${id}" controls loop src="/slides/assets/sample/bell.mp3"></audio>`;
+  const p = await open(t, "chromium", deckPage(slide("one", '<p data-step>now</p><audio class="cue" id="joke" data-on="1" src="/slides/assets/sample/bell.mp3"></audio>') + slide("wifi", tune("music"), "data-hidden"), { standby: "wifi" }));
+  const plays = id => p.locator(`#${id}`).evaluate(a => !a.paused);
+  for (const keys of [["m"], ["m", "m"]]) {
+    await p.evaluate(() => { document.getElementById("joke").currentTime = 0; return document.getElementById("joke").play(); });
+    await p.keyboard.press("b");
+    assert.equal(await plays("joke"), false);
+    for (const key of keys) await p.keyboard.press(key);
+    await p.locator("#music").evaluate(a => a.play());
+    await p.keyboard.press("b");
+    await p.waitForTimeout(150);
+    assert.deepEqual([await plays("joke"), await plays("music")], [false, false], keys.join());
+  }
+});
+
+test("an address that names the standby slide moves the talk there, and a fold on it brings its film", async t => {
+  const p = await open(t, "chromium", deckPage(slide("one", "") + slide("two", "") + slide("wifi", '<details class="fold"><summary>More</summary><div class="fold-body"><video controls data-src="/slides/assets/sample/demo.mp4"></video></div></details>', "data-hidden"), { standby: "wifi" }));
+  await p.keyboard.press("b");
+  await p.locator("summary").click();
+  await p.waitForFunction(() => document.querySelector("video").hasAttribute("src"));
+  await p.evaluate(() => { location.hash = "wifi"; });
+  await p.waitForFunction(() => Deck.talk().id === "wifi");
+  await p.keyboard.press("ArrowLeft");
+  assert.deepEqual([await where(p), await p.evaluate(() => location.hash)], ["two/0", "#two"]);
+  await p.keyboard.press("b");
+  await p.evaluate(() => { location.hash = "one"; });
+  await p.waitForFunction(() => Deck.current().id === "one");
+});
+
+test("a plugin can use mediaVisible as a filter", async t => {
+  const p = await open(t, "chromium", deckPage(slide("one", `${film("shown")}<div data-step>${film("later")}</div>`) + "<script>window.found = []</script>").replace("</body>", '<script>Deck.use({ name: "films", enter(slide, deck) { window.found = [...slide.querySelectorAll("video")].filter(deck.mediaVisible).map(v => v.id); } })</script></body>'));
+  assert.deepEqual(await p.evaluate(() => window.found), ["shown"]);
+});
+
 test("a standby slide that doesn't exist is reported, and B stays black", async t => {
   const p = await open(t, "chromium", talk({ standby: "wi-fi" }), { init: () => { window.warned = []; console.warn = text => window.warned.push(text); } });
   assert.match((await p.evaluate(() => window.warned)).join(), /no slide has the id "wi-fi"/);
@@ -168,6 +203,9 @@ test("\"standby\": \"black\" is the black screen, chosen", async t => {
   const p = await open(t, "chromium", talk({ standby: "black" }), { init: () => { window.warned = []; console.warn = text => window.warned.push(text); } });
   await p.keyboard.press("b");
   assert.deepEqual([await black(p), await seen(p), await p.evaluate(() => window.warned)], [true, "one", []]);
+  const q = await open(t, "chromium", deckPage(slide("one", "") + slide("black", "", "data-hidden"), { standby: "black" }));
+  await q.keyboard.press("b");
+  assert.deepEqual([await black(q), await seen(q)], [true, "one"], "also in a deck with a slide of that name");
 });
 
 test("npm run new, add and outline give B the slide made for it, with the deck's own address", async t => {
@@ -200,6 +238,29 @@ test("npm run new, add and outline give B the slide made for it, with the deck's
     assert.deepEqual(links(html), ["https://example.com/repo", "https://hack.example.org/day", "https://hack.example.org/day"]);
     assert.match(html, /<span class="qr-url">example\.com\/repo</, "another link keeps its own text");
   }
+
+  // The link and the words people read can differ, and the link can be a path on the same site.
+  await writeFile(index, deck().replace('href="https://hack.example.org/day"', 'href="/day/"').replace(">hack.example.org/day<", ">hack.example.org<"));
+  await run("outline.mjs", dir, outline, "--force");
+  const kept = await readFile(index, "utf8");
+  assert.deepEqual(links(kept), ["https://example.com/repo", "/day/", "/day/"]);
+  assert.match(kept, /<span class="qr-path">hack\.example\.org</);
+
+  // B's slide got another name, or is gone.
+  const rename = async (slides, before) => { await writeFile(outline, JSON.stringify({ slides })); await writeFile(index, deck({ standby: before })); const said = await run("outline.mjs", dir, outline, "--force"); return [readDeck(await readFile(index, "utf8")).config.standby, said.match(/Warning: (B showed .*)/)?.[1]]; };
+  const title = "Hi";
+  assert.deepEqual(await rename([{ pattern: "statement", title }, { pattern: "wifi", title, id: "network" }], "guest"), ["network", "B showed #guest, which isn't in the outline. Now it shows #network."]);
+  assert.deepEqual(await rename([{ pattern: "statement", title }], "guest"), [undefined, "B showed #guest, which isn't in the outline. Now it shows the black screen, so ask the presenter."]);
+  assert.deepEqual(await rename([{ pattern: "statement", title }, { pattern: "wifi", title }], "black"), ["black", undefined]);
+
+  // Without a slide that has the address, add says that the sample is still there. A config that can't be read stops it first.
+  const bare = deckHtml({ title: "Hack day", template: "community", lib: "../", slides: [slide("one", "")] });
+  await writeFile(index, bare);
+  assert.match(await run("add.mjs", dir, "wifi"), /links to the sample address, example\.com\/slides/);
+  const broken = bare.replace('"title"', '/* mine */ "title"');
+  await writeFile(index, broken);
+  assert.match(await run("add.mjs", dir, "wifi"), /Nothing changed: #deck-config isn't valid JSON/);
+  assert.equal(await readFile(index, "utf8"), broken);
 });
 
 test("a swipe takes the standby slide away and doesn't turn the page", async t => {
