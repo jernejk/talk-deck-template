@@ -242,6 +242,9 @@ for (const engine of ["chromium", "webkit"]) {
     const again = await backstage(page); // the deck looks only twice a second, so it hasn't noticed yet
     await settled(again);
     assert.ok((await text(again, "notes")).length > 20);
+    // A window that is being closed loses its pictures a moment before it says so.
+    await page.evaluate(() => { presenter.document.querySelectorAll("iframe").forEach(frame => frame.remove()); Deck.next(); });
+    await page.waitForFunction(() => presenter.closed);
     assert.deepEqual(errors, []);
   });
 

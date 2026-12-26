@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { attributes, htmlTags } from "./qa-scope.mjs";
 import { initLedger, patternSamples, planLedger, usesNumbers } from "./numbers-lib.mjs";
-import { SAMPLE_ADDRESS, SLIDES_QR, configTags, copyAssets, coverTitleHtml, deckAddress, deckIndex, esc, fail, parseConfig, patterns, plainTitle, retime, routeTable, sectionsOf, slideSections, slidesQr, uniqueId, withAddress, withId } from "./lib.mjs";
+import { SAMPLE_ADDRESS, configTags, copyAssets, coverTitleHtml, deckAddress, deckIndex, esc, fail, parseConfig, patterns, plainTitle, retime, routeTable, sectionsOf, slideSections, slidesQr, uniqueId, withAddress, withId } from "./lib.mjs";
 
 const USAGE = `Usage: npm run outline -- <deck> <outline.json> [--dry-run] [--force]
 
@@ -185,7 +185,7 @@ for (const edit of edits.sort((a, b) => b.start - a.start)) {
 }
 await writeFile(index, html);
 const copied = await copyAssets(slides.join("\n"), dirname(index));
-if (copied.includes(SLIDES_QR) && !sampled.length && !await slidesQr(dirname(index), address.href)) process.exitCode = 1;
+if (!await slidesQr(dirname(index), slides.join("\n"), address)) process.exitCode = 1;
 if (sample) await initLedger(index, sample);
 
 const route = routeTable(slides);

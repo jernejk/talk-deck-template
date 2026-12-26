@@ -271,6 +271,19 @@ test("a fixed break that was changed by hand keeps those times for that one time
   assert.equal(await reads(q), "9:00 am – 10:10 pm · 12 h 50 min left", "an end before the start is a slip");
   await later(q, 24 * 60);
   assert.equal(await reads(q), "9:00 am – 10:00 pm · 12 h 40 min left");
+
+  // Moved to the next morning, it runs until then, though the next evening's is nearer by that time.
+  const r = await open(t, "chromium", deck(breaktime('data-from="17:00" data-to="18:00" data-adjust="on"')), "17:05:00");
+  await go(r, "pause");
+  await listen(r);
+  await r.getByLabel("The break ends at").fill("08:00");
+  await r.getByLabel("The break ends at").press("Enter");
+  await later(r, 12 * 60 + 30);
+  assert.equal(await reads(r), "5:00 pm – 8:00 am · 2 h 25 min left");
+  await later(r, 145);
+  assert.equal(`${await reads(r)} ${await heard(r)}`, "5:00 pm – 8:00 am · Time’s up 1 Time’s up");
+  await later(r, 9 * 60 + 5);
+  assert.equal(await reads(r), "5:00 – 6:00 pm · 55 min left");
 });
 
 test("a fixed break goes by the calendar: on the day before the clocks change, and when it lasts longer than half a day", async t => {

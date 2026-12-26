@@ -520,6 +520,14 @@ test("a fold that opens on a step leaves the title on the screen, also on a slid
       const top = await p.locator(`#log-${i} .title`).evaluate(el => el.getBoundingClientRect().top);
       assert.ok(top > 40, `${engine.browserType().name()}, ${i ? "in" : "on"} the fold${atEnd ? ", at the end" : ""}: the title starts at ${top}`);
     }
+    await p.emulateMedia({ reducedMotion: "no-preference" });
+    await go(p, "log-0");
+    const highest = await p.evaluate(async () => {
+      const title = document.querySelector("#log-0 .title"), tops = [];
+      for (Deck.next(); tops.length < 40;) { await new Promise(requestAnimationFrame); tops.push(title.getBoundingClientRect().top); }
+      return Math.min(...tops);
+    });
+    assert.ok(highest > 40, `${engine.browserType().name()}: on its way there the title gets up to ${highest}`);
   }
 });
 

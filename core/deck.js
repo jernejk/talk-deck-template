@@ -399,7 +399,7 @@
   let glides = [];
   function glide(slide, change) {
     const inner = [...slide.querySelectorAll("[data-step-hide]")];
-    if (!inner.length || reducedMotion()) return change();
+    if (!inner.length || hasFold(slide) || reducedMotion()) return change();
     const open = new Set();
     [titleOf(slide), ...inner].forEach(el => { for (let p = el; p && p !== slide;) open.add(p = p.parentElement); });
     const blocks = [...open].flatMap(p => [...p.children]).filter(el => !open.has(el));

@@ -8,7 +8,9 @@ Your own deck changes only when you ask for it: `npm run upgrade -- <your deck>`
 
 26 December 2026 · three films, 3 minutes 25 together
 
-[![Watch: the same slide before and after, seen from the last row](2026-12-26-for-the-back-row/what-the-room-sees.jpg)](2026-12-26-for-the-back-row/README.md)
+| [![The same slide before and after, seen from the last row](2026-12-26-for-the-back-row/what-the-room-sees.jpg)](2026-12-26-for-the-back-row/README.md#what-the-room-sees) | [![The same deck opens on two slow phones, before and after](2026-12-26-for-the-back-row/what-you-feel.jpg)](2026-12-26-for-the-back-row/README.md#what-you-feel) | [![B takes the Wi-Fi slide away again, and the timer ran on behind it](2026-12-26-for-the-back-row/on-the-day.jpg)](2026-12-26-for-the-back-row/README.md#on-the-day) |
+|:-:|:-:|:-:|
+| What the room sees · 1:10 | What you feel · 1:18 | On the day · 0:58 |
 
 Slides that the last row can read. Keys that are safe on stage, a presenter window, a PDF with whole slides, and decks that open sooner on a phone. B shows a slide of your choice, and a break says until when.
 
@@ -44,7 +46,7 @@ Any tool will do. These were made with [run-film](https://github.com/jernejk/jks
 ffmpeg -i film.mp4 -vf "scale=-2:1080,fps=30" -c:v libx264 -preset veryslow -tune animation -crf 34 -pix_fmt yuv420p -c:a aac -b:a 96k -movflags +faststart small.mp4
 ```
 
-GitHub plays a film inside a page only when it was uploaded there. Attach it to your pull request (`gh pr comment <number> --attach film.mp4`, or drop it into a comment) and put the address it gets on a line of its own in the page, above the link to the file.
+GitHub plays a film inside a page only when it was uploaded there. Attach it to your pull request (`gh pr comment <number> --attach film.mp4`, or drop it into a comment) and put the address it gets on a line of its own in the page, in the place of the poster and above the link to the file. The poster stays in the list.
 
 Can't make a film? Send the page alone, as `<date>-<name>.md`, and say so in the pull request. When somebody adds the film, the page moves into a folder of the same name.
 

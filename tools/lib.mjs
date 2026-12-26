@@ -71,10 +71,14 @@ export const coverTitleHtml = text => text.split("|").map(part => {
 export const withAddress = (html, { href, text }) => html.replace(/(https:\/\/)?example\.com\/slides\b/g, (_, link) => link ? href : text);
 export const addressOf = url => ({ href: esc(url.href), text: esc((url.host + url.pathname).replace(/\/$/, "")) });
 export const SAMPLE_ADDRESS = /example\.com\/slides\b/;
-export const SLIDES_QR = "assets/qr-slides.png";
-// The code to that address, in place of the sample's. Where it can't be made, no code is better than one that leads somewhere else.
-export async function slidesQr(deckDir, href) {
-  const file = join(deckDir, SLIDES_QR), url = href.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const SLIDES_QR = "assets/qr-slides.png";
+// Slides with the code to that address need the deck's own, not the sample's. Where it can't be made, none is better than one
+// that leads somewhere else. False when it is missing now.
+export async function slidesQr(deckDir, html, address) {
+  const file = join(deckDir, SLIDES_QR), bytes = path => readFile(path).catch(() => null);
+  if (!address || SAMPLE_ADDRESS.test(address.href) || !html.includes(SLIDES_QR)) return true;
+  if (!(await bytes(file))?.equals(await readFile(assetSource(SLIDES_QR)))) return true; // somebody made this one
+  const url = address.href.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
   try {
     if (!/^https?:/.test(url)) throw new Error("not a whole address");
     execFileSync("swift", [join(REPO, "tools/qr.swift"), url, file], { stdio: "inherit" }); // only macOS has it

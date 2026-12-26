@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { initLedger, patternSamples, usesNumbers } from "./numbers-lib.mjs";
-import { REPO, SLIDES_QR, addressOf, copyAssets, coverTitleHtml, deckHtml, esc, exists, fail, inside, libPrefix, patterns, plainTitle, retime, routeTable, slideSections, slidesQr, templates, uniqueId, vendorLib, withAddress, withId, writeTooling } from "./lib.mjs";
+import { REPO, addressOf, copyAssets, coverTitleHtml, deckHtml, esc, exists, fail, inside, libPrefix, patterns, plainTitle, retime, routeTable, slideSections, slidesQr, templates, uniqueId, vendorLib, withAddress, withId, writeTooling } from "./lib.mjs";
 
 const USAGE = `Usage: npm run new -- <dir> --title "Big words.|Real demos.|*Honest fallbacks.*" [options]
 
@@ -96,7 +96,7 @@ if (!inRepo) {
   await writeTooling(target, basename(target));
 }
 
-if (url && html.includes(SLIDES_QR) && !await slidesQr(deckDir, url.href)) process.exitCode = 1;
+if (url && !await slidesQr(deckDir, html, addressOf(url))) process.exitCode = 1;
 
 console.log(`\nNew ${template.name} deck with ${slides.length} slides in ${target}${standby ? `. B shows #${standby}` : ""}
   open ${join(deckDir, "index.html")}

@@ -318,6 +318,14 @@ test("the slides' address comes from the cover when no other slide has it, and a
   await writeFile(index, mine);
   await ownCode(await run("add.mjs", dir, "wifi"));
   await writeFile(index, mine);
+  await writeFile(code, sample); // an older deck may still have it
+  await ownCode(await run("add.mjs", dir, "wifi"));
+  await writeFile(index, mine);
+  await writeFile(code, "my own");
+  assert.doesNotMatch(await run("add.mjs", dir, "wifi"), /QR/);
+  assert.equal(await readFile(code, "utf8"), "my own");
+  await rm(code);
+  await writeFile(index, mine);
   const said = await run("outline.mjs", dir, outline, "--force");
   assert.doesNotMatch(said, /sample address/);
   await ownCode(said);

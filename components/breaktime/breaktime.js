@@ -70,7 +70,8 @@ function build(slide, el, n) {
   const keepTo = now => {
     const all = [1, 0, -1].map(day => on(first, now, day)).map(from => ({ plan: from, from, to: endOf(from), byHand: false }));
     const planned = nearest(all, ({ from, to }) => Math.max(from - now, now - to, 0));
-    if (!t.byHand || t.plan !== planned.plan) Object.assign(t, planned);
+    const runs = now < Math.min(t.to + OVER, planned.from); // until the next morning, say
+    if (!t.byHand || t.plan !== planned.plan && !runs) Object.assign(t, planned);
   };
   const save = () => { try { sessionStorage.setItem(key, JSON.stringify({ from: t.from, to: t.to, since: t.since, plan: t.plan, byHand: t.byHand })); } catch {} };
 

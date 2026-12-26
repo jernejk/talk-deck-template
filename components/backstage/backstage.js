@@ -9,6 +9,8 @@ const FORWARD = /^( |ArrowLeft|ArrowRight|PageUp|PageDown|Home|End|[bchl.])$/i;
 const inWindow = sel => back.win.document.querySelector(sel);
 const say = (sel, text) => { const el = inWindow(sel); if (el.textContent !== text) el.textContent = text; };
 const same = (a, b) => a?.slide === b?.slide && a?.shown === b?.shown;
+// Closed by hand. For a moment its pictures are gone and the window doesn't say so yet.
+const gone = () => back.win.closed || !inWindow(".backstage") || back.frames.some(frame => !frame.contentDocument);
 
 // The window and its two frames have no address of their own: they start as an empty page and borrow the deck's stylesheets
 // by full URL. Resolves when those have arrived.
@@ -44,7 +46,7 @@ function draw(frame, want) {
 
 // One picture at a time.
 function drawWanted() {
-  if (back.win.closed) return close();
+  if (gone()) return close();
   const i = back.frames.findIndex((frame, i) => back.want[i] && !same(frame.has, back.want[i]));
   if (i < 0) return;
   draw(back.frames[i], back.want[i]);
@@ -74,7 +76,7 @@ function fit() {
 
 function refresh(delay = REST) {
   if (!back.win) return;
-  if (back.win.closed || !inWindow(".backstage")) return close();
+  if (gone()) return close();
   const slide = Deck.talk(), shown = Number(slide.dataset.shown) || 0, steps = Deck.stepGroups(slide).length, more = shown < steps;
   const over = Deck.current() === slide ? null : Deck.current(); // the standby slide, in front of the talk
   const flow = Deck.slides().filter(s => !s.classList.contains("is-excluded")), at = flow.indexOf(slide), after = flow[at + 1];
