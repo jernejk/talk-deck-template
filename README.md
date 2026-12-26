@@ -55,7 +55,7 @@ Reusable talk decks in one style family: big type, one idea per slide, real scre
 
 ![Slides from the library in six templates and three colourways](docs/showcase/hero.jpg)
 
-The [showcase](docs/showcase/README.md) has pictures of every pattern, six example talks, six colourways and the presenter tools.
+The [showcase](docs/showcase/README.md) has pictures of every pattern, seven example talks, six colourways and the presenter tools.
 
 It's a blueprint, not a framework: fork it, keep what you like and change the rest. [docs/guide.md](docs/guide.md) walks through a talk from plan to publish, working with a coding agent, and how far you can take it.
 
@@ -171,7 +171,7 @@ Add `data-jump` to a generated agenda to let the audience choose a section. For 
 
 ### Breaks, and a slide on the B key
 
-![Morning tea, opened at 9:55: the slide says 9:55 to 10:10 am and how long is left](docs/showcase/slides/break-community-codex.jpg)
+![Morning tea opened at 10:47 says 10:47 to 11:02 am, lunch says 12:00 to 1:00 pm, and B shows the Wi-Fi in the middle of an exercise](docs/showcase/breaks.jpg)
 
 **A break says until when.** Arrive on `break` at 9:55 and it reads 9:55 – 10:10; ↑ and ↓ move the end while the room looks on. `lunch` keeps to its times, 12:00 – 1:00 pm, for a day with a schedule.
 

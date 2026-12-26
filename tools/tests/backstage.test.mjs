@@ -194,19 +194,20 @@ for (const engine of ["chromium", "webkit"]) {
     const pictured = () => page.evaluate(() => {
       const el = presenter.document.querySelector(".backstage-picture:not(.is-next) iframe").contentDocument.querySelector(".breaktime");
       const seen = [...el.querySelectorAll(".breaktime-times, .breaktime-length, .breaktime-left")].filter(part => part.getClientRects().length).map(part => part.textContent);
-      return [...seen, el.querySelectorAll("button, input").length].join(" · ");
+      const tools = [...el.querySelectorAll("button, input")].filter(tool => getComputedStyle(tool).visibility === "visible");
+      return [...seen, tools.length, el.offsetHeight === document.querySelector("#break .breaktime").offsetHeight].join(" · ");
     });
     const win = await backstage(page);
     await settled(win);
-    assert.equal(await pictured(), "9:55 – 10:10 am · 15 min left · 0");
+    assert.equal(await pictured(), "9:55 – 10:10 am · 15 min left · 0 · true", "no tools, and the slide's own layout");
     assert.equal(await page.evaluate(() => presenter.document.querySelector(".is-next iframe").contentDocument.querySelector("#lunch .breaktime-times").textContent), "12:00 – 1:00 pm", "a fixed one has its times before it opens");
     await win.keyboard.press("ArrowUp");
     assert.equal(await page.locator(".breaktime-times").first().textContent(), "9:55 – 10:15 am");
-    assert.equal(await pictured(), "9:55 – 10:15 am · 20 min left · 0");
+    assert.equal(await pictured(), "9:55 – 10:15 am · 20 min left · 0 · true");
     await win.keyboard.press("ArrowDown");
     await page.clock.fastForward(5 * 60000);
     await page.waitForFunction(() => /10 min left/.test(presenter.document.querySelector(".backstage-picture:not(.is-next) iframe").contentDocument.querySelector(".breaktime").textContent));
-    assert.equal(await pictured(), "9:55 – 10:10 am · 10 min left · 0");
+    assert.equal(await pictured(), "9:55 – 10:10 am · 10 min left · 0 · true");
     await win.keyboard.press("ArrowLeft");
     await settled(win);
     await win.keyboard.press("ArrowUp");

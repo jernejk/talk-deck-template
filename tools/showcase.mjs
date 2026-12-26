@@ -68,14 +68,15 @@ const TALKS = [
   { label: "Product launch", deck: "keynote-launch", theme: "keynote", slides: ["cover", "photo", "numbers", "quote", "options"] },
   { label: "Architecture deep dive", deck: "blueprint-architecture", theme: "blueprint", slides: ["cover", "agenda", "rule", "code", "long-page"] },
   { label: "Workshop", deck: "workshop", theme: "paper", slides: ["cover-split", "speaker-card", "agenda-list", "pipeline", "follow-up"] },
-  { label: "Meetup talk", deck: "starter", theme: "terminal", slides: ["cover", "opener", "before-after", "transcript", "close"] }
+  { label: "Meetup talk", deck: "starter", theme: "terminal", slides: ["cover", "opener", "before-after", "transcript", "close"] },
+  { label: "Hackathon", deck: "ai-hackfest", theme: "community-codex", slides: ["cover", "tracks", "morning-tea", "points", "wifi"], time: "10:47" }
 ];
 
 const SHEETS = [
   { id: "hero", title: "What you can build", about: "Nine slides from the library, in six templates and three colourways.",
     tiles: ["cover community-codex", "speaker-card keynote+berry", "cli-run terminal", "cover-split paper", { at: "agents blueprint", steps: 2 }, "try-it keynote", "at-a-glance aurora", "takeaways paper+sage", "close terminal+amber"] },
-  { id: "talks", title: "Six talks, six looks", about: "Each row is an example deck from `examples/`. The meetup row is the starter deck shown in the terminal template.",
-    rows: TALKS.map(t => ({ label: t.label, meta: `${t.deck} in ${t.theme}`, at: t.slides.map(s => `${t.deck}/${s} ${t.theme}`) })) },
+  { id: "talks", title: "Seven example talks", about: "Each row is an example deck from `examples/`. The meetup row is the starter deck shown in the terminal template.",
+    rows: TALKS.map(t => ({ label: t.label, meta: `${t.deck} in ${t.theme}`, at: t.slides.map(s => ({ at: `${t.deck}/${s} ${t.theme}`, time: t.time })) })) },
   { id: "openings", title: "Covers and titles", about: "Five cover layouts, plus the title shapes any slide can use: a kicker, a big numeral and stacked lines.",
     tiles: ["cover community-codex", "cover-image keynote", "cover-photo aurora", "cover-center terminal", "cover-split blueprint", "title-styles paper"] },
   { id: "presenter", title: "About the presenter", about: "A portrait with links, a card with an award badge and a current-focus project, a banner, fact bubbles, and a slide for co-presenters.",
@@ -88,6 +89,13 @@ const SHEETS = [
     tiles: ["cli-run terminal", "prompt keynote", "demo-map aurora", "before-after community", "zoom paper", "versus paper", "video blueprint", "get-the-code keynote"] },
   { id: "live", title: "Live and interactive", about: "A real HTML page you can click during the talk; a screenshot that goes live on L, fills the slide and counts down its 20 seconds; a clip with sound and controls; a YouTube video that loads nothing until you press play; and a workshop timer.",
     tiles: ["try-it keynote", "live-demo aurora", { at: "live-demo community", keys: "l", clock: 8, note: "after L" }, "player paper", "youtube blueprint", { at: "exercise terminal", click: '[data-timer="toggle"]', clock: 74, note: "running" }] },
+  { id: "breaks", title: "Breaks and the B key", about: "A break that starts when you arrive, so 10:47 becomes 10:47 to 11:02; one with fixed times; and the slide that B lays over the talk, here in the middle of an exercise. The buttons under a break change it, and in full screen they leave with the mouse pointer. More in [docs/standby.md](../standby.md).",
+    tiles: [
+      { at: "ai-hackfest/morning-tea community-codex", time: "10:47", clock: 180, label: "Morning tea, three minutes after you got there" },
+      { at: "ai-hackfest/lunch community-codex", time: "12:18", label: "Lunch, 12:00 to 1:00 pm whenever you get there" },
+      { at: "ai-hackfest/sentence community-codex", keys: "b", label: "B · the Wi-Fi, from any slide" },
+      { at: "break terminal", time: "09:55", clock: 60 }, { at: "lunch keynote", time: "12:18" }, "wifi aurora"
+    ] },
   { id: "how-it-works", title: "How it works", about: "Stages with a you-are-here marker, agents whose pets change with their state, steps beside the screens, the one line of code that matters, a diff with its context folded, long output folded away, a long page that scrolls itself, a transcript and a table of rules.",
     tiles: ["pipeline blueprint", { at: "agents community-codex", steps: 2, note: "mid-run" }, "how-its-made community", "code terminal", "diff keynote", "fold terminal", "long-page keynote", "transcript aurora", "rule paper"] },
   { id: "evidence", title: "Evidence", about: "Headline numbers, review findings by severity, a feature matrix, an event log with the bad row lit, a room poll, milestones, a phone beside the numbers, quotes, a photo strip and iterations.",
@@ -130,7 +138,7 @@ function tile(spec) {
   if (colourway && !COLOURWAYS[colourway]) fail(`Unknown colourway "${colourway}" in "${o.at}".`);
   const pattern = o.pattern || slide;
   const shown = colourway ? COLOURWAYS[colourway].name : theme;
-  return { ...o, deck, slide, pattern, theme, colourway, shown, key: [o.at, o.keys, o.rehearse, o.steps, o.click, o.clock].join("|"), caption: o.label || `<b>${esc(pattern)}</b> · ${esc(shown)}${o.note ? ` · ${esc(o.note)}` : ""}` };
+  return { ...o, deck, slide, pattern, theme, colourway, shown, key: [o.at, o.keys, o.rehearse, o.steps, o.click, o.clock, o.time].join("|"), caption: o.label || `<b>${esc(pattern)}</b> · ${esc(shown)}${o.note ? ` · ${esc(o.note)}` : ""}` };
 }
 
 const rowsOf = sheet => sheet.rows
@@ -141,12 +149,12 @@ const rowsOf = sheet => sheet.rows
   }, []);
 
 async function shoot(browser, t, file) {
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, reducedMotion: "reduce" });
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, reducedMotion: "reduce", locale: "en-AU" });
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
   page.on("requestfailed", r => errors.push(`failed: ${r.url()}`));
-  if (t.rehearse || t.clock) await page.clock.install();
+  if (t.rehearse || t.clock || t.time) await page.clock.install(t.time && { time: new Date(`2027-03-13T${t.time}:00`) });
   if (t.page) {
     await page.goto(pathToFileURL(join(REPO, t.page)).href, { waitUntil: "load" });
     await page.waitForTimeout(2500);

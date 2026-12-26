@@ -65,3 +65,10 @@ test("on a phone the pet and the mascots stay off the text", async t => {
   assert.deepEqual(covered, []);
   assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll(".about-pet, .close-pet")].map(el => getComputedStyle(el).display)), ["none", "none"], "hidden by their own rules, which come before .pet in components.css");
 });
+
+test("on a phone the arrow of a flow points down, in the gap between its two cards", async t => {
+  const p = await openDeck(t, "chromium", "#prompt", { path: "/examples/catalog/index.html", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const [card, arrow, next] = await p.locator("#prompt .flow > *").evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, middle: r.left + r.width / 2 }; }));
+  assert.ok(card.bottom <= arrow.top && arrow.bottom <= next.top, JSON.stringify([card, arrow, next]));
+  assert.ok(Math.abs(arrow.middle - card.middle) < 2, "in the middle");
+});

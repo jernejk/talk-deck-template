@@ -174,7 +174,7 @@ function draw(frame, want) {
   if (frame.has?.slide !== want.slide) {
     const copy = want.slide.cloneNode(true);
     copy.querySelectorAll("iframe, video, audio, source").forEach(el => ["src", "srcdoc", "autoplay"].forEach(a => el.removeAttribute(a)));
-    copy.querySelectorAll(".breaktime-tools").forEach(el => el.remove()); // nobody can press them in a picture
+    copy.querySelectorAll(".breaktime-tools").forEach(el => { el.style.visibility = "hidden"; }); // nobody can press them in a picture; they keep their room
     // Styles count slides (on every third one the faint shape stands on the left), so the copy stands as far down its page.
     const before = [];
     for (let s = want.slide; (s = s.previousElementSibling);) before.unshift(Object.assign(doc.createElement(s.localName), { hidden: true }));

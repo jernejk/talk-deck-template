@@ -83,7 +83,7 @@ p{margin:6px 0 0;color:#a3a3a0;max-width:70ch}
 code{font:14px ui-monospace,Menlo,monospace;color:#e9e9e6}
 p a{color:#e9e9e6}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,384px);gap:28px;margin-top:20px}
-.card{display:grid;gap:6px;color:inherit;text-decoration:none}
+.card{display:grid;align-content:start;gap:6px;color:inherit;text-decoration:none}
 .card b{margin-top:6px;font-size:17px}
 .card span:last-child{color:#a3a3a0;font-size:14px}
 .frame{position:relative;width:384px;height:216px;overflow:hidden;border-radius:10px;border:1px solid #2a2b2e;background:#000}

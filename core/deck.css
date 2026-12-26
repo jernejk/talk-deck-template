@@ -259,7 +259,7 @@ dialog.overlay::backdrop{background:rgba(0,0,0,.7);backdrop-filter:blur(3px)}
   .split,.split--wide,.split--even,.split--hero,.cols,.flow{display:flex;flex-direction:column;align-items:stretch;gap:3vh;height:auto}
   .slide-foot{position:static;margin-top:5vh}
   .stage{height:auto;flex-direction:column;gap:3vh}
-  .flow-arrow{transform:rotate(90deg)}
+  .flow-arrow{align-self:center;rotate:90deg} /* not a transform: the nudge animates that one */
 }
 
 @media (max-width:760px){
