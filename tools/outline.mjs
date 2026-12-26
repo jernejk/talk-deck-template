@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { attributes, htmlTags } from "./qa-scope.mjs";
 import { initLedger, patternSamples, planLedger, usesNumbers } from "./numbers-lib.mjs";
-import { copyAssets, coverTitleHtml, deckAddress, deckIndex, esc, fail, patterns, plainTitle, retime, routeTable, sectionsOf, slideSections, uniqueId, withAddress, withId } from "./lib.mjs";
+import { SAMPLE_ADDRESS, copyAssets, coverTitleHtml, deckAddress, deckIndex, esc, fail, parseConfig, patterns, plainTitle, retime, routeTable, sectionsOf, slideSections, uniqueId, withAddress, withId } from "./lib.mjs";
 
 const USAGE = `Usage: npm run outline -- <deck> <outline.json> [--dry-run] [--force]
 
@@ -75,7 +75,8 @@ if (configs.length > 1 || configs.some(tag => tag.start >= boundary.start && tag
   fail(index + " has ambiguous #deck-config markup.");
 }
 const configTag = configs[0];
-const config = configTag ? JSON.parse(html.slice(configTag.end, configTag.contentEnd)) : {};
+let config;
+try { config = parseConfig(configTag && html.slice(configTag.end, configTag.contentEnd)); } catch (error) { fail(`Nothing changed: ${error.message}`); }
 const existing = slideSections(html);
 
 const entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
@@ -120,6 +121,8 @@ for (let i = 1; i < main.length; i++) {
   const [a, b] = [main[i - 1], main[i]];
   if (a.pattern.layout === b.pattern.layout) warnings.push(`Slides ${a.n} and ${b.n} (#${a.id}, #${b.id}) are both "${a.pattern.layout}". Neighbours read better in different layouts (docs/slides.md, Layouts).`);
 }
+const sampled = plan.filter((_, i) => SAMPLE_ADDRESS.test(slides[i])).map(p => `#${p.id}`);
+if (sampled.length) warnings.push(`${sampled.join(", ")}: still the sample address, example.com/slides. Put the slides' own there, and into assets/qr-slides.png.`);
 const total = clockOf(main.at(-1)?.html ?? "")?.[1] ?? "0:00";
 const duration = outline.duration ?? total;
 const secs = c => +c.split(":")[0] * 60 + +c.split(":")[1];

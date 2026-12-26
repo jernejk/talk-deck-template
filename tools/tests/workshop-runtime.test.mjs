@@ -493,6 +493,18 @@ test("data-step-hide leaves the layout on its step and data-chrome-off clears th
   }
 });
 
+test("a fold opened by hand before its step shows what is in it, also on a slide that swaps blocks", async t => {
+  const body = html(slide("swap", '<p data-step-hide="1">Before</p><p data-step>After</p><details class="fold"><summary>More</summary><div class="fold-body" data-step><p id="log">The whole log</p></div></details>'));
+  for (const engine of [browser, safari]) {
+    const p = await pageFor(t, engine);
+    await p.route("**/swap.html*", r => r.fulfill({ contentType: "text/html", body }));
+    await p.goto(`${base}/swap.html?res=auto`);
+    await p.click("#swap summary");
+    const seen = await p.evaluate(() => { const log = document.getElementById("log"); return [getComputedStyle(log).visibility, getComputedStyle(log.parentElement).position, log.getBoundingClientRect().height > 10]; });
+    assert.deepEqual(seen, ["visible", "static", true], engine.browserType().name());
+  }
+});
+
 test("a step that swaps blocks fades out what leaves before the rest arrives, and reduced motion swaps at once", async t => {
   for (const reducedMotion of ["no-preference", "reduce"]) {
     const p = await pageFor(t, browser, { reducedMotion });

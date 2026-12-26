@@ -333,7 +333,8 @@
   function place(slide, groups, shown) {
     const all = hides(slide, groups), turn = Math.min(...all.map(([, at]) => at).filter(at => at >= shown));
     all.forEach(([el, at]) => el.classList.toggle("is-step-hidden", at >= 0 && shown > at));
-    groups.forEach((g, i) => g.forEach(el => el.classList.toggle("is-step-later", i >= turn)));
+    // What is in a fold takes no room until somebody opens it, also by hand and before its step.
+    groups.forEach((g, i) => g.forEach(el => el.classList.toggle("is-step-later", i >= turn && !el.closest("details"))));
   }
 
   /* A slide's column is centred, so it would move, title and all, each time its height changes. On a slide that swaps
@@ -794,13 +795,15 @@
   const isCovered = el => covered().some(slide => slide.contains(el));
   // Where a video or a sound is in this page: itself, or the frame it plays in.
   const placeOf = media => media.ownerDocument === document ? media : media.ownerDocument.defaultView?.frameElement;
+  // What plays on a slide, in the deck's own embedded pages too.
+  const framesOn = slide => [...slide.querySelectorAll("iframe")].map(frame => frame.contentDocument).filter(Boolean);
+  const playingOn = slide => [slide, ...framesOn(slide)].flatMap(page => [...page.querySelectorAll("video, audio")]).filter(media => !media.paused);
   const silence = media => { media.pause(); held.push(media); };
   const startsLate = ({ target }) => { if (!target.paused && !target.closest(".timer, .breaktime") && (blanked || isCovered(placeOf(target)))) silence(target); };
   function hush() {
     covered().forEach(slide => {
-      const frames = [...slide.querySelectorAll("iframe")].map(frame => frame.contentDocument).filter(Boolean);
-      [document, ...frames].forEach(page => page.addEventListener("play", startsLate, true));
-      [slide, ...frames].flatMap(page => [...page.querySelectorAll("video, audio")]).filter(media => !media.paused).forEach(silence);
+      [document, ...framesOn(slide)].forEach(page => page.addEventListener("play", startsLate, true));
+      playingOn(slide).forEach(silence);
     });
   }
   function resume() {
@@ -863,7 +866,7 @@
     setSlideActive(slide, false);
     prepareNear();
     leave(slide);
-    slide.querySelectorAll("audio").forEach(sound => sound.pause()); // music for the break
+    playingOn(slide).forEach(media => media.pause()); // music for the break
     if (activation !== version) return;
     (cameFrom?.isConnected ? cameFrom : talk).focus({ preventScroll: true });
     announce();

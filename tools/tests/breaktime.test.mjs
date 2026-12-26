@@ -220,9 +220,27 @@ test("a fixed break is always today's, also in a deck left open overnight", asyn
   assert.equal(await press(q, "ArrowUp"), "12:00 – 1:05 pm · 55 min left");
   await go(q, "one");
   await later(q, 24 * 60);
+  await q.emulateMedia({ media: "print" });
+  await q.evaluate(() => dispatchEvent(new Event("beforeprint")));
+  assert.equal(await reads(q), "12:00 – 1:00 pm", "nobody has looked at it since, and it is printed");
+  await q.emulateMedia({ media: "screen" });
   await q.reload();
   await q.waitForFunction(() => window.Deck?.current());
   assert.equal(await q.locator(".breaktime-times").textContent(), "12:00 – 1:00 pm", "yesterday's five minutes more are gone, on paper too");
+});
+
+test("a fixed break goes by the calendar: on the day before the clocks change, and when it lasts longer than half a day", async t => {
+  const p = await open(t, "chromium", deck(breaktime('data-from="10:00" data-to="10:15"')), "", { time: "2026-10-03T10:01:00+10:00", timezoneId: "Australia/Sydney" });
+  await go(p, "pause");
+  await listen(p);
+  assert.equal(await reads(p), "10:00 – 10:15 am · 14 min left");
+  await later(p, 14.1);
+  assert.equal(`${await reads(p)} ${await heard(p)}`, "10:00 – 10:15 am · Time’s up 1 Time’s up");
+
+  const q = await open(t, "chromium", deck(breaktime('data-from="09:00" data-to="22:00"')), "09:00:05");
+  await go(q, "pause");
+  await later(q, 12 * 60 + 1);
+  assert.equal(await reads(q), "9:00 am – 10:00 pm · 59 min left");
 });
 
 test("a slide that was only passed doesn't start its break, not even through a reload", async t => {
@@ -233,6 +251,13 @@ test("a slide that was only passed doesn't start its break, not even through a r
   await p.waitForFunction(() => window.Deck?.current());
   await later(p, 2);
   assert.equal(await press(p, "b"), "9:57 – 10:12 am · 15 min left");
+
+  // One that has run for a minute isn't a passed one, also when the clock was put back meanwhile.
+  await later(p, 1);
+  await p.clock.setSystemTime(new Date("2026-10-17T09:56:00+10:00"));
+  await p.reload();
+  await p.waitForFunction(() => window.Deck?.current());
+  assert.equal(await press(p, "b"), "9:57 – 10:12 am · Starts in 1 min");
 });
 
 test("↑ and ↓ stay with an editor on the slide, and with a break that is on the screen", async t => {
@@ -269,7 +294,9 @@ test("data-adjust decides who may change a break, and data-to alone runs from no
   assert.equal(await now("10:07:00", 24), "10:31 – 10:35 am · 4 min left");
   const at = async (to, time) => { const p = await open(t, "chromium", deck(breaktime(`data-to="${to}"`)), time); await go(p, "pause"); return reads(p); };
   assert.equal(await at("23:30", "09:55:00"), "9:55 am – 11:30 pm · 13 h 35 min left");
+  assert.equal(await at("01:30", "22:00:00"), "10:00 pm – 1:30 am · 3 h 30 min left");
   assert.equal(await at("10:30", "10:32:00"), "10:30 am · Time’s up");
+  assert.equal(await at("10:30", "15:00:00"), "10:30 am", "much too late, only the time");
 });
 
 test("over midnight, over noon and by the 24-hour clock", async t => {

@@ -15,15 +15,15 @@ const read = path => readFileSync(join(ROOT, path), "utf8");
 test("changes: every version is in the list, newest first", options, () => {
   const names = entries(), list = read("README.md");
   for (const name of names) assert.match(name, /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*(\.md)?$/, `${name}: call it <date>-<name>, a folder or an .md file`);
-  const listed = [...new Set([...list.matchAll(/\]\((\d{4}-\d{2}-\d{2}-[^)/#]+)/g)].map(m => m[1]))];
-  assert.deepEqual([...listed].sort(), [...names].sort(), "changes/README.md links every version, and only versions that exist");
+  const listed = [...new Set([...list.matchAll(/\]\((\d{4}-\d{2}-\d{2}-[^)/#]+?)(?:\/README)?(\.md)[)#]/g)].map(m => m[0].includes("/README.md") ? m[1] : m[1] + m[2]))];
+  assert.deepEqual([...listed].sort(), [...names].sort(), "changes/README.md links the page of every version, and only versions that exist");
   const dates = listed.map(name => name.slice(0, 10));
   assert.deepEqual(dates, [...dates].sort().reverse(), "the newest version comes first in changes/README.md");
 });
 
 test("changes: a folder has a page, a film and a poster, and none of them is heavy", options, () => {
   for (const name of entries().filter(n => statSync(join(ROOT, n)).isDirectory())) {
-    const files = readdirSync(join(ROOT, name)), size = file => statSync(join(ROOT, name, file)).size;
+    const files = readdirSync(join(ROOT, name), { recursive: true }), size = file => statSync(join(ROOT, name, file)).size;
     assert(files.includes("README.md"), `${name} needs a README.md`);
     const page = read(join(name, "README.md")), films = files.filter(f => f.endsWith(".mp4"));
     assert(films.length, `${name} has no film: a change without one is changes/${name}.md`);

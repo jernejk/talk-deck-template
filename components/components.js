@@ -407,13 +407,12 @@ let deck = null;
 const minute = at => at - at % MINUTE;
 const nextFive = at => (Math.floor(at / FIVE) + 1) * FIVE;
 const lastFive = at => (Math.ceil(at / FIVE) - 1) * FIVE;
-// "13:00" as a moment: the one nearest to `near`, so a break over midnight is right too.
-function moment(text, near) {
-  const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(text || "");
-  if (!m || m[1] > 23 || m[2] > 59) return null;
-  const on = day => { const d = new Date(near); d.setDate(d.getDate() + day); return d.setHours(m[1], m[2], 0, 0); };
-  return [on(-1), on(0), on(1)].reduce((a, b) => Math.abs(b - near) < Math.abs(a - near) ? b : a);
-}
+const clock = text => { const m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(text || ""); return m && m[1] < 24 && m[2] < 60 ? [m[1], m[2]] : null; };
+// "13:00" on the day of `near`, or some days later. By the calendar: twice a year a day has 23 or 25 hours.
+const on = (text, near, days = 0) => { const d = new Date(near); d.setDate(d.getDate() + days); return d.setHours(...clock(text), 0, 0); };
+// The first "13:00" after a moment, so the end of a break over midnight is right too.
+const after = (text, from) => on(text, from) > from ? on(text, from) : on(text, from, 1);
+const nearest = (all, away) => all.reduce((a, b) => away(b) < away(a) ? b : a);
 const length = ms => {
   const min = Math.ceil(ms / MINUTE), h = Math.floor(min / 60);
   return min < 100 ? `${min} min` : `${h} h${min % 60 ? ` ${min % 60} min` : ""}`;
@@ -433,9 +432,9 @@ function partsOf(format, from, to) {
 }
 
 function build(slide, el, n) {
-  const { minutes, from: first, to: last, adjust } = el.dataset;
+  const { minutes, from: first, adjust } = el.dataset, last = clock(el.dataset.to) && el.dataset.to;
   const fixed = Boolean(first), span = (Number(minutes) || 0) * MINUTE, adjustable = adjust ? adjust !== "off" : !fixed;
-  if (!span && moment(last, 0) === null || fixed && moment(first, 0) === null) console.warn(`#${slide.id}: a .breaktime needs data-minutes="15", or data-from="12:00" and data-to="13:00".`);
+  if (!span && !last || fixed && !clock(first)) return void console.warn(`#${slide.id}: a .breaktime needs data-minutes="15", or data-from="12:00" and data-to="13:00".`);
   const format = formatFor(el), key = `breaktime ${location.pathname} ${slide.id} ${n}`;
   const sounds = [...el.querySelectorAll("audio")]; // components/cue rings one when the break is over
   el.innerHTML = `
@@ -452,10 +451,18 @@ function build(slide, el, n) {
   try { Object.assign(t, JSON.parse(sessionStorage.getItem(key))); } catch {}
 
   const open = () => slide.classList.contains("is-active");
-  // Its end comes after the start of a fixed one. One that starts when you arrive may have ended up to four hours ago.
-  const endOf = from => last ? moment(last, from + (fixed ? 12 : 8) * HOUR) : from + span;
+  const endOf = from => {
+    if (!last) return from + span;
+    const today = on(last, from), next = after(last, from);
+    // One that starts when you arrive ends today, or after midnight if that is less than half a day away. Else it is over.
+    return fixed || next - from < 12 * HOUR ? next : today;
+  };
   const done = () => !t.to || Date.now() > t.to + OVER;
-  const keepTo = near => { t.from = moment(first, near); t.to = endOf(t.from); t.byHand = false; };
+  // A fixed one is the one that is on, else the one nearest to now.
+  const keepTo = now => {
+    const all = [1, 0, -1].map(day => on(first, now, day)).map(from => ({ from, to: endOf(from), byHand: false }));
+    Object.assign(t, nearest(all, ({ from, to }) => Math.max(from - now, now - to, 0)));
+  };
   const save = () => { try { sessionStorage.setItem(key, JSON.stringify({ from: t.from, to: t.to, since: t.since, byHand: t.byHand })); } catch {} };
 
   function render() {
@@ -519,7 +526,7 @@ function build(slide, el, n) {
     t.state = "";
     tick();
   };
-  const passed = () => !fixed && !t.byHand && t.since && Date.now() - t.since <= PASSING;
+  const passed = () => { const seen = Date.now() - t.since; return !fixed && !t.byHand && t.since && seen >= 0 && seen <= PASSING; };
   t.forget = () => { try { if (passed()) sessionStorage.removeItem(key); } catch {} };
   t.leave = () => {
     clearTimeout(t.id);
@@ -546,9 +553,10 @@ function build(slide, el, n) {
   };
   // Typed times count when the field is left or Enter is pressed, not while the room could see half of one.
   const typed = input => {
-    const at = moment(input.value, input === end ? t.from + 12 * HOUR : t.from);
-    if (at !== null && input === end && at > t.from && at !== t.to) set(t.from, at);
-    else if (at !== null && input === start && at !== t.from) set(at, at < t.to ? t.to : at + t.to - t.from);
+    const { value } = input, ends = input === end;
+    const at = !clock(value) ? 0 : ends ? after(value, t.from) : nearest([0, 1, -1].map(day => on(value, t.from, day)), at => Math.abs(at - t.from));
+    if (at && ends && at !== t.to && at - t.from <= 12 * HOUR) set(t.from, at); // longer is a slip of the finger
+    else if (at && !ends && at !== t.from) set(at, at < t.to ? t.to : at + t.to - t.from);
     start.value = digits(t.from);
     end.value = digits(t.to);
   };
@@ -565,9 +573,13 @@ function build(slide, el, n) {
       if (e.key === "Escape" || e.key === "Enter") slide.focus({ preventScroll: true });
     });
   }
-  part("length").textContent = last ? `until ${format.format(moment(last, Date.now()))}` : length(span);
-  if (fixed && (done() || !t.byHand)) keepTo(Date.now());
-  if (fixed) render();
+  part("length").textContent = last ? `until ${format.format(on(last, Date.now()))}` : length(span);
+  t.today = () => {
+    if (!fixed) return;
+    if (done() || !t.byHand) keepTo(Date.now());
+    render();
+  };
+  t.today();
   return t;
 }
 
@@ -584,12 +596,13 @@ const inView = job => breaks.filter(t => t.slide.classList.contains("is-active")
 document.addEventListener("visibilitychange", () => inView("tick"));
 addEventListener("pagehide", () => inView("forget"));
 
-const on = (slide, job) => breaks.filter(t => t.slide === slide).forEach(t => t[job]());
+const each = (slide, job) => breaks.filter(t => t.slide === slide).forEach(t => t[job]());
 Deck.use({
   name: "breaktime",
-  init(slide, api) { deck = api; slide.querySelectorAll(".breaktime").forEach((el, n) => breaks.push(build(slide, el, n))); },
-  enter: slide => on(slide, "arrive"),
-  leave: slide => on(slide, "leave")
+  init(slide, api) { deck = api; breaks.push(...[...slide.querySelectorAll(".breaktime")].map((el, n) => build(slide, el, n)).filter(Boolean)); },
+  enter: slide => each(slide, "arrive"),
+  leave: slide => each(slide, "leave"),
+  still: slide => each(slide, "today") // on paper, also in a deck that was left open overnight
 });
 })();
 

@@ -59,7 +59,7 @@ A break slide says until when. `break` and `lunch` are ready to use; both are bu
 
 **Who may change it.** A break that starts on arrival can be changed, a fixed one can't. `data-adjust="off"` locks the first kind, and `data-adjust="on"` opens the second.
 
-**When it starts.** The minute you arrive on the slide. One that you only pass, in less than 20 seconds, doesn't start. A break that runs keeps its times when you go to another slide, press B or reload the page. Ten minutes after its end, arriving starts the next one.
+**When it starts.** The minute you arrive on the slide. One that you only pass, in less than 20 seconds, doesn't start. A break that runs keeps its times when you go to another slide, press B or reload the page. Ten minutes after its end, arriving starts the next one. With only `data-to` it ends today, or after midnight when that is less than 12 hours away; if you arrive too late, the slide only names the time.
 
 **When it ends.** The bar has run out, the slide says “Time’s up”, and a bell rings if there is one inside: `<audio class="cue" src="assets/bell.mp3" preload="none"></audio>`. It rings once, while the talk is on the break's slide, also behind B; it doesn't ring over another slide you went on to. M switches it off. In full screen the display stays awake for the whole break.
 

@@ -26,7 +26,7 @@ A change that people see, hear or feel when they present, watch or build a deck 
 | Smaller: a new pattern, a new option, a fix people notice | a page `<date>-<name>.md` |
 | A typo, a test, tidying up inside | nothing |
 
-Link it at the top of this list. `tools/tests/changes.test.mjs`, a part of `npm test`, checks the names, the links and the sizes.
+Link it at the top of this list. `tools/tests/changes.test.mjs`, a part of `npm test`, checks the names, the links and the sizes. That a page is missing, only a reviewer can see.
 
 **The page** answers five questions, in this order. What changed, in one or two sentences? What was before and what is now, with numbers that somebody measured? What do I do in a deck I already have? What is new for people who write components? What has nobody tried yet? [For the back row](2026-12-26-for-the-back-row/README.md) is an example.
 
@@ -46,6 +46,6 @@ ffmpeg -i film.mp4 -vf "scale=-2:1080,fps=30" -c:v libx264 -preset veryslow -tun
 
 GitHub plays a film inside a page only when it was uploaded there. Attach it to your pull request (`gh pr comment <number> --attach film.mp4`, or drop it into a comment) and put the address it gets on a line of its own in the page, above the link to the file.
 
-Can't make a film? Send the page and say so in the pull request, and somebody else can add it.
+Can't make a film? Send the page alone, as `<date>-<name>.md`, and say so in the pull request. When somebody adds the film, the page moves into a folder of the same name.
 
 Copies of this repo made with `degit` or Download ZIP come without this folder. After “Use this template” you can delete it: nothing else needs it.

@@ -169,6 +169,17 @@ test("a sound that M switched off stays off when the talk comes back, and music 
   }
 });
 
+test("music in a page of the deck's own, embedded on B's slide, stops when the talk comes back", async t => {
+  const page = `<iframe title="Music" srcdoc='<audio loop src="/slides/assets/sample/bell.mp3"></audio>'></iframe>`;
+  const p = await open(t, "chromium", deckPage(slide("one", "") + slide("wifi", page, "data-hidden"), { standby: "wifi" }));
+  const stopped = () => p.evaluate(() => document.querySelector("iframe").contentDocument.querySelector("audio").paused);
+  await p.keyboard.press("b");
+  await p.evaluate(() => document.querySelector("iframe").contentDocument.querySelector("audio").play());
+  assert.equal(await stopped(), false);
+  await p.keyboard.press("b");
+  assert.equal(await stopped(), true);
+});
+
 test("an address that names the standby slide moves the talk there, and a fold on it brings its film", async t => {
   const p = await open(t, "chromium", deckPage(slide("one", "") + slide("two", "") + slide("wifi", '<details class="fold"><summary>More</summary><div class="fold-body"><video controls data-src="/slides/assets/sample/demo.mp4"></video></div></details>', "data-hidden"), { standby: "wifi" }));
   await p.keyboard.press("b");
@@ -257,10 +268,38 @@ test("npm run new, add and outline give B the slide made for it, with the deck's
   const bare = deckHtml({ title: "Hack day", template: "community", lib: "../", slides: [slide("one", "")] });
   await writeFile(index, bare);
   assert.match(await run("add.mjs", dir, "wifi"), /links to the sample address, example\.com\/slides/);
-  const broken = bare.replace('"title"', '/* mine */ "title"');
-  await writeFile(index, broken);
-  assert.match(await run("add.mjs", dir, "wifi"), /Nothing changed: #deck-config isn't valid JSON/);
-  assert.equal(await readFile(index, "utf8"), broken);
+  const tag = '<script type="application/json" id="deck-config">';
+  await writeFile(outline, JSON.stringify({ slides: [{ pattern: "wifi", title }] }));
+  for (const [broken, says] of [
+    [bare.replace('"title"', '/* mine */ "title"'), /Nothing changed: #deck-config isn't valid JSON/],
+    [bare.replace('"title"', '/* mine */ "title"').replace(tag, '<script id="deck-config" type="application/json">'), /Nothing changed: #deck-config isn't valid JSON/],
+    [bare.replace(/(id="deck-config">)[\s\S]*?(?=<\/script>)/, "$1null"), /Nothing changed: #deck-config has to be a JSON object/]
+  ]) {
+    assert.notEqual(broken, bare);
+    await writeFile(index, broken);
+    for (const args of [["add.mjs", dir, "wifi"], ["outline.mjs", dir, outline, "--force"]]) {
+      assert.match(await run(...args), says, args[0]);
+      assert.equal(await readFile(index, "utf8"), broken, args[0]);
+    }
+  }
+});
+
+test("the slides' address comes from the cover when no other slide has it, and a sample address is reported", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "talk-deck-address-")), index = join(dir, "index.html"), outline = join(dir, "outline.json");
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const run = (tool, ...args) => new Promise(done => execFile(process.execPath, [join(REPO, "tools", tool), ...args], (error, stdout, stderr) => done(stdout + stderr)));
+  const cover = (await patterns()).find(p => p.name === "cover-photo").html, deck = html => deckHtml({ title: "Hack day", template: "community", lib: pathToFileURL(REPO).href + "/", slides: [html] });
+  await writeFile(outline, JSON.stringify({ slides: [{ pattern: "cover-photo", title: "Hack day" }, { pattern: "wifi", title: "Wi-Fi" }] }));
+
+  await writeFile(index, deck(cover.replaceAll("example.com/slides", "hack.example.org/day")));
+  assert.doesNotMatch(await run("outline.mjs", dir, outline, "--force"), /sample address/);
+  const html = await readFile(index, "utf8");
+  assert.match(html, /<a class="qr-link" href="https:\/\/hack\.example\.org\/day"/);
+  assert.match(html, />hack\.example\.org\/day</);
+  assert.doesNotMatch(html, /example\.com\/slides/);
+
+  await writeFile(index, deck(cover));
+  assert.match(await run("outline.mjs", dir, outline, "--force"), /#cover-photo, #wifi: still the sample address/);
 });
 
 test("a swipe takes the standby slide away and doesn't turn the page", async t => {

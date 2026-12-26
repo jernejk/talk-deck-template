@@ -69,10 +69,12 @@ export const coverTitleHtml = text => text.split("|").map(part => {
 // The slides' address in the patterns is a sample. This puts the deck's own in its place: href in the links, text where people read it.
 export const withAddress = (html, { href, text }) => html.replace(/(https:\/\/)?example\.com\/slides\b/g, (_, link) => link ? href : text);
 export const addressOf = url => ({ href: esc(url.href), text: esc((url.host + url.pathname).replace(/\/$/, "")) });
-// Where a deck says its slides are, as its HTML has it: on its close, else on another slide with their QR code.
+export const SAMPLE_ADDRESS = /example\.com\/slides\b/;
+// Where a deck says its slides are, as its HTML has it: on its close, else on another slide with their QR code or a link to them.
 export function deckAddress(html) {
-  const link = html.match(/<a class="close-qr" href="([^"]*)"/) ?? html.match(/<a class="qr-link" href="([^"]*)"><span class="qr-card"><img src="assets\/qr-slides\.png"/);
-  return link && { href: link[1], text: html.slice(link.index).match(/<span class="qr-(?:url|path)">([^<]*)/)?.[1] ?? link[1].replace(/^https?:\/\/|\/$/g, "") };
+  const link = html.match(/<a class="close-qr" href="([^"]*)"/) ?? html.match(/<a class="qr-link" href="([^"]*)"><span class="qr-card"><img src="assets\/qr-slides\.png"/)
+    ?? html.match(/<a href="([^"]*)"><b>Slides<\/b>/);
+  return link && { href: link[1], text: html.slice(link.index).match(/(?:<span class="qr-(?:url|path)">|<b>Slides<\/b>)([^<]*)/)?.[1] || link[1].replace(/^https?:\/\/|\/$/g, "") };
 }
 
 export const toClock = sec => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
@@ -164,10 +166,16 @@ ${extras.length ? `\n<!-- Presenter extras -->\n\n${extras.join("\n\n")}\n` : ""
 `;
 }
 
-export function readDeck(html) {
+export function parseConfig(text) {
   let config;
-  try { config = JSON.parse(html.match(/<script type="application\/json" id="deck-config">([\s\S]*?)<\/script>/)?.[1] || "{}"); }
+  try { config = JSON.parse(text || "{}"); }
   catch (error) { throw new Error(`#deck-config isn't valid JSON, so the deck can't open (${error.message}).`); }
+  if (!config || typeof config !== "object" || Array.isArray(config)) throw new Error("#deck-config has to be a JSON object, { … }.");
+  return config;
+}
+
+export function readDeck(html) {
+  const config = parseConfig(html.match(/<script\b[^>]*\sid="deck-config"[^>]*>([\s\S]*?)<\/script>/)?.[1]);
   const theme = html.match(/href="([^"]*?)templates\/([\w-]+)\/theme\.css" id="theme"/);
   return { config, lib: theme?.[1] ?? "", template: theme?.[2] ?? null };
 }
