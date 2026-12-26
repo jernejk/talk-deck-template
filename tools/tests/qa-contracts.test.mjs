@@ -393,6 +393,7 @@ test("upgrade adds the commands a deck lacks and keeps every one its owner wrote
   const r = await author("upgrade", deck, "--write");
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /"pdf" stays as you wrote it\. This repo has one too: node tools\/pdf\.mjs/);
+  assert.match(r.stdout, /What is new.*https:.*\/changes\/README\.md/);
   assert.deepEqual(JSON.parse(await readFile(file, "utf8")).scripts, { ...scripts, ...mine, words });
   assert.match((await author("upgrade", deck)).stdout, /up to date/);
 });

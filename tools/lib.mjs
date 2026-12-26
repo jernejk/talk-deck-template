@@ -231,7 +231,7 @@ export async function vendorLib(siteDir) {
 // The skills a standalone deck gets. The others need the template repo.
 export const DECK_SKILLS = ["deck-story", "deck-coach", "deck-demo", "deck-slides", "deck-media", "deck-notes", "deck-rehearse", "deck-check", "deck-perf", "deck-publish"];
 
-async function docsBase() {
+export async function docsBase() {
   const url = JSON.parse(await readFile(join(REPO, "package.json"), "utf8")).repository?.url;
   return url && `${url.replace(/^git\+/, "").replace(/\.git$/, "")}/blob/main/`;
 }

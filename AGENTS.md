@@ -95,6 +95,7 @@ Agent skills in `skills/` give the steps for each job, from shaping the story to
 - **Slide pattern:** `slides/<name>.html` with a `data-layout`, plus an entry in `slides/index.json` with the same `layout` and a row in `docs/slides.md`.
 - **Template:** `templates/<name>/theme.css` and `template.json`; follow `docs/styles.md`.
 - Run `npm run build`, then `npm run qa`, and look at the catalog screenshots in every template. If a pattern or template looks different, run `npm run showcase` too.
+- A change that people see, hear or feel brings its page in the same pull request: a folder in `changes/` with a before → after film when it is big, one Markdown file when it is smaller. `changes/README.md` says how, and `npm test` checks it.
 <!-- /repo-only -->
 
 ## Before calling a deck done

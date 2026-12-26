@@ -57,6 +57,8 @@ Reusable talk decks in one style family: big type, one idea per slide, real scre
 
 The [showcase](docs/showcase/README.md) has pictures of every pattern, seven example talks, six colourways and the presenter tools.
 
+**[What changed, version by version](https://github.com/jernejk/talk-deck-template/blob/main/changes/README.md)**, with films that show before and after. The newest: slides for the back row.
+
 It's a blueprint, not a framework: fork it, keep what you like and change the rest. [docs/guide.md](docs/guide.md) walks through a talk from plan to publish, working with a coding agent, and how far you can take it.
 
 ## How it fits together
@@ -121,7 +123,7 @@ Outside this repo, `new` makes a self-contained folder: `site/` is the deck you 
 | Add one to a deck | `npm run add -- ~/talks/my-talk numbers` (or `--before <id>`, `--after <id>`) |
 | Build the slides from an outline | `npm run outline -- ~/talks/my-talk outline.json --force` (or `--dry-run`; see `docs/slides.md`) |
 | Make an example standalone | `npm run export -- examples/codex-lightning ~/talks/codex` |
-| Bring a standalone deck up to date | `npm run upgrade -- ~/talks/my-talk` (lists the changes; `--write` applies them) |
+| Bring a standalone deck up to date | `npm run upgrade -- ~/talks/my-talk` (lists the changes; `--write` applies them; [what is new](https://github.com/jernejk/talk-deck-template/blob/main/changes/README.md)) |
 | One offline HTML file to email or put on a USB stick | `npm run inline -- examples/codex-lightning` (writes `standalone.html` next to `index.html`) |
 | A PDF for the organisers or as a handout | `npm run pdf -- examples/codex-lightning` (writes `slides.pdf` next to `index.html`: a page per slide with every step shown, and text you can search; `--steps` makes a page for every press, `--extras` adds the presenter extras) |
 | Refresh the PRESENTER.md route table after editing slides | `npm run route -- examples/my-talk` (`--check` only reports) |
@@ -299,6 +301,7 @@ examples/      example decks, catalog/ (generated) and index.html (generated gal
 tools/         build, new, add, outline, export, upgrade, qa, lint, perf, inline, route, showcase, qr.swift (macOS QR generator that decodes what it writes)
 skills/        agent skills, one folder per job; .claude/skills and .agents/skills link here
 docs/          guide.md, images.md, styles.md, components.md, slides.md, presenter.md, standby.md, showcase/ (generated pictures)
+changes/       what changed from version to version, with films (only on GitHub and in a full clone)
 AGENTS.md      authoring guide; CLAUDE.md links here
 MAINTAINING.md reviewing, merging, device testing and harvesting from decks
 ```

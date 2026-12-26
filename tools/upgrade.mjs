@@ -2,7 +2,7 @@ import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } 
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
-import { REPO, SCENE_RUNTIME, exists, fail, inside, vendorLib, writeTooling } from "./lib.mjs";
+import { REPO, SCENE_RUNTIME, docsBase, exists, fail, inside, vendorLib, writeTooling } from "./lib.mjs";
 
 const USAGE = `Usage: npm run upgrade -- <standalone deck folder> [--write]
 
@@ -104,6 +104,8 @@ async function upgrade(fresh) {
   for (const [name] of own) console.log(`  package.json: "${name}" stays as you wrote it. This repo has one too: ${ours.scripts[name]}`);
   if (ignoreAdd.length) console.log(`  .gitignore: adds ${ignoreAdd.join(", ")}`);
   if (links.length) console.log(`  new link(s): ${links.join(", ")}`);
+  const docs = await docsBase();
+  if (docs) console.log(`\nWhat is new, version by version, with films of the bigger changes: ${docs}changes/README.md`);
 
   if (!o.write) {
     console.log(`\nNothing changed. Changed files are replaced, so copy out any edits you made to them in this deck.

@@ -29,9 +29,11 @@ Use this skill only in the template repo, which has `core/`, `components/`, `sli
 6. Read the catalog screenshots of the slides you changed, in every template: `qa/catalog/<template>/`.
 7. If a pattern or template looks different, run `npm run showcase`. To make only some sheets again, run `npm run showcase -- <sheet>`.
 8. Update the README pattern count and the pattern table if you added a pattern.
+9. Will people see, hear or feel the change? Add its page to `changes/`, as `changes/README.md` says. A big change is a folder with a before → after film, a smaller one is a Markdown file. If you cannot record a film, write the page, tell the user, and ask if they want one.
 
 ## Done when
 
 - `npm run build -- --check` passes.
 - `npm run qa` reports no problems, and you read the screenshots in every template.
 - The generated files are in the same commit as the change. If you ran `npm run showcase`, the new pictures are in it too.
+- A change that people notice has its page in `changes/`, and the list in `changes/README.md` links it.
