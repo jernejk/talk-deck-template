@@ -68,9 +68,11 @@ export const coverTitleHtml = text => text.split("|").map(part => {
 }).join("");
 
 // The slides' address in the patterns is a sample. This puts the deck's own in its place: href in the links, text where people read it.
-export const withAddress = (html, { href, text }) => html.replace(/(https:\/\/)?example\.com\/slides\b/g, (_, link) => link ? href : text);
+// Only the sample itself: my-example.com/slides and example.com/slides-2026 are somebody's.
+const SAMPLE = String.raw`(?<![\w.-])example\.com/slides(?![\w-])`;
+export const withAddress = (html, { href, text }) => html.replace(new RegExp(`(https://)?${SAMPLE}`, "g"), (_, link) => link ? href : text);
 export const addressOf = url => ({ href: esc(url.href), text: esc((url.host + url.pathname).replace(/\/$/, "")) });
-export const SAMPLE_ADDRESS = /example\.com\/slides\b/;
+export const SAMPLE_ADDRESS = new RegExp(SAMPLE);
 const SLIDES_QR = "assets/qr-slides.png";
 // Slides with the code to that address need the deck's own, not the sample's. Where it can't be made, none is better than one
 // that leads somewhere else. False when it is missing now.

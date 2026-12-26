@@ -284,6 +284,18 @@ test("a fixed break that was changed by hand keeps those times for that one time
   assert.equal(`${await reads(r)} ${await heard(r)}`, "5:00 pm – 8:00 am · Time’s up 1 Time’s up");
   await later(r, 9 * 60 + 5);
   assert.equal(await reads(r), "5:00 – 6:00 pm · 55 min left");
+
+  // Another schedule in the file counts from the next reload on.
+  const lunch = (from, to) => deck(breaktime(`data-from="${from}" data-to="${to}" data-adjust="on"`)), s = await open(t, "chromium", lunch("12:00", "13:00"), "12:10:00");
+  await go(s, "pause");
+  assert.equal(await press(s, "ArrowUp"), "12:00 – 1:05 pm · 55 min left");
+  await s.reload();
+  await s.waitForFunction(() => window.Deck?.current());
+  assert.equal(await reads(s), "12:00 – 1:05 pm · 55 min left", "the same schedule keeps the change");
+  await s.route("http://deck.test/", route => route.fulfill({ contentType: "text/html", body: lunch("12:30", "13:30") }));
+  await s.reload();
+  await s.waitForFunction(() => window.Deck?.current());
+  assert.equal(await reads(s), "12:30 – 1:30 pm · Starts in 20 min");
 });
 
 test("a fixed break goes by the calendar: on the day before the clocks change, and when it lasts longer than half a day", async t => {

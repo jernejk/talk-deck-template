@@ -438,7 +438,8 @@ function build(slide, el, n) {
   const { minutes, from: first, adjust } = el.dataset, last = clock(el.dataset.to) && el.dataset.to;
   const fixed = Boolean(first), span = (Number(minutes) || 0) * MINUTE, adjustable = adjust ? adjust !== "off" : !fixed;
   if (!span && !last || fixed && !clock(first)) return void console.warn(`#${slide.id}: a .breaktime needs data-minutes="15", or data-from="12:00" and data-to="13:00".`);
-  const format = formatFor(el), key = `breaktime ${location.pathname} ${slide.id} ${n}`;
+  // Another schedule in the file is another break, also while the old one is still on.
+  const format = formatFor(el), key = `breaktime ${location.pathname} ${slide.id} ${n}${fixed ? ` ${first} ${last || minutes}` : ""}`;
   const sounds = [...el.querySelectorAll("audio")]; // components/cue rings one when the break is over
   el.innerHTML = `
 <p class="breaktime-range" aria-live="polite"><span class="breaktime-length"></span><span class="breaktime-times"><time class="breaktime-from"></time><time class="breaktime-to"></time></span></p>

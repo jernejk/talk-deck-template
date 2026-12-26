@@ -303,7 +303,7 @@ test("npm run new, add and outline give B the slide made for it, with the deck's
 test("the slides' address comes from the cover when no other slide has it, and a sample address is reported", async t => {
   const dir = await mkdtemp(join(tmpdir(), "talk-deck-address-")), index = join(dir, "index.html"), outline = join(dir, "outline.json");
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const run = (tool, ...args) => new Promise(done => execFile(process.execPath, [join(REPO, "tools", tool), ...args], (error, stdout, stderr) => done(stdout + stderr)));
+  const run = (tool, ...args) => new Promise(done => execFile(process.execPath, [join(REPO, "tools", tool), ...args], (error, stdout, stderr) => { run.code = error ? error.code : 0; done(stdout + stderr); }));
   const cover = (await patterns()).find(p => p.name === "cover-photo").html, deck = html => deckHtml({ title: "Hack day", template: "community", lib: pathToFileURL(REPO).href + "/", slides: [html] });
   await writeFile(outline, JSON.stringify({ slides: [{ pattern: "cover-photo", title: "Hack day" }, { pattern: "wifi", title: "Wi-Fi" }] }));
   // The code people scan leads where the link does. Without swift (any other system than macOS) there is none.
@@ -336,6 +336,21 @@ test("the slides' address comes from the cover when no other slide has it, and a
 
   await writeFile(index, deck(cover));
   assert.match(await run("outline.mjs", dir, outline, "--force"), /#cover-photo, #wifi: still the sample address/);
+
+  // An address that only looks like the sample is somebody's own.
+  await rm(code, { force: true });
+  await writeFile(index, deck(cover.replaceAll("example.com/slides", "my-example.com/slides-2026")));
+  const near = await run("add.mjs", dir, "wifi");
+  assert.doesNotMatch(near, /links to the sample address/);
+  assert.match(near, /QR ok: https:\/\/my-example\.com\/slides-2026\n|the sample one was removed/);
+  assert.match(await readFile(index, "utf8"), /<a class="qr-link" href="https:\/\/my-example\.com\/slides-2026"/);
+
+  // A path on the same site is no address for a code, and a script can tell.
+  await rm(code, { force: true });
+  await writeFile(index, mine.replace('href="https://hack.example.org/day"', 'href="/day/"'));
+  assert.match(await run("add.mjs", dir, "wifi"), /the sample one was removed/);
+  assert.equal(run.code, 1);
+  await assert.rejects(readFile(code));
 });
 
 test("a swipe takes the standby slide away and doesn't turn the page", async t => {
