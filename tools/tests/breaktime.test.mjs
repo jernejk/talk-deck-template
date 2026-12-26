@@ -220,13 +220,57 @@ test("a fixed break is always today's, also in a deck left open overnight", asyn
   assert.equal(await press(q, "ArrowUp"), "12:00 – 1:05 pm · 55 min left");
   await go(q, "one");
   await later(q, 24 * 60);
+  const times = () => q.locator(".breaktime-times").textContent(), lunchtime = "12:00 – 1:00 pm";
+  await q.evaluate(() => { const slide = document.getElementById("pause"); Deck.still(slide.cloneNode(true), 0, slide); });
+  assert.equal(await times(), lunchtime, "yesterday's five minutes more are gone from the presenter window's picture");
+  await go(q, "pause");
+  await press(q, "ArrowUp");
+  await go(q, "one");
+  await later(q, 24 * 60);
   await q.emulateMedia({ media: "print" });
   await q.evaluate(() => dispatchEvent(new Event("beforeprint")));
-  assert.equal(await reads(q), "12:00 – 1:00 pm", "nobody has looked at it since, and it is printed");
+  assert.equal(await reads(q), lunchtime, "from paper");
   await q.emulateMedia({ media: "screen" });
+  await q.evaluate(() => dispatchEvent(new Event("afterprint")));
+  await go(q, "pause");
+  await press(q, "ArrowUp");
+  await go(q, "one");
+  await later(q, 24 * 60);
   await q.reload();
   await q.waitForFunction(() => window.Deck?.current());
-  assert.equal(await q.locator(".breaktime-times").textContent(), "12:00 – 1:00 pm", "yesterday's five minutes more are gone, on paper too");
+  assert.equal(await times(), lunchtime, "and after a reload");
+});
+
+test("a fixed break that was changed by hand keeps those times for that one time, whatever happens to its slide", async t => {
+  const p = await open(t, "chromium", deck(breaktime('data-from="12:00" data-to="13:00" data-adjust="on"')), "12:10:00");
+  await go(p, "pause");
+  await listen(p);
+  const end = p.getByLabel("The break ends at");
+  await end.fill("12:15");
+  await end.press("Enter");
+  await later(p, 5);
+  await later(p, 11);
+  const over = "12:00 – 12:15 pm · Time’s up";
+  assert.equal(`${await reads(p)} ${await heard(p)}`, `${over} 1 Time’s up`);
+  await p.evaluate(() => { dispatchEvent(new Event("beforeprint")); dispatchEvent(new Event("afterprint")); });
+  assert.equal(await reads(p), over, "printed");
+  await go(p, "one");
+  await go(p, "pause");
+  assert.equal(await reads(p), over, "left and shown again");
+  await later(p, 34);
+  assert.equal(`${await reads(p)} ${await heard(p)}`, `${over} 1 Time’s up`, "the end it was planned for says nothing");
+
+  // One that lasts longer than half a day can be moved too, and tomorrow it is itself again.
+  const q = await open(t, "chromium", deck(breaktime('data-from="09:00" data-to="22:00" data-adjust="on"')), "09:20:00");
+  await go(q, "pause");
+  await q.getByLabel("The break ends at").fill("22:10");
+  await q.getByLabel("The break ends at").press("Enter");
+  assert.equal(await reads(q), "9:00 am – 10:10 pm · 12 h 50 min left");
+  await q.getByLabel("The break ends at").fill("08:50");
+  await q.getByLabel("The break ends at").press("Enter");
+  assert.equal(await reads(q), "9:00 am – 10:10 pm · 12 h 50 min left", "an end before the start is a slip");
+  await later(q, 24 * 60);
+  assert.equal(await reads(q), "9:00 am – 10:00 pm · 12 h 40 min left");
 });
 
 test("a fixed break goes by the calendar: on the day before the clocks change, and when it lasts longer than half a day", async t => {
@@ -258,6 +302,14 @@ test("a slide that was only passed doesn't start its break, not even through a r
   await p.reload();
   await p.waitForFunction(() => window.Deck?.current());
   assert.equal(await press(p, "b"), "9:57 – 10:12 am · Starts in 1 min");
+
+  const q = await open(t, "chromium", deck(breaktime('data-minutes="15"')), "09:55:50");
+  await go(q, "pause");
+  await later(q, 1);
+  await q.clock.setSystemTime(new Date("2026-10-17T09:56:02+10:00"));
+  await q.reload();
+  await q.waitForFunction(() => window.Deck?.current());
+  assert.equal(await reads(q), "9:55 – 10:10 am · 14 min left", "by a few seconds only, too");
 });
 
 test("↑ and ↓ stay with an editor on the slide, and with a break that is on the screen", async t => {

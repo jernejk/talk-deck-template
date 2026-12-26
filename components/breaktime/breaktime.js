@@ -6,6 +6,7 @@
 const MINUTE = 60000, FIVE = 5 * MINUTE, HOUR = 60 * MINUTE;
 const PASSING = 20000; // Seen for less, the slide was only passed on the way: the break starts when you arrive for real.
 const OVER = 10 * MINUTE; // A break that has ended stays as it was for this long. After that, arriving starts the next one.
+const SLIP = 18 * HOUR; // A typed end this far away is a slip: for a break that starts at 10:00, 9:50 would be tomorrow's.
 // The audience's phones show how long the break is, never a start of their own.
 const phone = matchMedia("(any-pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
 const breaks = [];
@@ -54,7 +55,7 @@ function build(slide, el, n) {
   el.classList.toggle("is-fixed", fixed);
   el.classList.toggle("is-adjustable", adjustable);
   const part = name => el.querySelector(`.breaktime-${name}`), start = el.querySelector('input[data-break="from"]'), end = el.querySelector('input[data-break="to"]');
-  const t = { el, slide, adjustable, from: 0, to: 0, since: 0, byHand: false, state: "", rang: 0, id: 0 };
+  const t = { el, slide, adjustable, from: 0, to: 0, since: 0, plan: 0, byHand: false, state: "", rang: 0, id: 0 };
   try { Object.assign(t, JSON.parse(sessionStorage.getItem(key))); } catch {}
 
   const open = () => slide.classList.contains("is-active");
@@ -65,12 +66,13 @@ function build(slide, el, n) {
     return fixed || next - from < 12 * HOUR ? next : today;
   };
   const done = () => !t.to || Date.now() > t.to + OVER;
-  // A fixed one is the one that is on, else the one nearest to now.
+  // A fixed one is the one that is on, else the one nearest to now. Times set by hand are for that one, not for tomorrow's.
   const keepTo = now => {
-    const all = [1, 0, -1].map(day => on(first, now, day)).map(from => ({ from, to: endOf(from), byHand: false }));
-    Object.assign(t, nearest(all, ({ from, to }) => Math.max(from - now, now - to, 0)));
+    const all = [1, 0, -1].map(day => on(first, now, day)).map(from => ({ plan: from, from, to: endOf(from), byHand: false }));
+    const planned = nearest(all, ({ from, to }) => Math.max(from - now, now - to, 0));
+    if (!t.byHand || t.plan !== planned.plan) Object.assign(t, planned);
   };
-  const save = () => { try { sessionStorage.setItem(key, JSON.stringify({ from: t.from, to: t.to, since: t.since, byHand: t.byHand })); } catch {} };
+  const save = () => { try { sessionStorage.setItem(key, JSON.stringify({ from: t.from, to: t.to, since: t.since, plan: t.plan, byHand: t.byHand })); } catch {} };
 
   function render() {
     const now = Date.now(), { from, to } = t;
@@ -109,7 +111,7 @@ function build(slide, el, n) {
   function tick() {
     clearTimeout(t.id);
     const was = t.state, now = Date.now();
-    if (fixed && (!t.byHand || now - t.to > 12 * HOUR)) keepTo(now); // left open overnight, it is today's break
+    if (fixed) keepTo(now); // left open overnight, it is today's break
     render();
     const ends = t.state === "over" && was && was !== "over";
     if (ends || t.state !== "over") part("end").textContent = ends ? "Time’s up" : ""; // read out, once
@@ -124,16 +126,17 @@ function build(slide, el, n) {
 
   t.arrive = () => {
     const now = Date.now();
-    if (fixed && (done() || !t.byHand)) keepTo(now);
+    if (fixed) keepTo(now);
     else if (done()) {
       const to = phone ? 0 : endOf(minute(now));
-      Object.assign(t, { from: Math.min(minute(now), to), to, since: now, byHand: false });
+      Object.assign(t, { from: Math.min(minute(now), to), to, since: now, seen: performance.now(), byHand: false });
       save();
     }
     t.state = "";
     tick();
   };
-  const passed = () => { const seen = Date.now() - t.since; return !fixed && !t.byHand && t.since && seen >= 0 && seen <= PASSING; };
+  // By two clocks: one stands still while the laptop sleeps, and the other can be put back.
+  const passed = () => !fixed && !t.byHand && t.since && Math.max(Date.now() - t.since, performance.now() - t.seen) <= PASSING;
   t.forget = () => { try { if (passed()) sessionStorage.removeItem(key); } catch {} };
   t.leave = () => {
     clearTimeout(t.id);
@@ -162,7 +165,7 @@ function build(slide, el, n) {
   const typed = input => {
     const { value } = input, ends = input === end;
     const at = !clock(value) ? 0 : ends ? after(value, t.from) : nearest([0, 1, -1].map(day => on(value, t.from, day)), at => Math.abs(at - t.from));
-    if (at && ends && at !== t.to && at - t.from <= 12 * HOUR) set(t.from, at); // longer is a slip of the finger
+    if (at && ends && at !== t.to && at - t.from < SLIP) set(t.from, at);
     else if (at && !ends && at !== t.from) set(at, at < t.to ? t.to : at + t.to - t.from);
     start.value = digits(t.from);
     end.value = digits(t.to);
@@ -181,9 +184,10 @@ function build(slide, el, n) {
     });
   }
   part("length").textContent = last ? `until ${format.format(on(last, Date.now()))}` : length(span);
+  // Nobody has looked at it since yesterday, and now it is printed, or shown as the next slide. The one on screen keeps its own time.
   t.today = () => {
-    if (!fixed) return;
-    if (done() || !t.byHand) keepTo(Date.now());
+    if (!fixed || open()) return;
+    keepTo(Date.now());
     render();
   };
   t.today();
@@ -209,5 +213,5 @@ Deck.use({
   init(slide, api) { deck = api; breaks.push(...[...slide.querySelectorAll(".breaktime")].map((el, n) => build(slide, el, n)).filter(Boolean)); },
   enter: slide => each(slide, "arrive"),
   leave: slide => each(slide, "leave"),
-  still: slide => each(slide, "today") // on paper, also in a deck that was left open overnight
+  still: () => breaks.forEach(t => t.today()) // the picture of a slide is a copy, so it can be any of them
 });

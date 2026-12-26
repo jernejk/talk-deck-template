@@ -180,6 +180,20 @@ test("music in a page of the deck's own, embedded on B's slide, stops when the t
   assert.equal(await stopped(), true);
 });
 
+test("webkit: another site's page on a slide stays its own affair, without a complaint in the console", async t => {
+  const p = await open(t, "webkit", talk()), errors = [];
+  p.on("pageerror", e => errors.push(e.message));
+  await p.context().route("http://other.test/**", r => r.fulfill({ contentType: "text/html", body: "<p>Other</p>" }));
+  await p.evaluate(() => Promise.all(["one", "wifi"].map(id => new Promise(done => {
+    document.getElementById(id).append(Object.assign(document.createElement("iframe"), { onload: done, title: "Other", src: "http://other.test/" }));
+  }))));
+  for (const at of ["wifi", "one"]) {
+    await p.keyboard.press("b");
+    assert.equal(await seen(p), at);
+  }
+  assert.deepEqual(errors, []);
+});
+
 test("an address that names the standby slide moves the talk there, and a fold on it brings its film", async t => {
   const p = await open(t, "chromium", deckPage(slide("one", "") + slide("two", "") + slide("wifi", '<details class="fold"><summary>More</summary><div class="fold-body"><video controls data-src="/slides/assets/sample/demo.mp4"></video></div></details>', "data-hidden"), { standby: "wifi" }));
   await p.keyboard.press("b");
@@ -272,7 +286,7 @@ test("npm run new, add and outline give B the slide made for it, with the deck's
   await writeFile(outline, JSON.stringify({ slides: [{ pattern: "wifi", title }] }));
   for (const [broken, says] of [
     [bare.replace('"title"', '/* mine */ "title"'), /Nothing changed: #deck-config isn't valid JSON/],
-    [bare.replace('"title"', '/* mine */ "title"').replace(tag, '<script id="deck-config" type="application/json">'), /Nothing changed: #deck-config isn't valid JSON/],
+    [bare.replace('"title"', '/* mine */ "title"').replace(tag, "<script id = 'deck-config' type=application/json>"), /Nothing changed: #deck-config isn't valid JSON/],
     [bare.replace(/(id="deck-config">)[\s\S]*?(?=<\/script>)/, "$1null"), /Nothing changed: #deck-config has to be a JSON object/]
   ]) {
     assert.notEqual(broken, bare);
@@ -282,6 +296,8 @@ test("npm run new, add and outline give B the slide made for it, with the deck's
       assert.equal(await readFile(index, "utf8"), broken, args[0]);
     }
   }
+  await writeFile(index, bare.replace("<body", `<!-- ${tag}null</script> --><body`));
+  assert.match(await run("add.mjs", dir, "wifi"), /Added "wifi"/, "one in a comment doesn't count");
 });
 
 test("the slides' address comes from the cover when no other slide has it, and a sample address is reported", async t => {
@@ -290,9 +306,21 @@ test("the slides' address comes from the cover when no other slide has it, and a
   const run = (tool, ...args) => new Promise(done => execFile(process.execPath, [join(REPO, "tools", tool), ...args], (error, stdout, stderr) => done(stdout + stderr)));
   const cover = (await patterns()).find(p => p.name === "cover-photo").html, deck = html => deckHtml({ title: "Hack day", template: "community", lib: pathToFileURL(REPO).href + "/", slides: [html] });
   await writeFile(outline, JSON.stringify({ slides: [{ pattern: "cover-photo", title: "Hack day" }, { pattern: "wifi", title: "Wi-Fi" }] }));
+  // The code people scan leads where the link does. Without swift (any other system than macOS) there is none.
+  const code = join(dir, "assets/qr-slides.png"), sample = await readFile(join(REPO, "slides/assets/qr-slides.png"));
+  const ownCode = async said => {
+    if (/QR ok/.test(said)) { assert.match(said, /QR ok: https:\/\/hack\.example\.org\/day\n/); assert.notDeepEqual(await readFile(code), sample); }
+    else { assert.match(said, /the sample one was removed/); await assert.rejects(readFile(code)); }
+    await rm(code, { force: true });
+  };
+  const mine = deck(cover.replaceAll("example.com/slides", "hack.example.org/day"));
 
-  await writeFile(index, deck(cover.replaceAll("example.com/slides", "hack.example.org/day")));
-  assert.doesNotMatch(await run("outline.mjs", dir, outline, "--force"), /sample address/);
+  await writeFile(index, mine);
+  await ownCode(await run("add.mjs", dir, "wifi"));
+  await writeFile(index, mine);
+  const said = await run("outline.mjs", dir, outline, "--force");
+  assert.doesNotMatch(said, /sample address/);
+  await ownCode(said);
   const html = await readFile(index, "utf8");
   assert.match(html, /<a class="qr-link" href="https:\/\/hack\.example\.org\/day"/);
   assert.match(html, />hack\.example\.org\/day</);

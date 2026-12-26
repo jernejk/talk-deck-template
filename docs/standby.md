@@ -57,11 +57,11 @@ A break slide says until when. `break` and `lunch` are ready to use; both are bu
 
 **Change it on the slide.** ↑ and ↓ move the end to the next or the previous five minutes, from the presenter window too. The small buttons under the times do the same, and also have Start now, for when you kept talking, and both times to type in. In full screen they fade out with the mouse pointer.
 
-**Who may change it.** A break that starts on arrival can be changed, a fixed one can't. `data-adjust="off"` locks the first kind, and `data-adjust="on"` opens the second.
+**Who may change it.** A break that starts on arrival can be changed, a fixed one can't. `data-adjust="off"` locks the first kind, and `data-adjust="on"` opens the second. What you change on a fixed one counts for that day: tomorrow it has its own times again.
 
 **When it starts.** The minute you arrive on the slide. One that you only pass, in less than 20 seconds, doesn't start. A break that runs keeps its times when you go to another slide, press B or reload the page. Ten minutes after its end, arriving starts the next one. With only `data-to` it ends today, or after midnight when that is less than 12 hours away; if you arrive too late, the slide only names the time.
 
-**When it ends.** The bar has run out, the slide says “Time’s up”, and a bell rings if there is one inside: `<audio class="cue" src="assets/bell.mp3" preload="none"></audio>`. It rings once, while the talk is on the break's slide, also behind B; it doesn't ring over another slide you went on to. M switches it off. In full screen the display stays awake for the whole break.
+**When it ends.** The bar has run out, the slide says “Time’s up”, and a bell rings if there is one inside: `<audio class="cue" src="assets/bell.mp3" preload="none"></audio>`. It rings once, while the talk is on the break's slide, also behind B; it doesn't ring over another slide you went on to. M switches it off. In full screen the deck keeps the display on, as far as the computer lets it, for the whole break.
 
 **How the times look.** As the deck's language writes them: `lang="en-AU"` says 1:00 pm, `lang="en-GB"` 13:00. A plain `en` follows your computer, and `data-clock="24"` or `"12"` decides it. `.breaktime--stack` puts the two times under each other, for a column.
 

@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
-import { SAMPLE_ADDRESS, copyAssets, deckAddress, deckIndex, fail, patterns, readDeck, slideSections, uniqueId, withAddress, withId } from "./lib.mjs";
+import { SAMPLE_ADDRESS, SLIDES_QR, copyAssets, deckAddress, deckIndex, fail, patterns, readDeck, slideSections, slidesQr, uniqueId, withAddress, withId } from "./lib.mjs";
 import { initLedger, patternSample, planLedger, usesNumbers } from "./numbers-lib.mjs";
 
 const USAGE = `Usage: npm run add -- <deck> <slide> [--before <id> | --after <id>]
@@ -56,11 +56,12 @@ if (errors.length) fail(`Nothing changed: the numbers of "${name}" can't go into
 
 html = `${html.slice(0, at).replace(/\s*$/, "\n\n")}${slide}\n\n${html.slice(at).replace(/^\s*/, "")}`;
 await writeFile(index, html);
-const copied = await copyAssets(slide, dirname(index));
+const copied = await copyAssets(slide, dirname(index)), sampled = SAMPLE_ADDRESS.test(slide);
+if (copied.includes(SLIDES_QR) && !sampled && !await slidesQr(dirname(index), address.href)) process.exitCode = 1;
 const ledger = sample ? await initLedger(index, sample) : null;
 
 console.log(`Added "${name}" as #${id} to ${index}${copied.length ? `, with ${copied.join(", ")}` : ""}.`);
 if (ledger) console.log(`Its numbers are in ${ledger.file}${ledger.scriptAdded ? " and index.html now loads data/numbers.js" : ""}. Replace the sample values with your measurements, then run npm run numbers.`);
-if (SAMPLE_ADDRESS.test(slide)) console.log("It links to the sample address, example.com/slides. Put the slides' own there, and into assets/qr-slides.png.");
+if (sampled) console.log("It links to the sample address, example.com/slides. Put the slides' own there, and into assets/qr-slides.png.");
 if (pattern.standby && config.standby !== id) console.log(`It is made for the B key. To let B show it, put "standby": "${id}" into #deck-config.`);
 console.log(`Edit its text and notes, then run QA. Its section is "${slide.match(/data-section="([^"]+)"/)?.[1] ?? "none"}".`);

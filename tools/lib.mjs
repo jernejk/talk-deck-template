@@ -1,5 +1,6 @@
-import { attributes, slideSections as scanSlides } from "./qa-scope.mjs";
-import { access, cp, mkdir, readdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { attributes, htmlTags, slideSections as scanSlides } from "./qa-scope.mjs";
+import { execFileSync } from "node:child_process";
+import { access, cp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -70,6 +71,20 @@ export const coverTitleHtml = text => text.split("|").map(part => {
 export const withAddress = (html, { href, text }) => html.replace(/(https:\/\/)?example\.com\/slides\b/g, (_, link) => link ? href : text);
 export const addressOf = url => ({ href: esc(url.href), text: esc((url.host + url.pathname).replace(/\/$/, "")) });
 export const SAMPLE_ADDRESS = /example\.com\/slides\b/;
+export const SLIDES_QR = "assets/qr-slides.png";
+// The code to that address, in place of the sample's. Where it can't be made, no code is better than one that leads somewhere else.
+export async function slidesQr(deckDir, href) {
+  const file = join(deckDir, SLIDES_QR), url = href.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  try {
+    if (!/^https?:/.test(url)) throw new Error("not a whole address");
+    execFileSync("swift", [join(REPO, "tools/qr.swift"), url, file], { stdio: "inherit" }); // only macOS has it
+    return true;
+  } catch {
+    await rm(file, { force: true });
+    console.error(`The QR code wasn't generated, so the sample one was removed. Make ${file} for ${url} with any QR tool and scan it before the talk.`);
+    return false;
+  }
+}
 // Where a deck says its slides are, as its HTML has it: on its close, else on another slide with their QR code or a link to them.
 export function deckAddress(html) {
   const link = html.match(/<a class="close-qr" href="([^"]*)"/) ?? html.match(/<a class="qr-link" href="([^"]*)"><span class="qr-card"><img src="assets\/qr-slides\.png"/)
@@ -174,8 +189,10 @@ export function parseConfig(text) {
   return config;
 }
 
+export const configTags = html => [...htmlTags(html, { strict: false })].filter(tag => tag.namespace === "html" && !tag.inert && !tag.closing && tag.name === "script" && attributes(tag.tag).get("id") === "deck-config");
+
 export function readDeck(html) {
-  const config = parseConfig(html.match(/<script\b[^>]*\sid="deck-config"[^>]*>([\s\S]*?)<\/script>/)?.[1]);
+  const [tag] = configTags(html), config = parseConfig(tag && html.slice(tag.end, tag.contentEnd));
   const theme = html.match(/href="([^"]*?)templates\/([\w-]+)\/theme\.css" id="theme"/);
   return { config, lib: theme?.[1] ?? "", template: theme?.[2] ?? null };
 }

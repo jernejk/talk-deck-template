@@ -505,6 +505,24 @@ test("a fold opened by hand before its step shows what is in it, also on a slide
   }
 });
 
+test("a fold that opens on a step leaves the title on the screen, also on a slide that swaps blocks", async t => {
+  const block = (attrs, height) => `<div ${attrs} style="flex:none;height:${height};background:var(--panel)"></div>`;
+  const bodies = ['<details class="fold" style="flex:none" data-step="log"><summary>Log</summary><div style="height:26vh"></div></details>', '<details class="fold" style="flex:none"><summary>Log</summary><div style="height:26vh" data-step="log"></div></details>'];
+  const body = html(bodies.map((fold, i) => slide(`log-${i}`, block('data-step-hide="log"', "60vh") + fold)).join(""));
+  for (const engine of [browser, safari]) {
+    const p = await pageFor(t, engine);
+    await p.route("**/log.html*", r => r.fulfill({ contentType: "text/html", body }));
+    await p.goto(`${base}/log.html?res=auto`);
+    for (const i of [0, 1]) for (const atEnd of [false, true]) {
+      await go(p, `log-${i}`, atEnd);
+      if (!atEnd) await p.evaluate(() => Deck.next());
+      await p.waitForFunction(i => document.querySelector(`#log-${i} details div`).getBoundingClientRect().height > 100, i);
+      const top = await p.locator(`#log-${i} .title`).evaluate(el => el.getBoundingClientRect().top);
+      assert.ok(top > 40, `${engine.browserType().name()}, ${i ? "in" : "on"} the fold${atEnd ? ", at the end" : ""}: the title starts at ${top}`);
+    }
+  }
+});
+
 test("a step that swaps blocks fades out what leaves before the rest arrives, and reduced motion swaps at once", async t => {
   for (const reducedMotion of ["no-preference", "reduce"]) {
     const p = await pageFor(t, browser, { reducedMotion });

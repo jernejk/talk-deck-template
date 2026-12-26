@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { attributes, htmlTags } from "./qa-scope.mjs";
 import { initLedger, patternSamples, planLedger, usesNumbers } from "./numbers-lib.mjs";
-import { SAMPLE_ADDRESS, copyAssets, coverTitleHtml, deckAddress, deckIndex, esc, fail, parseConfig, patterns, plainTitle, retime, routeTable, sectionsOf, slideSections, uniqueId, withAddress, withId } from "./lib.mjs";
+import { SAMPLE_ADDRESS, SLIDES_QR, configTags, copyAssets, coverTitleHtml, deckAddress, deckIndex, esc, fail, parseConfig, patterns, plainTitle, retime, routeTable, sectionsOf, slideSections, slidesQr, uniqueId, withAddress, withId } from "./lib.mjs";
 
 const USAGE = `Usage: npm run outline -- <deck> <outline.json> [--dry-run] [--force]
 
@@ -49,7 +49,7 @@ let html = await readFile(index, "utf8");
 // Identify the owned region before planning any writes. A second deck or an
 // unmatched main makes the replacement unsafe.
 let openMain, boundary, headEnd, openDeckStart;
-const configs = [], titles = [];
+const configs = configTags(html), titles = [];
 for (const tag of htmlTags(html)) {
   if (tag.namespace !== "html" || tag.inert) continue;
   if (tag.closing && tag.name === "head" && !openMain && !boundary) headEnd = tag.start;
@@ -67,7 +67,6 @@ for (const tag of htmlTags(html)) {
       openMain = null;
     }
   }
-  if (!tag.closing && tag.name === "script" && attributes(tag.tag).get("id") === "deck-config") configs.push(tag);
   if (!tag.closing && tag.name === "title") titles.push(tag);
 }
 if (openMain || !boundary) fail(index + ' needs a matching <main id="deck">…</main>.');
@@ -186,6 +185,7 @@ for (const edit of edits.sort((a, b) => b.start - a.start)) {
 }
 await writeFile(index, html);
 const copied = await copyAssets(slides.join("\n"), dirname(index));
+if (copied.includes(SLIDES_QR) && !sampled.length && !await slidesQr(dirname(index), address.href)) process.exitCode = 1;
 if (sample) await initLedger(index, sample);
 
 const route = routeTable(slides);

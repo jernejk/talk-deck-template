@@ -62,15 +62,15 @@ The slow phone is simulated in Chromium: 390×844, slow 4G and a processor four 
 
 ## In a deck you already have
 
-1. In a fresh copy of this repo, `npm run upgrade -- <your deck>` lists what it would replace: files in the deck's `site/lib/` and `tools/`, and its agent guide and skills. `--write` does it. Your slides, notes and pictures stay as they are. Did you change something in `site/lib/`? Copy it out first.
-2. In your deck, run `npm run qa` and `npm run lint`.
+1. In a fresh copy of this repo, `npm run upgrade -- <your deck>` lists what it would replace: the library in `site/lib/`, the tools, the agent guide and the skills. `--write` does it. Your slides, notes and pictures stay as they are. Did you change something in `site/lib/`? Copy it out first.
+2. In your deck, run `npm install`, then `npm run qa` and `npm run lint`.
 3. Open `index.html?text=room` and look at every slide (the `?` part goes before a `#`). If you like it, put `"text": "room"` into the `#deck-config` block. QA finds what no longer fits.
 4. Put `loading="lazy"` on the pictures after the first slide. The lint lists them.
 5. Decide what B shows: `"standby": "<the id of a slide>"` or `"standby": "black"`.
 
-**You get with the upgrade alone:** the keys, the presenter window, `npm run pdf` and the faster start. The new kinds of slides come with `npm run add`, and a timer rings once you put a recording into it.
+**You get with the upgrade alone:** the keys, the presenter window, `npm run pdf` and the faster start. The new kinds of slides come with `npm run add -- <your deck> <slide>` from this repo, and a timer rings once you put a recording into it.
 
-**What looks different after it:** a code card right under a title keeps its distance. The title of the closing slide shimmers twice and then rests. On a slide where one block takes another's place, the title stands still. Errors are a clearer red, Blueprint's QR code has one clean frame, and Terminal's screenshots have no more scan lines. Printed from the browser, each slide gets its own page.
+**What looks different after it:** a code card right under a title keeps its distance. The title of the closing slide shimmers twice and then rests. On a slide where one block takes another's place, the title stands still, unless the slide has a fold. Errors are a clearer red, Blueprint's QR code has one clean frame, and Terminal's screenshots have no more scan lines. Printed from the browser, each slide gets its own page.
 
 ## If you write components or plugins
 
@@ -78,7 +78,7 @@ The slow phone is simulated in Chromium: 390×844, slow 4G and a processor four 
 - `components/components.css` is one built file now, not a list of imports. In this repo, run `npm run build` after each change to see it.
 - New hooks for `Deck.use`: `blank` when the room can't see the slide any more, and `still` for components that draw their steps themselves. New on the `deck` they get: the calls `talk()`, `ownsKeys()` and `forget()`, and `jump`, which is true while End reveals the steps that are left. All of them are in [components.md](../../docs/components.md).
 - Slides far from the current one have no layout yet when `init` runs, so measure in `enter`.
-- On a slide with `data-step-hide`, a step that comes later takes no room until its turn.
+- On a slide with `data-step-hide`, what comes after the next swap takes no room until then. A slide with a fold (`details`) gives everything its room, as before.
 - A deck's own S or M control keeps its key.
 
 ## What nobody has tried yet

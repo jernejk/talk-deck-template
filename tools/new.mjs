@@ -1,9 +1,8 @@
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { execFileSync } from "node:child_process";
 import { initLedger, patternSamples, usesNumbers } from "./numbers-lib.mjs";
-import { REPO, addressOf, copyAssets, coverTitleHtml, deckHtml, esc, exists, fail, inside, libPrefix, patterns, plainTitle, retime, routeTable, slideSections, templates, uniqueId, vendorLib, withAddress, withId, writeTooling } from "./lib.mjs";
+import { REPO, SLIDES_QR, addressOf, copyAssets, coverTitleHtml, deckHtml, esc, exists, fail, inside, libPrefix, patterns, plainTitle, retime, routeTable, slideSections, slidesQr, templates, uniqueId, vendorLib, withAddress, withId, writeTooling } from "./lib.mjs";
 
 const USAGE = `Usage: npm run new -- <dir> --title "Big words.|Real demos.|*Honest fallbacks.*" [options]
 
@@ -97,16 +96,7 @@ if (!inRepo) {
   await writeTooling(target, basename(target));
 }
 
-if (url && html.includes("assets/qr-slides.png")) {
-  const qr = join(deckDir, "assets/qr-slides.png");
-  try {
-    execFileSync("swift", [join(REPO, "tools/qr.swift"), url.href, qr], { stdio: "inherit" });
-  } catch {
-    await rm(qr, { force: true });
-    console.error(`The QR code wasn't generated, so the sample one was removed. Make ${qr} for ${url.href} with any QR tool and scan it before the talk.`);
-    process.exitCode = 1;
-  }
-}
+if (url && html.includes(SLIDES_QR) && !await slidesQr(deckDir, url.href)) process.exitCode = 1;
 
 console.log(`\nNew ${template.name} deck with ${slides.length} slides in ${target}${standby ? `. B shows #${standby}` : ""}
   open ${join(deckDir, "index.html")}

@@ -330,11 +330,13 @@
   const hides = (slide, groups) => [...slide.querySelectorAll("[data-step-hide]")].map(el => [el, stepIndex(groups, el.dataset.stepHide)]);
   const titleOf = slide => [...slide.querySelectorAll(".title, h1, h2")].find(el => !el.closest(OUT));
 
+  // How tall a fold is depends on who has opened it, so a slide with one can't be measured: there, everything keeps its room.
+  const hasFold = slide => Boolean(slide.querySelector("details"));
+
   function place(slide, groups, shown) {
     const all = hides(slide, groups), turn = Math.min(...all.map(([, at]) => at).filter(at => at >= shown));
     all.forEach(([el, at]) => el.classList.toggle("is-step-hidden", at >= 0 && shown > at));
-    // What is in a fold takes no room until somebody opens it, also by hand and before its step.
-    groups.forEach((g, i) => g.forEach(el => el.classList.toggle("is-step-later", i >= turn && !el.closest("details"))));
+    groups.forEach((g, i) => g.forEach(el => el.classList.toggle("is-step-later", i >= turn && !hasFold(slide))));
   }
 
   /* A slide's column is centred, so it would move, title and all, each time its height changes. On a slide that swaps
@@ -347,7 +349,7 @@
 
   function measureParts(slide, groups) {
     const starts = hides(slide, groups).filter(([, at]) => at >= 0).map(([, at]) => at + 1);
-    if (!starts.length) return;
+    if (!starts.length || hasFold(slide)) return;
     slide._parts = null;
     const parts = [...new Set([0, ...starts])].sort((a, b) => a - b), column = titleOf(slide)?.parentElement;
     if (!column) return;
@@ -795,8 +797,10 @@
   const isCovered = el => covered().some(slide => slide.contains(el));
   // Where a video or a sound is in this page: itself, or the frame it plays in.
   const placeOf = media => media.ownerDocument === document ? media : media.ownerDocument.defaultView?.frameElement;
-  // What plays on a slide, in the deck's own embedded pages too.
-  const framesOn = slide => [...slide.querySelectorAll("iframe")].map(frame => frame.contentDocument).filter(Boolean);
+  // What plays on a slide, in the deck's own embedded pages too. Another site's page can't be reached (contentDocument would
+  // make Safari complain in the console).
+  const pageOf = frame => { try { return frame.contentWindow.document; } catch { return null; } };
+  const framesOn = slide => [...slide.querySelectorAll("iframe")].map(pageOf).filter(Boolean);
   const playingOn = slide => [slide, ...framesOn(slide)].flatMap(page => [...page.querySelectorAll("video, audio")]).filter(media => !media.paused);
   const silence = media => { media.pause(); held.push(media); };
   const startsLate = ({ target }) => { if (!target.paused && !target.closest(".timer, .breaktime") && (blanked || isCovered(placeOf(target)))) silence(target); };
