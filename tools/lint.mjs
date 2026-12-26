@@ -19,7 +19,7 @@ export const CHECKS = {
   "layout-variety": "Two main slides in a row don't share a data-layout",
   "step-refs": "data-step-hide, data-chrome-off and a sound's data-on name a step that exists on their slide",
   "break-times": "A .breaktime says how long it lasts or when it ends, with times such as 12:00",
-  "standby": "\"standby\" in the config, the slide B shows, names a slide of the deck",
+  "standby": "\"standby\" in the config says what B shows: a slide of the deck, or \"black\"",
   "scene-poster": "A scene has an img.scene-poster of its last step, so print and a failed load show it",
   "lazy-pictures": "Every picture after the first slide has loading=\"lazy\", so a phone opens the deck without downloading them all"
 };
@@ -138,10 +138,11 @@ function check([html, catalog]) {
     else if (!to && !(Number(minutes) > 0)) warn(s, "break-times", 'a break that never says when it ends; give it data-minutes="15", or data-from="12:00" and data-to="13:00"');
   }
 
-  // B would go black on stage, where nobody can look up why.
+  // What B shows is the presenter's choice, so somebody has to ask. With a wrong id it would go black on stage, where nobody can look up why.
   let standby;
   try { standby = JSON.parse(doc.getElementById("deck-config")?.textContent || "{}").standby; } catch {}
-  if (standby && !slides.some(s => s.id === standby)) warn(null, "standby", `no slide has the id "${standby}", so B shows the black screen`);
+  if (!standby) { if (!catalog) warn(null, "standby", 'nobody has said what B shows. Ask the presenter: a slide, such as the Wi-Fi and the link to the slides, or the close with its QR code during questions, or "standby": "black" (docs/standby.md)'); }
+  else if (standby !== "black" && !slides.some(s => s.id === standby)) warn(null, "standby", `no slide has the id "${standby}", so B shows the black screen`);
 
   // A frame never opened prints blank, and a failed one shows nothing behind Retry: the poster stands in for both.
   for (const s of slides) {

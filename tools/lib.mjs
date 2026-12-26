@@ -66,6 +66,14 @@ export const coverTitleHtml = text => text.split("|").map(part => {
   return `<span>${esc(t).replace(/\*([^*]+)\*/g, "<em>$1</em>")}</span>`;
 }).join("");
 
+// The slides' address in the patterns is a sample. This puts the deck's own in its place, in the links and in the text.
+export const withAddress = (html, url) => html.replace(/(https:\/\/)?example\.com\/slides\b/g, (_, link) => esc(link ? url.href : (url.host + url.pathname).replace(/\/$/, "")));
+// Where a deck says its slides are: on its close.
+export function deckAddress(html) {
+  const href = html.match(/<a class="close-qr" href="([^"]*)"/)?.[1].replaceAll("&amp;", "&");
+  return href && URL.canParse(href) ? new URL(href) : null;
+}
+
 export const toClock = sec => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 // Rewrites the first clock in each main slide's notes so the clocks run on from 0:00.
 // A slide keeps the length of its own clock unless seconds[i] gives one.
@@ -120,10 +128,10 @@ export function sectionsOf(slides) {
   return Object.fromEntries(seen.filter(s => s in DEFAULT_SECTIONS).map(s => [s, DEFAULT_SECTIONS[s]]));
 }
 
-export function deckHtml({ title, description = "", brand = "", template, lib, slides, sections, lang = "en-AU", numbers = false }) {
+export function deckHtml({ title, description = "", brand = "", template, lib, slides, sections, standby, lang = "en-AU", numbers = false }) {
   const main = slides.filter(s => !/^<section[^>]*\bdata-hidden\b/.test(s));
   const extras = slides.filter(s => /^<section[^>]*\bdata-hidden\b/.test(s));
-  const config = JSON.stringify({ title, brand, text: "room", sections: sections ?? sectionsOf(slides) }, null, 2).replace(/</g, "\\u003c");
+  const config = JSON.stringify({ title, brand, text: "room", standby, sections: sections ?? sectionsOf(slides) }, null, 2).replace(/</g, "\\u003c");
   return `<!doctype html>
 <html lang="${lang}">
 <head>

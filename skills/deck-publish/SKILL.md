@@ -16,13 +16,13 @@ In the template repo, run the `npm run` commands from the repo root. `<deck>` is
 ## Steps
 
 1. Run `deck-check` first. QA must report no problems.
-2. Read the notes as a stranger. The notes ship in the public HTML.
+2. Read the notes as a stranger. The notes ship in the public HTML, and so do the hidden slides: is there a Wi-Fi password on one of them, ask if it may be public.
 3. Make the folder to publish:
    - A standalone deck from `npm run new` already has `site/`. Publish `site/`.
    - A deck in `examples/`: `npm run export -- examples/my-talk ~/talks/my-talk`. The target must be an empty folder outside this repo.
 4. If the slides URL changed:
    1. Make the QR again (macOS only): `swift tools/qr.swift <url> <deck folder>/assets/qr-slides.png`. The tool reads back the PNG and fails on a mismatch.
-   2. Set the close slide's `a.close-qr` `href` and the `span.qr-url` text to the new URL.
+   2. Set the close slide's `a.close-qr` `href` and the `span.qr-url` text to the new URL, and the same on every other slide that shows this QR (`questions`, `wifi`).
    3. Write the host to `CNAME` beside `index.html`.
    4. On other systems, make the QR with a different QR tool, and scan it with a phone.
 5. For one offline file, to send by email or to put on a USB stick: `npm run inline -- <deck>`. This writes `standalone.html` beside `index.html`. Use `npm run inline -- <deck> out.html` to choose the name. Make it again after each edit.

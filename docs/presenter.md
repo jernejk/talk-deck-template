@@ -38,7 +38,8 @@ List every claim the deck makes and where it came from. The audience can't tell 
 |---|---|
 | → Space PageDown | The next step, or the next slide. One press is one move: holding the key down doesn't run on |
 | ← PageUp | Back |
-| B or . | Black screen, so the room looks at you. Video and sound pause with it, except in a page embedded from another site. Any key, click or tap returns to the slide |
+| B or . | What the deck chose for it (below): a black screen, so the room looks at you, or a slide in front of the talk. Video and sound pause with it, except in a page embedded from another site. The next B, Space or arrow key only goes back |
+| Shift+B | Always the black screen |
 | S | The presenter window: your notes on your own screen, not on the projector |
 | N | Speaker notes, over the slide |
 | O | The list of all slides |
@@ -49,6 +50,8 @@ List every claim the deck makes and where it came from. The audience can't tell 
 | M | Sound off or on, in a deck that has one |
 | F | Full screen. If the browser refuses, use its own menu |
 | R | The next preview size |
+
+**B shows:** {{standby}}
 
 **The bar** has the arrows, the slide counter, Slides, Notes, Options and Full. The counter opens a jump list grouped by section (`"picker"` in the config block: `"auto"`, `"visible"` or `"none"`). Options holds the size, Reduce motion (remembered on that device, and already on if the system setting is), extras, the jump to the close and tools such as Rehearse. In full screen the bar and the mouse pointer disappear once the mouse has rested for a moment, and moving the mouse brings them back. After a mouse click Space still belongs to the slides; press Tab first to work a button with it.
 
@@ -68,9 +71,9 @@ S opens a second window with your notes in large type, the slide on screen, what
 
 1. Connect the projector as a second display. Don't mirror it.
 2. Press S. Drag the window with the slides onto the projector and press F there.
-3. Click the presenter window and present from it. Space, the arrows, Home, End, B, C, H and L work there as they do on the slides.
+3. Click the presenter window and present from it. Space, the arrows, Home, End, B, C, H and L work there as they do on the slides. On a break, ↑ and ↓ move its end.
 
-The clock starts with your first press, so you can set this up long before the talk. Reset makes it wait for the next first press. + and − change the size of the notes, the list jumps to any slide, and S closes the window. The "next" picture appears about a second after you press, once the slide has come to rest. If no window opens, allow pop-ups for the page. It works offline, and it isn't there on phones.
+The clock starts with your first press, so you can set this up long before the talk. Reset makes it wait for the next first press. + and − change the size of the notes, the list jumps to any slide, and S closes the window. If the deck gave B a slide, a button with its name shows it to the room and takes it away again. The "next" picture appears about a second after you press, once the slide has come to rest. If no window opens, allow pop-ups for the page. It works offline, and it isn't there on phones.
 
 ## Before the talk
 

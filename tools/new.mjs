@@ -3,7 +3,7 @@ import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { execFileSync } from "node:child_process";
 import { initLedger, patternSamples, usesNumbers } from "./numbers-lib.mjs";
-import { REPO, copyAssets, coverTitleHtml, deckHtml, esc, exists, fail, inside, libPrefix, patterns, plainTitle, retime, routeTable, slideSections, templates, uniqueId, vendorLib, withId, writeTooling } from "./lib.mjs";
+import { REPO, copyAssets, coverTitleHtml, deckHtml, esc, exists, fail, inside, libPrefix, patterns, plainTitle, retime, routeTable, slideSections, templates, uniqueId, vendorLib, withAddress, withId, writeTooling } from "./lib.mjs";
 
 const USAGE = `Usage: npm run new -- <dir> --title "Big words.|Real demos.|*Honest fallbacks.*" [options]
 
@@ -60,14 +60,12 @@ slides = slides.map(html => {
   for (const [key, value] of Object.entries({ event: o.event, speaker: o.speaker, date: o.date })) {
     if (value) s = s.replace(new RegExp(`(data-fill="${key}">)[^<]*`, "g"), (_, a) => a + esc(value));
   }
-  if (url) {
-    const shown = (url.host + url.pathname).replace(/\/$/, "");
-    s = s.replace(/(<a class="close-qr" href=")[^"]*/, (_, a) => a + esc(url.href)).replace(/(<span class="qr-url">)[^<]*/, (_, a) => a + esc(shown));
-  }
-  return s;
+  return url ? withAddress(s, url) : s;
 });
 
 slides = retime(slides);
+// A pattern made for the B key, such as wifi, is what B shows.
+const made = names.findIndex(n => library.find(p => p.name === n).standby), standby = made < 0 ? undefined : slideSections(slides[made])[0].id;
 
 const deckDir = inRepo ? target : join(target, "site");
 const html = deckHtml({
@@ -76,7 +74,8 @@ const html = deckHtml({
   brand: o.brand ?? [o.speaker, o.event].filter(Boolean).join(" · "),
   template: template.id,
   lib: inRepo ? libPrefix(target) : "lib/",
-  slides
+  slides,
+  standby
 });
 await mkdir(deckDir, { recursive: true });
 await writeFile(join(deckDir, "index.html"), html);
@@ -87,7 +86,9 @@ if (url) await writeFile(join(deckDir, "CNAME"), url.host + "\n");
 
 const route = routeTable(slides);
 let guide = await readFile(join(REPO, "docs/presenter.md"), "utf8");
-const fills = { title: plain, event: o.event, date: o.date, url: url?.href ?? "not published yet; the QR and `.qr-url` still point at example.com/slides.", route: route.route, extras: route.extras || "| None yet |  |", main: String(route.main), extraLine: route.extraCount === 1 ? "1 extra" : `${route.extraCount} extras` };
+const shows = standby ? `the slide \`${standby}\`, from anywhere in the talk. Fill in its details, and try B once.`
+  : 'not chosen yet, so it is the black screen. Would a slide serve this room better: the Wi-Fi and the link to the slides, the thank-you slide with its QR code during questions, the sponsors, a break? Put the slide\'s id, or `"black"`, into the config block as `"standby"`, and write the choice here. Ideas: `docs/standby.md` in the template repo.';
+const fills = { standby: shows, title: plain, event: o.event, date: o.date, url: url?.href ?? "not published yet; the QR and `.qr-url` still point at example.com/slides.", route: route.route, extras: route.extras || "| None yet |  |", main: String(route.main), extraLine: route.extraCount === 1 ? "1 extra" : `${route.extraCount} extras` };
 for (const [key, value] of Object.entries(fills)) if (value) guide = guide.replaceAll(`{{${key}}}`, () => value);
 await writeFile(join(target, "PRESENTER.md"), guide);
 
@@ -107,6 +108,6 @@ if (url && html.includes("assets/qr-slides.png")) {
   }
 }
 
-console.log(`\nNew ${template.name} deck with ${slides.length} slides in ${target}
+console.log(`\nNew ${template.name} deck with ${slides.length} slides in ${target}${standby ? `. B shows #${standby}` : ""}
   open ${join(deckDir, "index.html")}
   ${inRepo ? "npm run build && npm run qa" : `cd ${target} && npm install && npm run qa`}`);

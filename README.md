@@ -79,7 +79,7 @@ Open `examples/index.html`. It shows every example deck and the slide catalog in
 |---|---|
 | → Space PageDown | Next step or slide |
 | ← PageUp | Back |
-| B | Black screen, until the next key |
+| B | Black screen, or a slide of your choice in front of the talk, until the next key ([what B shows](docs/standby.md)). Shift+B is always black |
 | S | Presenter window: notes, the next press and the clock, on your own screen |
 | N | Speaker notes |
 | O | Overview of all slides |
@@ -146,6 +146,7 @@ Route refresh records slide IDs for repeated titles in Markdown comments. For a 
 | [Hook](docs/showcase/README.md#hooks) | `statement`, `opener`, `photo`, `question`, `pets` |
 | [Demo](docs/showcase/README.md#demos) | `prompt`, `cli-run`, `demo-map`, `before-after`, `zoom`, `video`, `versus`, `get-the-code` |
 | [Live and interactive](docs/showcase/README.md#live-and-interactive) | `try-it`, `live-demo`, `player`, `youtube`, `exercise` |
+| [Breaks and the B key](docs/showcase/README.md#breaks-and-the-b-key) | `break`, `lunch`, `wifi` |
 | [How it works](docs/showcase/README.md#how-it-works) | `pipeline`, `agents`, `delegation`, `how-its-made`, `code`, `diff`, `fold`, `long-page`, `transcript`, `rule` |
 | [Evidence](docs/showcase/README.md#evidence) | `numbers`, `at-a-glance`, `poll`, `quote`, `findings`, `log-trace`, `matrix`, `sourced-table`, `question-map`, `blind-test`, `milestones`, `photo-strip`, `iterations` |
 | [Wrap-up](docs/showcase/README.md#summaries-and-wrap-ups) | `options`, `takeaways`, `questions`, `follow-up`, `close` |
@@ -167,6 +168,14 @@ List the parts once in `#deck-config`:
 Every `ol.agenda[data-auto]` fills from that list, with past parts done and the current one lit, and each footer gets a dot per part (`"agendaDots": false` hides them). Without `agenda`, the parts are the deck's sections in slide order. T opens a rehearsal timer that compares your pace with each slide's clock in its notes and with `duration`. `examples/workshop/` uses all of it.
 
 Add `data-jump` to a generated agenda to let the audience choose a section. For example, `<ol class="agenda" data-auto data-jump></ol>` makes each available section title a keyboard and touch target. Swipe across a title to turn the page. It opens the first main slide in that section. An extra, a missing destination or the agenda slide itself never becomes a shortcut.
+
+### Breaks, and a slide on the B key
+
+![Morning tea, opened at 9:55: the slide says 9:55 to 10:10 am and how long is left](docs/showcase/slides/break-community-codex.jpg)
+
+**A break says until when.** Arrive on `break` at 9:55 and it reads 9:55 – 10:10; ↑ and ↓ move the end while the room looks on. `lunch` keeps to its times, 12:00 – 1:00 pm, for a day with a schedule.
+
+**B can show a slide.** `"standby": "wifi"` in the config block lets B lay the Wi-Fi and the link to the slides over the talk, from any slide, and take them away again. In questions that can be the thank-you slide with its QR code, in an empty minute the sponsors. Without the setting B is the black screen. [docs/standby.md](docs/standby.md) has the ideas, the options and the question to ask the presenter. [`examples/ai-hackfest/`](examples/ai-hackfest/) uses all three.
 
 ## Templates
 
@@ -272,10 +281,12 @@ npm run lint -- <deck> --slides cover --baseline /tmp/deck-lint-before.json --ch
 | `fixed-colour` | An inline `style` on a slide has a hex, `rgb()`, `hsl()` or similar colour outside a drawn mock-up. Named colours are not checked |
 | `layout-variety` | Two main slides in a row have the same `data-layout`. Slides without one are skipped |
 | `step-refs` | A `data-step-hide` or a slide's `data-chrome-off` names a step that isn't on its slide, or a step number past the slide's last step, so it would never fire |
+| `break-times` | A `.breaktime` never says when it ends, or a time isn't written as `12:00` |
+| `standby` | The config doesn't say what B shows, or names a slide that isn't there. Ask the presenter ([what B shows](docs/standby.md)) |
 | `scene-poster` | A `figure.scene` has no `img.scene-poster`, so a printed deck and a failed load show a blank frame |
 | `lazy-pictures` | An `img` after the first slide has no `loading="lazy"`, so every phone downloads it before the deck opens |
 
-The catalog lists patterns, not a talk, so it skips `clock-order` and `layout-variety`.
+The catalog lists patterns, not a talk, so it skips `clock-order`, `layout-variety` and the question about B.
 
 ## Layout
 
@@ -287,7 +298,7 @@ templates/     one folder per style: theme.css, template.json, optional assets/
 examples/      example decks, catalog/ (generated) and index.html (generated gallery)
 tools/         build, new, add, outline, export, upgrade, qa, lint, perf, inline, route, showcase, qr.swift (macOS QR generator that decodes what it writes)
 skills/        agent skills, one folder per job; .claude/skills and .agents/skills link here
-docs/          guide.md, images.md, styles.md, components.md, slides.md, presenter.md, showcase/ (generated pictures)
+docs/          guide.md, images.md, styles.md, components.md, slides.md, presenter.md, standby.md, showcase/ (generated pictures)
 AGENTS.md      authoring guide; CLAUDE.md links here
 MAINTAINING.md reviewing, merging, device testing and harvesting from decks
 ```

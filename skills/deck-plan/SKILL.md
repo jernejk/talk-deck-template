@@ -17,7 +17,7 @@ Run the `npm run` commands from the template repo. `<deck>` is a deck folder in 
 
 ## Steps
 
-1. Get the facts from the user: the one idea the audience must leave with, the audience, the slot and the venue, the hook, the parts of the talk, the template and the demos. Ask once for what only the presenter has: real numbers, stories, photos, logos and their current title (`deck-coach`). Shape the arc with `deck-story` before you write the outline.
+1. Get the facts from the user: the one idea the audience must leave with, the audience, the slot and the venue, the hook, the parts of the talk, the template and the demos. Ask once for what only the presenter has: real numbers, stories, photos, logos and their current title (`deck-coach`). For a workshop, a hackathon or a conference day, ask for the breaks too: which are fixed (`lunch`), and which start when the presenter gets there (`break`). Shape the arc with `deck-story` before you write the outline.
 2. Write the outline as JSON. Give each slide a `pattern`, a `title` (`*…*` marks the `<em>`), a `section`, `minutes` and, if you need it, an `id`.
 3. Use a different layout on neighbouring slides. `docs/agent-index.md` gives the layout of each pattern.
 4. Make the deck folder. Use a temporary pattern list, because `outline` replaces it:
@@ -26,7 +26,7 @@ Run the `npm run` commands from the template repo. `<deck>` is a deck folder in 
    - `--url` sets the close link and `CNAME`. It also makes the QR code, but only on macOS. On other systems, `new` removes the sample QR and exits with code 1. QA then fails until you add `assets/qr-slides.png` (`deck-publish`).
 5. Preview the plan: `npm run outline -- ~/talks/my-talk outline.json --dry-run`. Fix each warning about layouts that repeat, clocks past `duration` and ids that are taken.
 6. Write the slides: `npm run outline -- ~/talks/my-talk outline.json --force`. This sets ids, titles, sections, clocks, `duration` and the agenda (with `"agenda": true`).
-7. Check that `#deck-config` has the `agenda` and `duration` you need. `AGENTS.md` lists the keys.
+7. Check that `#deck-config` has the `agenda` and `duration` you need, and `standby` if you know already what B should show (`docs/standby.md`). `AGENTS.md` lists the keys.
 8. Paste the route table that `outline` prints into `PRESENTER.md`, or run `npm run route -- ~/talks/my-talk`.
 
 For a short deck with no outline, use `npm run new -- <dir> --title "…" --slides cover,agenda,statement,takeaways,close`. Use `npm run add -- --list` to see every pattern name.

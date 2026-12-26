@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { attributes, htmlTags } from "./qa-scope.mjs";
 import { initLedger, patternSamples, planLedger, usesNumbers } from "./numbers-lib.mjs";
-import { copyAssets, coverTitleHtml, deckIndex, esc, fail, patterns, plainTitle, retime, routeTable, sectionsOf, slideSections, uniqueId, withId } from "./lib.mjs";
+import { copyAssets, coverTitleHtml, deckAddress, deckIndex, esc, fail, patterns, plainTitle, retime, routeTable, sectionsOf, slideSections, uniqueId, withAddress, withId } from "./lib.mjs";
 
 const USAGE = `Usage: npm run outline -- <deck> <outline.json> [--dry-run] [--force]
 
@@ -101,8 +101,10 @@ const plan = outline.slides.map(s => {
   return { id, pattern, slide, shown, section, renamed: s.id && s.id !== id ? s.id : null, seconds: s.minutes === undefined ? undefined : Math.round(s.minutes * 60) };
 });
 let slides = retime(plan.map(p => p.slide), plan.map(p => p.seconds));
-// Keep what npm run new filled in on the slides being replaced: event, speaker, date and the close slide's link.
-for (const key of ['data-fill="event">', 'data-fill="speaker">', 'data-fill="date">', '<a class="close-qr" href="', '<span class="qr-url">']) {
+// Keep what npm run new filled in on the slides being replaced: event, speaker, date and the slides' address.
+const address = deckAddress(html);
+if (address) slides = slides.map(s => withAddress(s, address));
+for (const key of ['data-fill="event">', 'data-fill="speaker">', 'data-fill="date">']) {
   const at = html.indexOf(key);
   if (at < 0) continue;
   const value = html.slice(at + key.length).match(/^[^<"]*/)[0];
@@ -126,6 +128,8 @@ if (secs(total) > secs(duration)) warnings.push(`The clocks run to ${total}, pas
 config.title = outline.title ? plainTitle(outline.title) : config.title;
 config.duration = duration;
 config.sections = { ...sectionsOf(slides), ...config.sections };
+const forB = plan.find(p => p.pattern.standby); // a pattern made for the B key, such as wifi
+if (forB) config.standby ??= forB.id;
 if (outline.agenda === true || Array.isArray(config.agenda)) {
   // Same parts the agenda component would pick: each section in slide order, except Welcome and slot-0 sections.
   const parts = [];

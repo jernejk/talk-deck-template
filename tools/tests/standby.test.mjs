@@ -1,6 +1,12 @@
 // B with a slide of its own ("standby" in the config): it lies in front of the talk, and the talk stays where it was.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { REPO, deckHtml, patterns, readDeck } from "../lib.mjs";
 import { lint } from "../lint.mjs";
 import { deckPage, engines, openDeck as open, slide, where } from "./deck-page.mjs";
 
@@ -152,8 +158,48 @@ test("a standby slide that doesn't exist is reported, and B stays black", async 
   assert.match((await p.evaluate(() => window.warned)).join(), /no slide has the id "wi-fi"/);
   await p.keyboard.press("b");
   assert.deepEqual([await black(p), await seen(p)], [true, "one"]);
-  const found = async config => (await lint(talk(config), { browser: engines.chromium })).filter(w => w.check === "standby").map(w => w.message);
-  assert.deepEqual([(await found({ standby: "wi-fi" })).length, (await found({})).length, (await found({ standby: undefined })).length], [1, 0, 0]);
+  const found = async (config, options) => (await lint(talk(config), { browser: engines.chromium, ...options })).filter(w => w.check === "standby").map(w => w.message).join();
+  assert.match(await found({ standby: "wi-fi" }), /no slide has the id "wi-fi"/);
+  assert.match(await found({ standby: undefined }), /Ask the presenter/, "nobody has asked yet");
+  assert.deepEqual([await found({}), await found({ standby: "black" }), await found({ standby: undefined }, { catalog: true })], ["", "", ""]);
+});
+
+test("\"standby\": \"black\" is the black screen, chosen", async t => {
+  const p = await open(t, "chromium", talk({ standby: "black" }), { init: () => { window.warned = []; console.warn = text => window.warned.push(text); } });
+  await p.keyboard.press("b");
+  assert.deepEqual([await black(p), await seen(p), await p.evaluate(() => window.warned)], [true, "one", []]);
+});
+
+test("npm run new, add and outline give B the slide made for it, with the deck's own address", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "talk-deck-standby-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const run = (tool, ...args) => new Promise(done => execFile(process.execPath, [join(REPO, "tools", tool), ...args], (error, stdout, stderr) => done(stdout + stderr)));
+  const links = html => [...html.matchAll(/<a class="(?:close-qr|qr-link)" href="([^"]*)/g)].map(m => m[1]);
+
+  // Without swift (any other system than macOS) the QR code is missing, and the deck is there all the same.
+  assert.match(await run("new.mjs", join(dir, "new"), "--title", "Hack day", "--url", "https://hack.example.org/day/", "--slides", "cover-photo,questions,close,wifi"), /B shows #wifi/);
+  const made = await readFile(join(dir, "new/site/index.html"), "utf8");
+  assert.equal(readDeck(made).config.standby, "wifi");
+  assert.deepEqual(links(made), Array(3).fill("https://hack.example.org/day/"));
+  assert.doesNotMatch(made, /example\.com\/slides/);
+  assert.equal(made.match(/>(?:<b>Slides<\/b>)?hack\.example\.org\/day</g).length, 5, "the text leaves out https:// and the last slash");
+
+  const index = join(dir, "index.html"), close = (await patterns()).find(p => p.name === "close").html.replaceAll("example.com/slides", "hack.example.org/day");
+  const deck = config => deckHtml({ title: "Hack day", template: "community", lib: pathToFileURL(REPO).href + "/", slides: [close], ...config });
+  await writeFile(index, deck());
+  assert.match(await run("add.mjs", dir, "wifi"), /put "standby": "wifi" into #deck-config/);
+  assert.deepEqual(links(await readFile(index, "utf8")), Array(2).fill("https://hack.example.org/day"));
+
+  const outline = join(dir, "outline.json");
+  await writeFile(outline, JSON.stringify({ slides: ["statement", "get-the-code", "close", "wifi"].map(pattern => ({ pattern, title: pattern })) }));
+  for (const [before, after] of [[undefined, "wifi"], ["close", "close"]]) {
+    await writeFile(index, deck({ standby: before }));
+    await run("outline.mjs", dir, outline, "--force");
+    const html = await readFile(index, "utf8");
+    assert.equal(readDeck(html).config.standby, after);
+    assert.deepEqual(links(html), ["https://example.com/repo", "https://hack.example.org/day", "https://hack.example.org/day"]);
+    assert.match(html, /<span class="qr-url">example\.com\/repo</, "another link keeps its own text");
+  }
 });
 
 test("a swipe takes the standby slide away and doesn't turn the page", async t => {

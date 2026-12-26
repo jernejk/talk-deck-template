@@ -20,7 +20,7 @@ This repo is one way to build talks, not a framework you have to follow. Everyth
 3. **Write the slides.** Each slide has one idea: an eyebrow, then a title with one highlighted payoff. The placeholder copy says what goes where.
 4. **Add images.** Use real screenshots where you can, cropped and captioned. `docs/images.md` lists free sources, how to generate an image, and how to caption each kind.
 5. **Write the notes.** Start each with the slide's clock (`<b>2:00–2:40.</b>`), then the line you'll say. Notes are published with the slides, so nothing private goes in them.
-6. **Prepare for questions.** Add presenter extras (`data-hidden`, the `x-` patterns) for the questions you expect.
+6. **Prepare for questions.** Add presenter extras (`data-hidden`, the `x-` patterns) for the questions you expect. Decide what B shows: black, or a slide you want at hand all the time, such as the Wi-Fi or the thank-you slide with its QR code ([What B shows](standby.md)).
 7. **Rehearse.** Press T to start the timer, which compares your pace with each slide's clock. Move the clocks until they match how you actually talk.
 8. **Check the deck.** Run `npm run qa`, then look at the screenshots in `qa/` for every slide you changed.
 9. **Publish.** Upload `site/` to any static host: surge, GitHub Pages, Netlify or your own server. It also runs straight from disk, so a USB stick works.
@@ -41,6 +41,8 @@ Things to ask for:
 - "Turn these two screenshots into a before-after slide and a zoom slide. Crop the URL bar."
 - "Add a live-demo slide for http://localhost:5173, with this screenshot as the fallback and a 20-second cap."
 - "Generate a background for the cover with Codex image_gen. No text in the image; caption it Generated."
+- "Let B show the Wi-Fi and the link to the slides. The network is Hackfest, the password biscuits."
+- "Add a coffee break of 15 minutes that starts when I get there, and lunch from 12 to 1."
 - "Run QA, fix what it finds, then show me the screenshots of the slides you changed."
 
 An agent following `AGENTS.md` will:
@@ -49,7 +51,8 @@ An agent following `AGENTS.md` will:
 - keep private details out of the notes;
 - label drawn and generated images;
 - add a 20-second cap to every live demo;
-- keep the notes' clocks in order.
+- keep the notes' clocks in order;
+- ask you what B should show before it calls the deck done.
 
 ## Agent skills
 
