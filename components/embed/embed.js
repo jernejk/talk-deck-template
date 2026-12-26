@@ -268,7 +268,7 @@ Deck.use({
     slide.querySelectorAll(".embed").forEach(fig => setup(fig, slide, deck));
     if (!resizing && slide.querySelector(".embed")) {
       resizing = true;
-      addEventListener("resize", () => deck.current()?.querySelectorAll(".embed.is-expanded").forEach(fig => { if (fig.embedOpen) place(fig, area(fig)); }));
+      addEventListener("resize", () => document.querySelectorAll(".slide.is-active .embed.is-expanded").forEach(fig => { if (fig.embedOpen) place(fig, area(fig)); }));
     }
     if (liveControl || !slide.querySelector(".embed .embed-shot")) return;
     liveControl = deck.control({
@@ -290,6 +290,7 @@ Deck.use({
     hide(slide, deck);
     if (liveControl) liveControl.hidden = true;
   },
+  blank(slide, on) { if (!on) refreshLiveControl(slide); }, // back from behind the standby slide
   step(els, slide) {
     els.forEach(show);
     refreshLiveControl(slide);

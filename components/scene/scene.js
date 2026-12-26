@@ -24,7 +24,8 @@ const markers = fig => [...fig.querySelectorAll(".scene-step")];
 const shown = fig => fig.querySelectorAll(".scene-step.is-shown").length;
 const info = fig => { let s = state.get(fig); if (!s) state.set(fig, s = {}); return s; };
 const isReady = fig => info(fig).ready === true;
-const resting = () => document.documentElement.classList.contains("is-resting");
+// With the whole deck, or behind the standby slide that B put in front.
+const resting = fig => document.documentElement.classList.contains("is-resting") || Boolean(fig.closest(".is-behind"));
 // A picture of the slide in the presenter window (backstage) never moves.
 const reduced = fig => fig.ownerDocument !== document || (deckApi?.reducedMotion() ?? false);
 
@@ -163,7 +164,7 @@ function onMessage(e) {
   const on = slide.classList.contains("is-active");
   theme(fig);
   post(fig, { type: "motion", reduced: reduced(fig) });
-  post(fig, { type: "rest", on: resting() });
+  post(fig, { type: "rest", on: resting(fig) });
   post(fig, { type: "active", on });
   // A forward press made while the frame was loading: open one step short, then play that press.
   const n = shown(fig), play = on && s.pending && n > 0 && !reduced(fig);
@@ -205,7 +206,7 @@ Deck.use({
       load(fig);
       theme(fig);
       post(fig, { type: "motion", reduced: reduced(fig) });
-      post(fig, { type: "rest", on: resting() });
+      post(fig, { type: "rest", on: resting(fig) });
       post(fig, { type: "active", on: true });
       sync(fig, true);
     });
@@ -236,6 +237,6 @@ Deck.use({
   },
   // Rest and wake reach every loaded frame, not only the open slide's, so a preloaded neighbour never keeps resting.
   rest() { figures(document).forEach(fig => post(fig, { type: "rest", on: true })); },
-  wake() { figures(document).forEach(fig => post(fig, { type: "rest", on: false })); },
+  wake() { figures(document).forEach(fig => post(fig, { type: "rest", on: resting(fig) })); },
   motion(reduced) { figures(document).forEach(fig => post(fig, { type: "motion", reduced })); }
 });

@@ -49,4 +49,5 @@ Deck.use({
 });
 
 addEventListener("timer:start", e => ready(e.target.closest(".slide")));
-addEventListener("timer:end", e => { if (deck.mediaVisible(e.target)) cues(e.target).forEach(play); });
+// Also from behind the standby slide: the exercise goes on while the room reads the Wi-Fi password.
+addEventListener("timer:end", e => { if (deck.mediaVisible(e.target) || deck.mediaVisible(e.target, deck.talk())) cues(e.target).forEach(play); });

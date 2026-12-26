@@ -74,12 +74,14 @@ function fit() {
 function refresh(delay = REST) {
   if (!back.win) return;
   if (back.win.closed || !inWindow(".backstage")) return close();
-  const slide = Deck.current(), shown = Number(slide.dataset.shown) || 0, steps = Deck.stepGroups(slide).length, more = shown < steps;
+  const slide = Deck.talk(), shown = Number(slide.dataset.shown) || 0, steps = Deck.stepGroups(slide).length, more = shown < steps;
+  const over = Deck.current() === slide ? null : Deck.current(); // the standby slide, in front of the talk
   const flow = Deck.slides().filter(s => !s.classList.contains("is-excluded")), at = flow.indexOf(slide), after = flow[at + 1];
   const blank = document.documentElement.classList.contains("is-blank");
   inWindow(".backstage").classList.toggle("is-blank", blank);
-  say(".backstage-now", blank ? "Black screen · any key brings the slide back" : `${at + 1} / ${flow.length} · ${slide.dataset.title || ""}`);
-  say(".backstage-next", more ? `Next press · step ${shown + 1} of ${steps}` : after ? `Next slide · ${after.dataset.title || ""}` : "The last slide");
+  say(".backstage-now", blank ? "Black screen · any key brings the slide back" : over ? `In front of the talk · ${over.dataset.title || ""}` : `${at + 1} / ${flow.length} · ${slide.dataset.title || ""}`);
+  say(".backstage-next", over ? `Next press · back to ${slide.dataset.title || "the talk"}` : more ? `Next press · step ${shown + 1} of ${steps}` : after ? `Next slide · ${after.dataset.title || ""}` : "The last slide");
+  inWindow('[data-back="standby"]')?.setAttribute("aria-pressed", String(Boolean(over)));
   if (back.flow !== flow.length) { // the extras came or went: other numbers in the list and in the slides' footers
     back.flow = flow.length;
     back.want = [];
@@ -104,7 +106,8 @@ function refresh(delay = REST) {
   inWindow(".backstage").dataset.status = clock.status.replace(" ", "-");
 
   followTimers();
-  const want = [{ slide, shown }, more ? { slide, shown: shown + 1 } : after ? { slide: after, shown: 0 } : null];
+  const want = over ? [{ slide: over, shown: Deck.stepGroups(over).length }, { slide, shown }]
+    : [{ slide, shown }, more ? { slide, shown: shown + 1 } : after ? { slide: after, shown: 0 } : null];
   if (!back.dressed || back.want.length && want.every((w, i) => same(w, back.want[i]))) return;
   back.want = want;
   if (same(back.frames[1].has, want[0]) || want[1] && same(back.frames[0].has, want[1])) back.frames.reverse();
@@ -153,6 +156,7 @@ function open() {
     <b class="backstage-time"></b>
     <span class="backstage-total"></span><span class="backstage-status"></span><span class="backstage-plan"></span>
     <button type="button" class="btn" data-back="run">Start</button><button type="button" class="btn" data-back="reset">Reset</button>
+    <button type="button" class="btn" data-back="standby" aria-pressed="false"></button>
     <select class="backstage-jump btn" aria-label="Go to slide"></select>
     <button type="button" class="btn" data-back="smaller" aria-label="Smaller notes">A−</button><button type="button" class="btn" data-back="larger" aria-label="Larger notes">A+</button>
   </header>
@@ -164,17 +168,25 @@ function open() {
   </section>
   <section class="backstage-notes" tabindex="0" aria-label="Notes"></section>
 </main>`;
+  const standby = Deck.standby(), button = doc.querySelector('[data-back="standby"]');
+  if (standby) button.append(standby.dataset.title || "Standby slide", Object.assign(doc.createElement("kbd"), { textContent: "B" }));
+  else button.remove();
   back.frames = [...doc.querySelectorAll("iframe")];
   doc.addEventListener("click", e => {
     const job = e.target.closest("[data-back]")?.dataset.back;
     if (job === "run" || job === "reset" && Deck.clock.read().running) Deck.clock.toggle();
     if (job === "reset") { Deck.clock.reset(); back.armed = true; }
     if (job === "smaller" || job === "larger") resize(job === "larger" ? 1.12 : 1 / 1.12);
+    if (job === "standby") Deck.cover();
     if (!job) return;
     if (e.detail > 0) doc.activeElement.blur(); // after a mouse click, Space belongs to the slides again
     refresh();
   });
-  doc.querySelector(".backstage-jump").addEventListener("change", e => { Deck.goTo(Deck.slides()[e.target.value]); e.target.blur(); });
+  doc.querySelector(".backstage-jump").addEventListener("change", e => {
+    Deck.pick(Deck.slides()[e.target.value]);
+    e.target.value = Deck.slides().indexOf(Deck.talk());
+    e.target.blur();
+  });
   doc.addEventListener("keydown", e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("select")) return;
     if (e.key === "Enter" || e.key === " " && e.target.closest?.("button:focus-visible")) return;
@@ -183,7 +195,7 @@ function open() {
     if (e.key === "-") return resize(1 / 1.12);
     if (!FORWARD.test(e.key)) return;
     e.preventDefault();
-    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, repeat: e.repeat, bubbles: true, cancelable: true }));
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, shiftKey: e.shiftKey, repeat: e.repeat, bubbles: true, cancelable: true }));
     refresh();
   });
   const sizes = new win.ResizeObserver(() => win.requestAnimationFrame(fit)); // its styles arrive later, and its owner may resize it
@@ -222,4 +234,9 @@ function moved() {
 addEventListener("resize", fit);
 addEventListener("pagehide", () => { if (back.win) close(); });
 
-Deck.use({ name: "backstage", enter: moved, step: moved, unstep: moved });
+Deck.use({
+  name: "backstage",
+  enter: (slide, deck) => slide === deck.talk() ? moved() : refresh(), // the standby slide doesn't start the clock
+  step: moved, unstep: moved,
+  blank: () => refresh()
+});

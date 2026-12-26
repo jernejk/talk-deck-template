@@ -53,7 +53,7 @@ Deck.use({
   name: "walk",
   init(slide, deck) {
     slide.querySelectorAll(".walk").forEach(walk => {
-      if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (slide === deck.current()) draw(walk, deck); }).observe(walk);
+      if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (slide.classList.contains("is-active")) draw(walk, deck); }).observe(walk);
     });
   },
   enter: drawAll,

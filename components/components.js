@@ -216,12 +216,14 @@ function fit() {
 function refresh(delay = REST) {
   if (!back.win) return;
   if (back.win.closed || !inWindow(".backstage")) return close();
-  const slide = Deck.current(), shown = Number(slide.dataset.shown) || 0, steps = Deck.stepGroups(slide).length, more = shown < steps;
+  const slide = Deck.talk(), shown = Number(slide.dataset.shown) || 0, steps = Deck.stepGroups(slide).length, more = shown < steps;
+  const over = Deck.current() === slide ? null : Deck.current(); // the standby slide, in front of the talk
   const flow = Deck.slides().filter(s => !s.classList.contains("is-excluded")), at = flow.indexOf(slide), after = flow[at + 1];
   const blank = document.documentElement.classList.contains("is-blank");
   inWindow(".backstage").classList.toggle("is-blank", blank);
-  say(".backstage-now", blank ? "Black screen · any key brings the slide back" : `${at + 1} / ${flow.length} · ${slide.dataset.title || ""}`);
-  say(".backstage-next", more ? `Next press · step ${shown + 1} of ${steps}` : after ? `Next slide · ${after.dataset.title || ""}` : "The last slide");
+  say(".backstage-now", blank ? "Black screen · any key brings the slide back" : over ? `In front of the talk · ${over.dataset.title || ""}` : `${at + 1} / ${flow.length} · ${slide.dataset.title || ""}`);
+  say(".backstage-next", over ? `Next press · back to ${slide.dataset.title || "the talk"}` : more ? `Next press · step ${shown + 1} of ${steps}` : after ? `Next slide · ${after.dataset.title || ""}` : "The last slide");
+  inWindow('[data-back="standby"]')?.setAttribute("aria-pressed", String(Boolean(over)));
   if (back.flow !== flow.length) { // the extras came or went: other numbers in the list and in the slides' footers
     back.flow = flow.length;
     back.want = [];
@@ -246,7 +248,8 @@ function refresh(delay = REST) {
   inWindow(".backstage").dataset.status = clock.status.replace(" ", "-");
 
   followTimers();
-  const want = [{ slide, shown }, more ? { slide, shown: shown + 1 } : after ? { slide: after, shown: 0 } : null];
+  const want = over ? [{ slide: over, shown: Deck.stepGroups(over).length }, { slide, shown }]
+    : [{ slide, shown }, more ? { slide, shown: shown + 1 } : after ? { slide: after, shown: 0 } : null];
   if (!back.dressed || back.want.length && want.every((w, i) => same(w, back.want[i]))) return;
   back.want = want;
   if (same(back.frames[1].has, want[0]) || want[1] && same(back.frames[0].has, want[1])) back.frames.reverse();
@@ -295,6 +298,7 @@ function open() {
     <b class="backstage-time"></b>
     <span class="backstage-total"></span><span class="backstage-status"></span><span class="backstage-plan"></span>
     <button type="button" class="btn" data-back="run">Start</button><button type="button" class="btn" data-back="reset">Reset</button>
+    <button type="button" class="btn" data-back="standby" aria-pressed="false"></button>
     <select class="backstage-jump btn" aria-label="Go to slide"></select>
     <button type="button" class="btn" data-back="smaller" aria-label="Smaller notes">A−</button><button type="button" class="btn" data-back="larger" aria-label="Larger notes">A+</button>
   </header>
@@ -306,17 +310,25 @@ function open() {
   </section>
   <section class="backstage-notes" tabindex="0" aria-label="Notes"></section>
 </main>`;
+  const standby = Deck.standby(), button = doc.querySelector('[data-back="standby"]');
+  if (standby) button.append(standby.dataset.title || "Standby slide", Object.assign(doc.createElement("kbd"), { textContent: "B" }));
+  else button.remove();
   back.frames = [...doc.querySelectorAll("iframe")];
   doc.addEventListener("click", e => {
     const job = e.target.closest("[data-back]")?.dataset.back;
     if (job === "run" || job === "reset" && Deck.clock.read().running) Deck.clock.toggle();
     if (job === "reset") { Deck.clock.reset(); back.armed = true; }
     if (job === "smaller" || job === "larger") resize(job === "larger" ? 1.12 : 1 / 1.12);
+    if (job === "standby") Deck.cover();
     if (!job) return;
     if (e.detail > 0) doc.activeElement.blur(); // after a mouse click, Space belongs to the slides again
     refresh();
   });
-  doc.querySelector(".backstage-jump").addEventListener("change", e => { Deck.goTo(Deck.slides()[e.target.value]); e.target.blur(); });
+  doc.querySelector(".backstage-jump").addEventListener("change", e => {
+    Deck.pick(Deck.slides()[e.target.value]);
+    e.target.value = Deck.slides().indexOf(Deck.talk());
+    e.target.blur();
+  });
   doc.addEventListener("keydown", e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("select")) return;
     if (e.key === "Enter" || e.key === " " && e.target.closest?.("button:focus-visible")) return;
@@ -325,7 +337,7 @@ function open() {
     if (e.key === "-") return resize(1 / 1.12);
     if (!FORWARD.test(e.key)) return;
     e.preventDefault();
-    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, repeat: e.repeat, bubbles: true, cancelable: true }));
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, shiftKey: e.shiftKey, repeat: e.repeat, bubbles: true, cancelable: true }));
     refresh();
   });
   const sizes = new win.ResizeObserver(() => win.requestAnimationFrame(fit)); // its styles arrive later, and its owner may resize it
@@ -364,7 +376,12 @@ function moved() {
 addEventListener("resize", fit);
 addEventListener("pagehide", () => { if (back.win) close(); });
 
-Deck.use({ name: "backstage", enter: moved, step: moved, unstep: moved });
+Deck.use({
+  name: "backstage",
+  enter: (slide, deck) => slide === deck.talk() ? moved() : refresh(), // the standby slide doesn't start the clock
+  step: moved, unstep: moved,
+  blank: () => refresh()
+});
 })();
 
 // cli
@@ -507,7 +524,8 @@ Deck.use({
 });
 
 addEventListener("timer:start", e => ready(e.target.closest(".slide")));
-addEventListener("timer:end", e => { if (deck.mediaVisible(e.target)) cues(e.target).forEach(play); });
+// Also from behind the standby slide: the exercise goes on while the room reads the Wi-Fi password.
+addEventListener("timer:end", e => { if (deck.mediaVisible(e.target) || deck.mediaVisible(e.target, deck.talk())) cues(e.target).forEach(play); });
 })();
 
 // diff
@@ -796,7 +814,7 @@ Deck.use({
     slide.querySelectorAll(".embed").forEach(fig => setup(fig, slide, deck));
     if (!resizing && slide.querySelector(".embed")) {
       resizing = true;
-      addEventListener("resize", () => deck.current()?.querySelectorAll(".embed.is-expanded").forEach(fig => { if (fig.embedOpen) place(fig, area(fig)); }));
+      addEventListener("resize", () => document.querySelectorAll(".slide.is-active .embed.is-expanded").forEach(fig => { if (fig.embedOpen) place(fig, area(fig)); }));
     }
     if (liveControl || !slide.querySelector(".embed .embed-shot")) return;
     liveControl = deck.control({
@@ -818,6 +836,7 @@ Deck.use({
     hide(slide, deck);
     if (liveControl) liveControl.hidden = true;
   },
+  blank(slide, on) { if (!on) refreshLiveControl(slide); }, // back from behind the standby slide
   step(els, slide) {
     els.forEach(show);
     refreshLiveControl(slide);
@@ -1176,7 +1195,7 @@ Deck.use({
 
 // motion
 (() => {
-let travel;
+const travels = new Map(); // by slide: the talk's own, and the one B may have put in front of it
 const ms = v => (parseFloat(v) || 4) * (/ms$/.test(v.trim()) ? 1 : 1000);
 const dotsOf = g => [...g.children].filter(el => el.localName !== "path");
 
@@ -1191,8 +1210,8 @@ Deck.use({
   },
   enter(slide, deck) {
     if (slide !== deck.current()) return;
-    travel?.dispose();
-    travel = undefined;
+    travels.get(slide)?.pause();
+    travels.delete(slide);
     const plan = [...slide.querySelectorAll(".mx-travel")].map(g => {
       const path = g.querySelector(":scope > path");
       const dots = dotsOf(g);
@@ -1226,16 +1245,15 @@ Deck.use({
       if (deck.reducedMotion()) { pause(); paint(true); }
       else { paint(false); resume(); }
     }
-    travel = { slide, pause, resume, changeMotion, dispose: pause };
+    travels.set(slide, { pause, resume, changeMotion });
     changeMotion();
   },
-  motion() { travel?.changeMotion(); },
-  rest(slide) { if (travel?.slide === slide) travel.pause(); },
-  wake(slide) { if (travel?.slide === slide) travel.resume(); },
+  motion(reduced, deck) { travels.get(deck.current())?.changeMotion(); },
+  rest(slide) { travels.get(slide)?.pause(); },
+  wake(slide) { travels.get(slide)?.changeMotion(); },
   leave(slide) {
-    if (travel?.slide !== slide) return;
-    travel.dispose();
-    travel = undefined;
+    travels.get(slide)?.pause();
+    travels.delete(slide);
   }
 });
 })();
@@ -1396,7 +1414,7 @@ let timer = 0;
 Deck.use({
   name: "pet-walk",
   enter(slide, deck) {
-    if (!deck.config.petWalk) return;
+    if (!deck.config.petWalk || slide !== deck.talk()) return;
     if (!walker) {
       walker = document.createElement("i");
       walker.className = "pet pet-walk";
@@ -1766,7 +1784,7 @@ const rehearseButton = Deck.control({
     rehearseButton.setAttribute("aria-pressed", String(open));
     clearInterval(rehearsal.timer);
     if (open) {
-      rehearsal.slide = Deck.current();
+      rehearsal.slide = Deck.talk();
       if (!rehearsalElapsed()) setRunning(true);
       rehearsal.timer = setInterval(renderHud, 250);
       renderHud();
@@ -1776,7 +1794,8 @@ const rehearseButton = Deck.control({
 
 Deck.use({
   name: "rehearse",
-  enter(slide) {
+  enter(slide, deck) {
+    if (slide !== deck.talk()) return; // the standby slide: the talk stays where it is
     rehearsal.slide = slide;
     rehearsal.slideFrom = rehearsalElapsed();
     renderHud();
@@ -1812,7 +1831,8 @@ const markers = fig => [...fig.querySelectorAll(".scene-step")];
 const shown = fig => fig.querySelectorAll(".scene-step.is-shown").length;
 const info = fig => { let s = state.get(fig); if (!s) state.set(fig, s = {}); return s; };
 const isReady = fig => info(fig).ready === true;
-const resting = () => document.documentElement.classList.contains("is-resting");
+// With the whole deck, or behind the standby slide that B put in front.
+const resting = fig => document.documentElement.classList.contains("is-resting") || Boolean(fig.closest(".is-behind"));
 // A picture of the slide in the presenter window (backstage) never moves.
 const reduced = fig => fig.ownerDocument !== document || (deckApi?.reducedMotion() ?? false);
 
@@ -1951,7 +1971,7 @@ function onMessage(e) {
   const on = slide.classList.contains("is-active");
   theme(fig);
   post(fig, { type: "motion", reduced: reduced(fig) });
-  post(fig, { type: "rest", on: resting() });
+  post(fig, { type: "rest", on: resting(fig) });
   post(fig, { type: "active", on });
   // A forward press made while the frame was loading: open one step short, then play that press.
   const n = shown(fig), play = on && s.pending && n > 0 && !reduced(fig);
@@ -1993,7 +2013,7 @@ Deck.use({
       load(fig);
       theme(fig);
       post(fig, { type: "motion", reduced: reduced(fig) });
-      post(fig, { type: "rest", on: resting() });
+      post(fig, { type: "rest", on: resting(fig) });
       post(fig, { type: "active", on: true });
       sync(fig, true);
     });
@@ -2024,7 +2044,7 @@ Deck.use({
   },
   // Rest and wake reach every loaded frame, not only the open slide's, so a preloaded neighbour never keeps resting.
   rest() { figures(document).forEach(fig => post(fig, { type: "rest", on: true })); },
-  wake() { figures(document).forEach(fig => post(fig, { type: "rest", on: false })); },
+  wake() { figures(document).forEach(fig => post(fig, { type: "rest", on: resting(fig) })); },
   motion(reduced) { figures(document).forEach(fig => post(fig, { type: "motion", reduced })); }
 });
 })();
@@ -2460,7 +2480,7 @@ Deck.use({
   name: "walk",
   init(slide, deck) {
     slide.querySelectorAll(".walk").forEach(walk => {
-      if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (slide === deck.current()) draw(walk, deck); }).observe(walk);
+      if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (slide.classList.contains("is-active")) draw(walk, deck); }).observe(walk);
     });
   },
   enter: drawAll,

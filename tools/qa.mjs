@@ -512,6 +512,16 @@ async function keyboard(deck) {
   await page.keyboard.press("h");
   await page.keyboard.press("c");
   const closeHash = await hash();
+  const standby = await page.evaluate(() => Deck.standby?.()?.id);
+  let standbyWorks = true;
+  if (standby) {
+    await page.evaluate(id => Deck.goTo(Deck.slides().find(s => s.id !== id && !s.hasAttribute("data-hidden"))), standby);
+    const at = () => page.evaluate(() => `${Deck.current().id} over ${Deck.talk().id}`), talk = await at();
+    await page.keyboard.press("b");
+    const front = await at();
+    await page.keyboard.press("b");
+    standbyWorks = front.startsWith(`${standby} over `) && await at() === talk;
+  }
   const slideCount = await page.$$eval("section.slide", s => s.length);
   const lastId = await page.$$eval("section.slide", s => "#" + s[s.length - 1].id);
   const hasClose = await page.$("#close") !== null;
@@ -521,7 +531,8 @@ async function keyboard(deck) {
     !notesOpen && "N did not open the notes",
     !(overviewOpen && overviewCount === slideCount && overviewClosed) && "O and Esc did not open and close the overview",
     extrasLast !== lastId && "H then End did not reach the last slide",
-    hasClose && closeHash !== "#close" && "C did not jump to #close"
+    hasClose && closeHash !== "#close" && "C did not jump to #close",
+    !standbyWorks && `B did not show #${standby} and take it away again`
   ].filter(Boolean);
   if (failures.length) found.problems.push({ where: `${deck.name} keyboard`, errors: failures });
   summary[deck.name] = { themes: deck.themes.join(" "), main: mainOrder.length, slides: slideCount };

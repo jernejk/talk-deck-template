@@ -3,7 +3,7 @@
   const DECK_TITLE = CONFIG.title || document.title;
   window.DeckCodeTheme?.apply(CONFIG.codeTheme); // ?code= and the saved choice win over "codeTheme"; slides stay hidden until start()
   const plugins = [];
-  const deck = { all: [], visible: [], index: 0, active: null, showExtras: false, started: false };
+  const deck = { all: [], visible: [], index: 0, active: null, over: null, standby: null, showExtras: false, started: false };
   const allIndex = new Map();
   const visibleIndex = new Map();
   const ui = {};
@@ -75,6 +75,7 @@
     config: CONFIG,
     slides: () => deck.all,
     current: () => current(),
+    talk: () => deck.active,
     goTo: (slide, opts) => goTo(slide, opts),
     openDialog: (dialog, invoker) => openDialog(dialog, invoker),
     control: opts => control(opts),
@@ -84,10 +85,10 @@
 
   // preload="none" is only a hint. Keep URLs out of reach of the parser
   // until the first reveal, then let native controls and plugins share one load.
-  function mediaVisible(el) {
+  function mediaVisible(el, slide = current()) {
     // A fold also has a manual reveal path. Its toggle handler removes inert
     // without advancing the slide, while step-hide always takes precedence.
-    return el.closest(".slide") === deck.active &&
+    return el.closest(".slide") === slide &&
       !el.closest(".is-step-hidden, details:not([open]), [data-step]:not(.is-shown)[inert]");
   }
 
@@ -104,7 +105,7 @@
   function emit(hook, ...args) {
     const version = activation;
     // What a black screen stopped comes back with its slide, but a sound only if no other press came between.
-    if (hook === "leave") held = [];
+    if (hook === "leave") held = held.filter(media => !args[0].contains(placeOf(media)));
     else if (hook === "step" || hook === "unstep") held = held.filter(media => media.localName === "video");
     plugins.forEach(p => {
       if (hook === "enter" && activation !== version ||
@@ -114,11 +115,12 @@
     });
     // Folds and other plugins have now applied their final visibility.
     if (activation !== version || hook !== "enter" && hook !== "step" && hook !== "unstep") return;
-    syncMedia(deck.active);
+    syncMedia(current());
     if (blanked) hush(); // a jump behind the black screen: what it starts waits for the slide to be seen
   }
 
-  function current() { return deck.visible[deck.index]; }
+  // The slide the room sees: the one the talk is at (deck.active), or the one B has put in front of it (deck.over).
+  function current() { return deck.over ?? deck.active; }
 
   // yields: a control of the library that hands its key to one of the deck's own, whichever comes first.
   function control({ label, key, action, pressed, bar = false, yields = false }) {
@@ -200,7 +202,7 @@
      one, and a loading="lazy" picture waits until its slide is near. Once a slide has faded in, its neighbours get ready
      and the one that left is let go. */
   let arriving;
-  const isNear = slide => { const at = visibleIndex.get(slide); return at >= deck.index - 1 && at <= deck.index + 2; };
+  const isNear = slide => { const at = visibleIndex.get(slide); return at >= deck.index - 1 && at <= deck.index + 2 || slide === deck.over; };
   function prepareNear() {
     clearTimeout(arriving);
     arriving = setTimeout(() => deck.all.forEach(slide => slide.classList.toggle("is-near", isNear(slide))), 400);
@@ -225,10 +227,14 @@
     next();
   }
 
-  function setSlideActive(slide, on) {
-    slide.classList.toggle("is-active", on);
+  function setReachable(slide, on) {
     slide.inert = !on;
     slide.setAttribute("aria-hidden", String(!on));
+  }
+
+  function setSlideActive(slide, on) {
+    slide.classList.toggle("is-active", on);
+    setReachable(slide, on);
   }
 
   function decorate() {
@@ -272,7 +278,7 @@
       s.classList.toggle("is-excluded", !inFlow);
       if (!inFlow) {
         const count = s.querySelector(".foot-count");
-        if (count) count.textContent = "presenter extra";
+        if (count) count.textContent = s === deck.standby ? "" : "presenter extra";
       }
     });
     deck.visible.forEach((s, i) => {
@@ -464,9 +470,14 @@
 
   function show(n, { updateHash = true, stepMode = "start" } = {}) {
     const target = deck.visible[Math.max(0, Math.min(deck.visible.length - 1, n))];
-    const beforeWake = activation;
+    let version = activation;
     wake();
-    if (activation !== beforeWake) return;
+    if (activation !== version) return;
+    if (deck.over) {
+      version++;
+      cover(false);
+      if (activation !== version) return;
+    }
     const before = deck.active;
     const at = visibleIndex.get(target);
     if (at === undefined) return;
@@ -474,7 +485,7 @@
     const active = target;
     deck.active = active;
     if (before !== active) activation++;
-    const version = activation;
+    version = activation;
     let groups;
     prepareNear();
     if (before !== active) {
@@ -502,17 +513,12 @@
     bar.style.setProperty("--accent", accentOf(active));
     const name = active.dataset.title || "Slide";
     document.title = name === DECK_TITLE ? name : `${name} · ${DECK_TITLE}`;
-    ui.srStatus.textContent = `Slide ${deck.index + 1} of ${deck.visible.length}: ${active.dataset.title || ""}`;
+    announce();
     renderNotes();
     syncPicker();
     syncArrows(groups);
     if (before !== active) {
-      if (before) {
-        before.querySelectorAll("video").forEach(v => {
-          if (!v.paused && !v.closest(".player,.video")) v.pause();
-        });
-        emit("leave", before);
-      }
+      if (before) leave(before);
       if (version === activation) emit("enter", active);
     }
     if (version === activation && updateHash && active.id) {
@@ -522,7 +528,17 @@
     }
   }
 
+  const announce = () => { ui.srStatus.textContent = `Slide ${deck.index + 1} of ${deck.visible.length}: ${deck.active.dataset.title || ""}`; };
+
+  function leave(slide) {
+    slide.querySelectorAll("video").forEach(v => {
+      if (!v.paused && !v.closest(".player,.video")) v.pause();
+    });
+    emit("leave", slide);
+  }
+
   function next() {
+    if (deck.over) return cover(false);
     const slide = current();
     const groups = stepGroups(slide);
     const shown = Number(slide.dataset.shown) || 0;
@@ -540,6 +556,7 @@
   }
 
   function prev() {
+    if (deck.over) return cover(false);
     const slide = current();
     const groups = stepGroups(slide);
     const shown = Number(slide.dataset.shown) || 0;
@@ -567,8 +584,11 @@
     }
   }
 
+  // Chosen from a list. A hidden standby slide comes as B shows it, so the talk keeps its place.
+  const pick = slide => slide === deck.standby && !visibleIndex.has(slide) ? cover(true) : goTo(slide);
+
   function toggleExtras() {
-    const keep = current();
+    const keep = deck.active;
     deck.showExtras = !deck.showExtras;
     refreshVisible(keep);
   }
@@ -622,7 +642,7 @@
     deck.all.forEach((slide, i) => {
       const n = visibleIndex.get(slide);
       const clock = TIMINGS ? plannedClock(slide) : "";
-      const opt = new Option(`${n !== undefined ? n + 1 : "Extra"} · ${slide.dataset.title || "Untitled"}${clock ? ` · ${clock}` : ""}`, i);
+      const opt = new Option(`${n !== undefined ? n + 1 : slide === deck.standby ? "B" : "Extra"} · ${slide.dataset.title || "Untitled"}${clock ? ` · ${clock}` : ""}`, i);
       if (slide.dataset.section !== section || !group) {
         section = slide.dataset.section;
         group = section ? Object.assign(document.createElement("optgroup"), { label: section }) : select;
@@ -642,6 +662,7 @@
 
   function syncArrows(groups) {
     if (!END_ARROWS) return;
+    if (deck.over) { ui.prev.disabled = ui.next.disabled = false; return; }
     const slide = current(), shown = Number(slide.dataset.shown) || 0;
     ui.prev.disabled = deck.index === 0 && shown === 0;
     ui.next.disabled = deck.index === deck.visible.length - 1 && shown >= (groups ?? stepGroups(slide)).length;
@@ -649,13 +670,13 @@
 
   function syncPicker() {
     if (!ui.picker) return;
-    ui.pickerSelect.value = allIndex.get(current()) ?? -1;
+    ui.pickerSelect.value = allIndex.get(deck.active) ?? -1;
     ui.pickerNum.textContent = deck.index + 1;
     ui.pickerTotal.textContent = ` / ${deck.visible.length}`;
   }
 
   function renderNotes() {
-    const slide = current();
+    const slide = deck.active;
     const source = slide.querySelector("aside.notes");
     ui.notesTitle.textContent = `${deck.index + 1} / ${deck.visible.length} · ${slide.dataset.title || ""}`;
     ui.notesBody.innerHTML = source ? source.innerHTML : "<p>No notes for this slide.</p>";
@@ -697,7 +718,7 @@
       btn.innerHTML = `<span class="ov-num"></span><span class="ov-title"></span>`;
       btn.querySelector(".ov-num").textContent = String(i + 1).padStart(2, "0");
       btn.querySelector(".ov-title").textContent = slide.dataset.title || "";
-      const tagText = slide.hasAttribute("data-hidden") ? "Presenter extra" : slide.dataset.live ? `Live: ${slide.dataset.live}` : "";
+      const tagText = slide === deck.standby ? "Shown with B" : slide.hasAttribute("data-hidden") ? "Presenter extra" : slide.dataset.live ? `Live: ${slide.dataset.live}` : "";
       if (tagText) {
         const tag = document.createElement("span");
         tag.className = "ov-tag";
@@ -706,12 +727,12 @@
       }
       const clock = TIMINGS ? plannedClock(slide) : "";
       if (clock) btn.append(Object.assign(document.createElement("span"), { className: "ov-time", textContent: clock }));
-      if (slide === current()) btn.setAttribute("aria-current", "true");
+      if (slide === deck.active) btn.setAttribute("aria-current", "true");
       btn.addEventListener("click", () => {
         const dialog = $("#overview");
         dialog.returnFocusTo = null;
         dialog.close();
-        goTo(slide);
+        pick(slide);
         focusDeck();
       });
       li.append(btn);
@@ -763,30 +784,87 @@
   // plays pauses with it, in the deck's own embedded pages too (another site's page can't be reached), and what starts behind
   // it waits, except a timer's bell. The next key, click or tap brings the slide back and does nothing else.
   let blanked = false, held = [];
+  // What the room can't see now: everything behind the black screen, and the talk's slide behind the standby slide.
+  const covered = () => [blanked && deck.over, (blanked || deck.over) && deck.active].filter(Boolean);
+  const isCovered = el => covered().some(slide => slide.contains(el));
+  // Where a video or a sound is in this page: itself, or the frame it plays in.
+  const placeOf = media => media.ownerDocument === document ? media : media.ownerDocument.defaultView?.frameElement;
   const silence = media => { media.pause(); held.push(media); };
-  const startsLate = ({ target }) => { if (blanked && !target.paused && !target.closest(".timer")) silence(target); };
+  const startsLate = ({ target }) => { if (!target.paused && !target.closest(".timer") && (blanked || isCovered(placeOf(target)))) silence(target); };
   function hush() {
-    const frames = [...deck.active.querySelectorAll("iframe")].map(frame => frame.contentDocument).filter(Boolean);
-    [document, ...frames].forEach(page => page.addEventListener("play", startsLate, true));
-    [deck.active, ...frames].flatMap(page => [...page.querySelectorAll("video, audio")]).filter(media => !media.paused).forEach(silence);
+    covered().forEach(slide => {
+      const frames = [...slide.querySelectorAll("iframe")].map(frame => frame.contentDocument).filter(Boolean);
+      [document, ...frames].forEach(page => page.addEventListener("play", startsLate, true));
+      [slide, ...frames].flatMap(page => [...page.querySelectorAll("video, audio")]).filter(media => !media.paused).forEach(silence);
+    });
   }
-  // On the slide itself, or in a page on it.
-  const stillShown = media => {
-    const el = media.ownerDocument === document ? media : media.ownerDocument.defaultView?.frameElement;
-    return Boolean(el) && mediaVisible(el);
-  };
+  function resume() {
+    const back = held.filter(media => !isCovered(placeOf(media)));
+    held = held.filter(media => !back.includes(media));
+    back.filter(media => placeOf(media) && mediaVisible(placeOf(media))).forEach(media => media.play().catch(() => {}));
+  }
   function blank(on) {
+    blanked = on;
     if (on) {
       if (!resting) rest();
       hush();
     }
-    blanked = on;
     document.documentElement.classList.toggle("is-blank", on);
     ui.srStatus.textContent = on ? "Black screen. Press any key to return." : "Slide shown again";
-    emit("blank", deck.active, on);
+    emit("blank", current(), on);
     if (on) return;
     wake();
-    held.splice(0).filter(stillShown).forEach(media => media.play().catch(() => {}));
+    resume();
+  }
+
+  /* "standby" in the config names a slide for B to show instead of the black screen: the Wi-Fi, the lunch break, the
+     thank-you with its QR code. It lies in front of the talk with every step shown, and what is on it works. The talk's
+     slide stays as it is underneath, at rest and out of reach, until B, Space or an arrow key takes the standby slide away. */
+  let asleep = [], cameFrom = null;
+  function cover(on = !deck.over) {
+    const slide = deck.standby, talk = deck.active;
+    if (!slide || on === Boolean(deck.over) || on && slide === talk) return;
+    if (on) {
+      if (blanked) blank(false);
+      const version = activation;
+      wake();
+      rest();
+      if (activation !== version) return;
+      asleep = restPaused.splice(0);
+      resting = false; // only the talk's slide rests
+      document.documentElement.classList.remove("is-resting");
+      cameFrom = talk.contains(document.activeElement) ? document.activeElement : null;
+    }
+    activation++;
+    deck.over = on ? slide : null;
+    talk.classList.toggle("is-behind", on);
+    setReachable(talk, !on);
+    ui.standbyBtn.setAttribute("aria-pressed", String(on));
+    syncArrows();
+    syncPicker();
+    if (on) {
+      slide.classList.add("is-near");
+      prepareEntrances(slide);
+      setSteps(slide, "end");
+      setSlideActive(slide, true);
+      slide.focus({ preventScroll: true });
+      ui.srStatus.textContent = `${slide.dataset.title || "Standby slide"}, in front of the talk. Press B to return.`;
+      hush();
+      emit("blank", talk, true);
+      emit("enter", slide);
+      return;
+    }
+    const version = activation;
+    setSlideActive(slide, false);
+    prepareNear();
+    leave(slide);
+    if (activation !== version) return;
+    (cameFrom?.isConnected ? cameFrom : talk).focus({ preventScroll: true });
+    announce();
+    asleep.splice(0).forEach(svg => svg.unpauseAnimations());
+    emit("blank", talk, false);
+    emit("wake", talk);
+    resume();
   }
 
   const MOVE_KEYS = new Set([" ", "ArrowRight", "ArrowLeft", "PageDown", "PageUp", "Home", "End"]);
@@ -807,7 +885,7 @@
     };
     document.addEventListener("keydown", unblank, true);
     document.addEventListener("click", unblank, true);
-    document.addEventListener("load", () => { if (blanked) hush(); }, true); // a page on the slide that arrives behind it
+    document.addEventListener("load", e => { if (e.target.localName === "iframe" && isCovered(e.target)) hush(); }, true); // a page that arrives behind it
 
     document.addEventListener("click", e => {
       const btn = e.target.closest("[data-action]");
@@ -834,7 +912,8 @@
       if (e.repeat) { if (press || MOVE_KEYS.has(k)) e.preventDefault(); return; }
       if (press) return;
 
-      if (k === "ArrowRight" || k === "PageDown" || k === " ") { e.preventDefault(); next(); }
+      if (deck.over && MOVE_KEYS.has(k)) { e.preventDefault(); cover(false); }
+      else if (k === "ArrowRight" || k === "PageDown" || k === " ") { e.preventDefault(); next(); }
       else if (k === "ArrowLeft" || k === "PageUp") { e.preventDefault(); prev(); }
       else if (k === "Home") { e.preventDefault(); show(0); }
       else if (k === "End") { e.preventDefault(); show(deck.visible.length - 1, { stepMode: "end" }); }
@@ -845,10 +924,12 @@
       else if (k === "c" || k === "C") { e.preventDefault(); jumpToClose(); }
       else if (k === "Escape" && !ui.options.hidden) { toggleOptions(false); }
       else if (k === "Escape" && ui.notesPanel.classList.contains("is-open")) { toggleNotes(false); }
+      else if (k === "Escape" && deck.over) { cover(false); }
       else if (k === "r" || k === "R") { e.preventDefault(); cycleSize(); }
+      else if (deck.standby && e.shiftKey && /^b$/i.test(k)) { e.preventDefault(); blank(true); }
       else if (controlKeys.has(k.toLowerCase())) { e.preventDefault(); controlKeys.get(k.toLowerCase()).run(); }
       // After the plugins' keys, so a deck that already binds B keeps it.
-      else if (k === "b" || k === "B" || k === ".") { e.preventDefault(); blank(true); }
+      else if (k === "b" || k === "B" || k === ".") { e.preventDefault(); if (deck.standby) cover(); else blank(true); }
     });
 
     let touch = null;
@@ -858,7 +939,7 @@
     document.addEventListener("touchstart", e => {
       const t = e.target;
       if (blanked || e.defaultPrevented || e.touches.length !== 1 || zoomed() || isOwnedByControl(t, true) || (t instanceof Element && t.closest("button:not([data-deck-swipe]), a, input, details, dialog, .notes-panel, #deck-options, .rehearse, .tune, .deck-nav, .badge, .progress, .deck-hint"))) { touch = null; return; }
-      for (let el = t instanceof Element ? t : null; el && el !== deck.active; el = el.parentElement) {
+      for (let el = t instanceof Element ? t : null; el && el !== current(); el = el.parentElement) {
         if (el.scrollWidth > el.clientWidth + 1 && /^(auto|scroll)$/.test(getComputedStyle(el).overflowX)) { touch = null; return; }
       }
       touch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
@@ -876,7 +957,7 @@
     if (IDLE_MS) setInterval(() => { if (!resting && Date.now() - lastInput > IDLE_MS) rest(); }, 5000);
 
     ui.pickerSelect?.addEventListener("change", e => {
-      goTo(deck.all[e.target.value]);
+      pick(deck.all[e.target.value]);
       focusDeck();
     });
 
@@ -888,22 +969,21 @@
 
   // Idle rest: with no input for a while, the active slide's looping motion pauses, so a deck left open drains nothing.
   const IDLE_MS = Math.max(0, Number(CONFIG.idle ?? 90)) * 1000;
-  const restPaused = new Set();
+  const restPaused = [];
   let lastInput = Date.now(), resting = false;
   function rest() {
     resting = true;
     document.documentElement.classList.add("is-resting");
-    deck.active?.querySelectorAll("svg").forEach(svg => { if (svg.animationsPaused && !svg.animationsPaused()) { svg.pauseAnimations(); restPaused.add(svg); } });
-    if (deck.active) emit("rest", deck.active);
+    current()?.querySelectorAll("svg").forEach(svg => { if (svg.animationsPaused && !svg.animationsPaused()) { svg.pauseAnimations(); restPaused.push(svg); } });
+    if (current()) emit("rest", current());
   }
   function wake() {
     lastInput = Date.now();
     if (!resting || blanked) return;
     resting = false;
     document.documentElement.classList.remove("is-resting");
-    restPaused.forEach(svg => svg.unpauseAnimations());
-    restPaused.clear();
-    if (deck.active) emit("wake", deck.active);
+    restPaused.splice(0).forEach(svg => svg.unpauseAnimations());
+    if (current()) emit("wake", current());
   }
 
   function toast(text, ms = 6000) {
@@ -1057,18 +1137,15 @@
     if (typeof ResizeObserver === "function") new ResizeObserver(() => requestAnimationFrame(measureNav)).observe(nav);
     addEventListener("resize", measureNav);
     // A new size, or an image that arrives late, gives the parts of a slide new heights.
-    const remeasure = () => {
-      const slide = current();
+    const remeasure = slide => {
       if (!slide?._parts) return;
       const groups = stepGroups(slide);
       measureParts(slide, groups);
       syncStepHides(slide, groups, Number(slide.dataset.shown) || 0);
     };
-    addEventListener("resize", () => {
-      deck.all.forEach(slide => { if (slide !== current()) slide._parts = null; });
-      remeasure();
-    });
-    document.addEventListener("load", e => { if (current()?.contains(e.target)) remeasure(); }, true);
+    const open = slide => slide === deck.active || slide === deck.over;
+    addEventListener("resize", () => deck.all.forEach(slide => { if (open(slide)) remeasure(slide); else slide._parts = null; }));
+    document.addEventListener("load", e => deck.all.forEach(slide => { if (open(slide) && slide.contains(e.target)) remeasure(slide); }), true);
     measureNav();
     if (PICKER === "none") nav.querySelector(".nav-picker")?.remove();
     const picker = nav.querySelector(".nav-picker");
@@ -1097,6 +1174,11 @@
     pendingControls.splice(0).forEach(mountControl);
     sizeButtons();
     decorate();
+    if (CONFIG.standby) {
+      deck.standby = deck.all.find(slide => slide.id === CONFIG.standby) || null;
+      if (!deck.standby) console.warn(`"standby": no slide has the id "${CONFIG.standby}", so B shows the black screen.`);
+      else ui.standbyBtn = control({ label: deck.standby.dataset.title || "Standby slide", key: "b", yields: true, pressed: false, action: () => cover() });
+    }
     deck.all.forEach(slide => {
       initialised++;
       emit("init", slide);
@@ -1148,7 +1230,10 @@
     try { plugin.enter?.(current(), api); } catch (e) { console.error(e); }
   }
 
-  window.Deck = { use, start, goTo, next, prev, show, slides: () => deck.all, listSlides, stepGroups, still, current, control, toast, previewZoomed, isHosting: () => hosting, config: CONFIG };
+  window.Deck = {
+    use, start, goTo, next, prev, show, slides: () => deck.all, listSlides, stepGroups, still, current, control, toast, previewZoomed, isHosting: () => hosting, config: CONFIG,
+    talk: () => deck.active, standby: () => deck.standby, cover, pick
+  };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else queueMicrotask(start);

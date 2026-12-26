@@ -227,6 +227,12 @@ dialog.overlay::backdrop{background:rgba(0,0,0,.7);backdrop-filter:blur(3px)}
 .ov-tag{grid-column:2;font:500 calc(.72*var(--ui))/1 var(--sans);color:var(--signal)}
 .ov-time{grid-column:2;font:500 calc(.72*var(--ui))/1 var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
 
+/* B with "standby" in the config: that slide lies in front, and the talk's slide waits underneath, still and out of reach. */
+@media screen{
+  .slide.is-active.is-behind{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .32s ease,visibility 0s linear .32s}
+}
+.slide.is-behind,.slide.is-behind *,.slide.is-behind::before,.slide.is-behind *::before,.slide.is-behind *::after{animation-play-state:paused!important}
+
 /* B: a black screen until the next key, click or tap. */
 :root.is-blank::after{content:"";position:fixed;inset:0;z-index:99;background:#000;cursor:none;animation:blank .25s ease-out}
 @keyframes blank{from{opacity:0}}

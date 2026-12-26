@@ -18,6 +18,7 @@ export const CHECKS = {
   "fixed-colour": "Inline styles outside drawn mock-ups use palette slots, not fixed colours",
   "layout-variety": "Two main slides in a row don't share a data-layout",
   "step-refs": "data-step-hide, data-chrome-off and a sound's data-on name a step that exists on their slide",
+  "standby": "\"standby\" in the config, the slide B shows, names a slide of the deck",
   "scene-poster": "A scene has an img.scene-poster of its last step, so print and a failed load show it",
   "lazy-pictures": "Every picture after the first slide has loading=\"lazy\", so a phone opens the deck without downloading them all"
 };
@@ -127,6 +128,11 @@ function check([html, catalog]) {
       if (!el.closest(".timer") && !ok(el.getAttribute("data-on"))) warn(s, "step-refs", `a sound that never plays: ${el.hasAttribute("data-on") ? `data-on="${el.getAttribute("data-on")}" names no step on this slide` : "give it data-on with a step, or put it in a .timer"}`);
     }
   }
+
+  // B would go black on stage, where nobody can look up why.
+  let standby;
+  try { standby = JSON.parse(doc.getElementById("deck-config")?.textContent || "{}").standby; } catch {}
+  if (standby && !slides.some(s => s.id === standby)) warn(null, "standby", `no slide has the id "${standby}", so B shows the black screen`);
 
   // A frame never opened prints blank, and a failed one shows nothing behind Retry: the poster stands in for both.
   for (const s of slides) {

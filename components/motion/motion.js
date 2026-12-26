@@ -1,4 +1,4 @@
-let travel;
+const travels = new Map(); // by slide: the talk's own, and the one B may have put in front of it
 const ms = v => (parseFloat(v) || 4) * (/ms$/.test(v.trim()) ? 1 : 1000);
 const dotsOf = g => [...g.children].filter(el => el.localName !== "path");
 
@@ -13,8 +13,8 @@ Deck.use({
   },
   enter(slide, deck) {
     if (slide !== deck.current()) return;
-    travel?.dispose();
-    travel = undefined;
+    travels.get(slide)?.pause();
+    travels.delete(slide);
     const plan = [...slide.querySelectorAll(".mx-travel")].map(g => {
       const path = g.querySelector(":scope > path");
       const dots = dotsOf(g);
@@ -48,15 +48,14 @@ Deck.use({
       if (deck.reducedMotion()) { pause(); paint(true); }
       else { paint(false); resume(); }
     }
-    travel = { slide, pause, resume, changeMotion, dispose: pause };
+    travels.set(slide, { pause, resume, changeMotion });
     changeMotion();
   },
-  motion() { travel?.changeMotion(); },
-  rest(slide) { if (travel?.slide === slide) travel.pause(); },
-  wake(slide) { if (travel?.slide === slide) travel.resume(); },
+  motion(reduced, deck) { travels.get(deck.current())?.changeMotion(); },
+  rest(slide) { travels.get(slide)?.pause(); },
+  wake(slide) { travels.get(slide)?.changeMotion(); },
   leave(slide) {
-    if (travel?.slide !== slide) return;
-    travel.dispose();
-    travel = undefined;
+    travels.get(slide)?.pause();
+    travels.delete(slide);
   }
 });

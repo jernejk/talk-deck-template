@@ -110,7 +110,7 @@ const rehearseButton = Deck.control({
     rehearseButton.setAttribute("aria-pressed", String(open));
     clearInterval(rehearsal.timer);
     if (open) {
-      rehearsal.slide = Deck.current();
+      rehearsal.slide = Deck.talk();
       if (!rehearsalElapsed()) setRunning(true);
       rehearsal.timer = setInterval(renderHud, 250);
       renderHud();
@@ -120,7 +120,8 @@ const rehearseButton = Deck.control({
 
 Deck.use({
   name: "rehearse",
-  enter(slide) {
+  enter(slide, deck) {
+    if (slide !== deck.talk()) return; // the standby slide: the talk stays where it is
     rehearsal.slide = slide;
     rehearsal.slideFrom = rehearsalElapsed();
     renderHud();

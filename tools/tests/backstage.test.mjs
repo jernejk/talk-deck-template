@@ -6,10 +6,11 @@ import { engines, where } from "./deck-page.mjs";
 
 const CATALOG = new URL("../../examples/catalog/index.html", import.meta.url).href;
 
-async function present(t, engine, address, options = {}) {
+async function present(t, engine, address, options = {}, init) {
   const context = await engines[engine].newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "reduce", ...options });
   t.after(() => context.close());
   await context.addInitScript(() => { const open = window.open; window.open = (...args) => window.presenter = open.apply(window, args); });
+  if (init) await context.addInitScript(init);
   const page = await context.newPage(), errors = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
@@ -117,6 +118,33 @@ for (const engine of ["chromium", "webkit"]) {
     await page.evaluate(() => { window.open = () => null; });
     await page.keyboard.press("s");
     await page.waitForFunction(() => /Allow pop-ups/.test(document.body.textContent));
+    assert.deepEqual(errors, []);
+  });
+
+  test(`${engine}: with the standby slide in front it shows that slide, and the talk as what comes back`, async t => {
+    // The catalog has no standby slide, so its config gets one on the way in.
+    const { page, errors } = await present(t, engine, "#code-walk", {}, () => { const parse = JSON.parse; JSON.parse = (...args) => { const value = parse(...args); if (value?.sections) value.standby = "pets"; return value; }; });
+    await page.keyboard.press(" ");
+    const win = await backstage(page), button = win.locator('[data-back="standby"]');
+    await settled(win);
+    const now = await text(win, "now"), notes = await text(win, "notes");
+    assert.equal(await button.textContent(), "Your pet has four moodsB");
+    await win.keyboard.press("b");
+    assert.deepEqual([await text(win, "now"), await text(win, "next"), await button.getAttribute("aria-pressed")], ["In front of the talk · Your pet has four moods", "Next press · back to Read it one line at a time", "true"]);
+    assert.equal(await text(win, "notes"), notes, "the notes stay the talk's");
+    await settled(win);
+    const front = await picture(page, "now"), talk = await picture(page, "next");
+    assert.deepEqual([front.slide, front.shown, talk.slide, talk.shown], ["pets", 3, "code-walk", 1]);
+    await win.keyboard.press("Shift+B");
+    assert.match(await text(win, "now"), /Black screen/);
+    await win.keyboard.press("b");
+    await button.click();
+    assert.deepEqual([await where(page), await text(win, "now")], ["code-walk/1", now]);
+    await win.waitForTimeout(700);
+    assert.match(await text(win, "total"), /^0:00/, "looking at it doesn't start the clock");
+    await button.click();
+    await win.locator(".backstage-jump").selectOption({ index: 0 });
+    assert.equal(await page.evaluate(() => Deck.current() === Deck.slides()[0]), true);
     assert.deepEqual(errors, []);
   });
 
