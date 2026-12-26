@@ -1,6 +1,6 @@
 # For the back row
 
-26 December 2026 · from `768c530`
+26 December 2026 · [#33](https://github.com/jernejk/talk-deck-template/pull/33) · from `768c530`
 
 Slides that the last row can read, keys that are safe on stage, and decks that open sooner on a phone. And for a whole day with breaks: B shows a slide of your choice, and a break says until when.
 
@@ -8,9 +8,9 @@ In the films, the room, the laptop, the phones around their screens and the agen
 
 ## What the room sees
 
-[![Play: the same slide before and after, seen from the last row](what-the-room-sees.jpg)](what-the-room-sees.mp4)
+https://github.com/user-attachments/assets/79e6a6d8-bc34-40bc-8344-8541dad9b768
 
-[Play the film](what-the-room-sees.mp4) · 1:10
+[The film as a file](what-the-room-sees.mp4) · 1:10
 
 | | Before | Now |
 |---|---|---|
@@ -24,9 +24,9 @@ In the films, the room, the laptop, the phones around their screens and the agen
 
 ## What you feel
 
-[![Play: the same deck opens on two slow phones, before and after](what-you-feel.jpg)](what-you-feel.mp4)
+https://github.com/user-attachments/assets/f306a408-d1bd-4b8c-99c3-6798e63785a3
 
-[Play the film](what-you-feel.mp4) · 1:18
+[The film as a file](what-you-feel.mp4) · 1:18
 
 | | Before | Now |
 |---|---|---|
@@ -46,9 +46,9 @@ The slow phone is simulated in Chromium: 390×844, slow 4G and a processor four 
 
 ## On the day
 
-[![Play: B takes the Wi-Fi slide away again, and the timer ran on behind it](on-the-day.jpg)](on-the-day.mp4)
+https://github.com/user-attachments/assets/9b3b4bc4-ba05-4d1e-9994-1f8b38b7715e
 
-[Play the film](on-the-day.mp4) · 0:58
+[The film as a file](on-the-day.mp4) · 0:58
 
 | | Before | Now |
 |---|---|---|
